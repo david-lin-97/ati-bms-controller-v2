@@ -23,8 +23,10 @@
 
 //#include "main.c"
 
+#define HELPSIZE                50
 #define COMMAND_LENGTH          80
-#define MSP_UART_NUM UART_NUM_0
+#define MSP_UART_NUM            UART_NUM_0
+
 
 //static QueueHandle_t uart0_queue;
 static const char *UART_INTERUPT_TAG_2 = "PROCESS COMMAND";
@@ -207,18 +209,21 @@ static void CommandRequestData(void)
 	int param[3];
 	uint16_t deviceCellId;
 
-	char test[] = "upd command response\r\n"; //Only for testing
+	uint8_t test[] = "upd response"; //Only for testing
 
 	int number_5 = 5;
 
+
+	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "CommandRequestData");
 //	char *x;
 //
 //
 //
 //	sprintf(x, "%d", number_5);
-	uart_write_bytes(MSP_UART_NUM,(uint8_t *) test, 22);
+	uart_write_bytes(UART_NUM_1, test, 12);
 //	uart_write_bytes(MSP_UART_NUM,(uint8_t *) x, 1);
 
+	vTaskDelay( 100 / portTICK_PERIOD_MS );
 
 
 }
@@ -277,76 +282,24 @@ static void CommandHelp(void)
 {
 	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "Help command"); //just a print to indicate we have entered help
     int i;
-    int newSize;
-    char *newBuffer;
+    int newSize, outString;
+
 	for (i = 0; commandTable[i].commandCharacter != 0; i++)
 	{
-		ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "test2");
+		newSize = 0;
+		outString = 0;
 
+		char xbuffer[HELPSIZE];
+		char *ptrStyle = " -> ";
 
-//			char x[20];
-
-//			sprintf(x,"%s -> %s\r\n",commandTable[i].commandCharacter, commandTable[i].help);
-			ESP_EARLY_LOGI( UART_INTERUPT_TAG_2, "%s",commandTable[i].commandCharacter );
-//			ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "%s\r\n",x);
-			vTaskDelay(2000 / portTICK_PERIOD_MS);
-//			vTaskDelay(2000 / portTICK_PERIOD_MS);
-//			uart_write_bytes( MSP_UART_NUM, (uint8_t *)x, 13 );
-//			vTaskDelay(2000 / portTICK_PERIOD_MS);
-//			ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "test3\r\n");
-//			vTaskDelay(2000 / portTICK_PERIOD_MS);
-
-//			newSize = strlen(commandTable[i].commandCharacter) + strlen(commandTable[i].help);
-//			uart_write_bytes(MSP_UART_NUM, (uint8_t *) "test2\r\n", 7);
-//			newBuffer = (char *)malloc(newSize);
-//			uart_write_bytes(MSP_UART_NUM, (uint8_t *) "test3\r\n", 7);
-//			strcpy(newBuffer,commandTable[i].commandCharacter);
-//			uart_write_bytes(MSP_UART_NUM, (uint8_t *) "test4\r\n", 7);
-//			strcat(newBuffer,commandTable[i].help);
-//			uart_write_bytes(MSP_UART_NUM, (uint8_t *) "test5\r\n", 7);
-//			uart_write_bytes( MSP_UART_NUM, (uint8_t *)newBuffer, 10 );
-
-
-//		free(&newBuffer);
-//		uart_write_bytes(MSP_UART_NUM, (uint8_t *) "ptest7\r\n", 7);
+		memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
+		newSize = strlen(commandTable[i].commandCharacter) + strlen(commandTable[i].help) + strlen(ptrStyle) + 1;
+		outString = snprintf(xbuffer, newSize,"%s%s%s \n",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
+		ESP_EARLY_LOGI( UART_INTERUPT_TAG_2, "returned number of characters: %d",outString );
+		uart_write_bytes( UART_NUM_1, (uint8_t *)&xbuffer, outString );
+		vTaskDelay(10 / portTICK_PERIOD_MS);
 	}
-//	uart_write_bytes(MSP_UART_NUM, (uint8_t *)">", 1);
 }
-
-//void ProcessCommand(void)
-//{
-//	if ( command_recieved == 1 ){
-//		ESP_EARLY_LOGI(UART_INTERUPT_TAG_2,"Process Command"); //just a print to indicate we have entered ISR
-//		command_recieved=0;
-//
-//		int i;
-//		char str[4] = {0, 0, 0, 0};
-//		for (i = 0; commandTable[i].commandCharacter != 0; i++)
-//		{
-//			memcpy(str, msp_uart_rx_string, 3);
-//			ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "%s", commandTable[i].commandCharacter); //just a print to indicate we have entered ISR
-//			//memcpy(str, msp_uart_rx_string, sizeof(str)/sizeof(str[0]));
-//			ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "%s", str); //just a print to indicate we have entered ISR
-//			//uart_write(MSP_UART_NUM, msp_uart_rx_string, 3); // write the character to the terminal
-//			//uart_write_bytes(MSP_UART_NUM, (uint8_t *)str, 4);
-//
-//			//if (commandLine[0] == commandTable[i].commandCharacter)
-//			if(strcmp(str, commandTable[i].commandCharacter) == 0)
-//			{
-//
-//				//HAL_UART_Transmit(&huart2, "Here", 14, 100);
-//				ESP_EARLY_LOGI(UART_INTERUPT_TAG_2,"Found Command"); //just a print to indicate we have entered ISR
-//
-//				ResetParsing();
-//				SkipField();  // Skip over command
-//
-//				(commandTable[i].handler)();
-//				return;
-//			}
-//		}
-//		CommandNull();
-//	}
-//}
 
 //-------------------------------------------------------------------
 // Private Functions
@@ -373,6 +326,9 @@ static void ProcessCommandLine(void)
 {
   unsigned i;
   char str[4] = { 0, 0, 0, 0 };
+
+  ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "ProcessCommandLine Function: %s", mCommandLine);
+
   for (i = 0; commandTable[i].commandCharacter != 0; i++)
   {
   	memcpy(str, mCommandLine, 3);
@@ -394,15 +350,18 @@ void CommandCharacter(uint8_t c)
   switch(c)
   {
   case '\n':
+	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "case 1 newLine cmdline");
     break;
 
   case '\r':
+	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "case 2 newLine cmdline");
     mCommandLine[mCommandLineIndex] = 0; // Ensure command line is terminated
     ProcessCommandLine();
     mCommandLineIndex = 0;
     break;
 
   case '\b':
+	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "case 3 newLine cmdline");
     if (mCommandLineIndex != 0) {
       mCommandLineIndex--;
       mCommandLine[mCommandLineIndex] = 0; // Ensure command line is terminated
@@ -410,6 +369,7 @@ void CommandCharacter(uint8_t c)
     break;
 
   default:
+	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "default cmdline: %s", mCommandLine);
     if (mCommandLineIndex < COMMAND_LENGTH) {
         mCommandLine[mCommandLineIndex++] = c;
         mCommandLine[mCommandLineIndex] = 0; // Ensure command line is terminated
