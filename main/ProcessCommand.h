@@ -1,0 +1,18 @@
+/*
+ * ProcessCommand.h
+ *
+ *  Created on: 25 Feb 2022
+ *      Author: Marc.Lozarita
+ */
+
+#ifndef MAIN_PROCESSCOMMAND_H_
+#define MAIN_PROCESSCOMMAND_H_
+
+extern int command_recieved;
+extern char msp_uart_rx_string[80];
+
+
+//void TransmitPairingReq();
+void CommandCharacter(uint8_t c);
+void ProcessCommandInit();
+#endif /* MAIN_PROCESSCOMMAND_H_ */
