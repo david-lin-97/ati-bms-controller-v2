@@ -8,16 +8,15 @@
 #include "driver/gpio.h"
 #include "ProcessCommand.h"
 
-static const int RX_BUF_SIZE = 1024;
 
-
-char *m_DataToTransmit;
 
 #define TXD_PIN (GPIO_NUM_4)
 #define RXD_PIN (GPIO_NUM_5)
 
 //#define TXD_PIN (GPIO_NUM_43)
 //#define RXD_PIN (GPIO_NUM_44)
+
+static const int RX_BUF_SIZE = 1024;
 
 void init(void) {
     const uart_config_t uart_config = {
@@ -28,10 +27,10 @@ void init(void) {
         .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
         .source_clk = UART_SCLK_APB,
     };
-    // We won't use a buffer for sending data.
-    uart_driver_install(UART_NUM_1, RX_BUF_SIZE, 0, 0, NULL, 0);
-    uart_param_config(UART_NUM_1, &uart_config);
-    uart_set_pin(UART_NUM_1, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+
+    ESP_ERROR_CHECK( uart_driver_install(UART_NUM_1, RX_BUF_SIZE, 0, 0, NULL, 0) );
+    ESP_ERROR_CHECK( uart_param_config(UART_NUM_1, &uart_config) );
+    ESP_ERROR_CHECK( uart_set_pin(UART_NUM_1, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
 }
 
 int sendData(const char* logName, const char* data)
@@ -57,20 +56,29 @@ static void tx_task(void *arg)
 
 static void rx_task(void *arg)
 {
+//	size_t size;
     static const char *RX_TASK_TAG = "RX_TASK";
     esp_log_level_set(RX_TASK_TAG, ESP_LOG_INFO);
     uint8_t* data = (uint8_t*) malloc(RX_BUF_SIZE+1);
-    while (1) {
+    memset(data, 0, (RX_BUF_SIZE+1));
 
+    ESP_LOGI(RX_TASK_TAG, "Start of rx_task");
+
+    ProcessCommandInit();
+
+    while (1)
+    {
         const int rxBytes = uart_read_bytes(UART_NUM_1, data, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
-        if (rxBytes > 0) {
-            data[rxBytes] = 0;
-            CommandCharacter(*data);
-            ESP_LOGI(RX_TASK_TAG, "Read %d bytes: '%s'", rxBytes, data);
-            ESP_LOG_BUFFER_HEXDUMP(RX_TASK_TAG, data, rxBytes, ESP_LOG_INFO);
-            vTaskDelay(100 / portTICK_PERIOD_MS);
+        ESP_LOGI(RX_TASK_TAG, "Read %d bytes: '%s'", rxBytes, data);
+        data[rxBytes] = 0;
+
+        for ( int i = 0; i < rxBytes; i++ )
+        {
+        	CommandCharacter(*data);
+        	data++;
         }
         uart_flush(UART_NUM_1);
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
     }
     free(data);
 }

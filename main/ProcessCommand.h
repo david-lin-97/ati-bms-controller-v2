@@ -8,9 +8,13 @@
 #ifndef MAIN_PROCESSCOMMAND_H_
 #define MAIN_PROCESSCOMMAND_H_
 
+#include "ControlManager.h"
+
 extern int command_recieved;
 extern char msp_uart_rx_string[80];
 
+static void CommandHelp(void);
+static void CommandReset(void);
 
 //void TransmitPairingReq();
 void CommandCharacter(uint8_t c);

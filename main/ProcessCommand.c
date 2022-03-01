@@ -1,8 +1,8 @@
 /*
  * ProcessCommand.c
  *
- *  Created on: 26 Jan 2022
- *      Author: rpdth
+ *  Created on: 25 Feb 2022
+ *      Author: MarcLozarita
  */
 
 #include "freertos/FreeRTOS.h"
@@ -29,11 +29,12 @@
 
 
 //static QueueHandle_t uart0_queue;
-static const char *UART_INTERUPT_TAG_2 = "PROCESS COMMAND";
+static const char *PROCESS_COMMAND_TAG = "PROCESS COMMAND";
 
 static char mCommandLine[COMMAND_LENGTH+1];
-static unsigned mCommandLineIndex = 0;
-static char *mParsePointer = NULL;
+static unsigned mCommandLineIndex;
+static char *mParsePointer;
+static uint8_t mCommandTableIndex;
 
 typedef void (*TCommandHandler)(void);
 typedef struct {
@@ -48,17 +49,21 @@ static TCommandHandler autoCommandHandler = NULL;
 //static unsigned commandLineIndex = 0;
 static char *parsePointer = NULL;
 
+static void transmitMessage(uint8_t *msg, int size){
+
+	uart_write_bytes(UART_NUM_1, msg, size);
+	vTaskDelay( 100 / portTICK_PERIOD_MS );
+}
 
 static void ResetParsing(void)
 {
 	parsePointer = msp_uart_rx_string;
 }
 
-
 static bool GetArg(char **arg)
 {
 
-  ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "Get Arg");
+  ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Get Arg");
 
   char *p;
   p = strtok(mParsePointer, " \t\r\n");
@@ -80,7 +85,7 @@ void SkipField(void)
 
 static bool GetIntArg(int *arg)
 {
-	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "Get Int Arg");
+	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Get Int Arg");
 
 	char *argString;
 	if (!GetArg(&argString))
@@ -148,11 +153,7 @@ static bool GetU8ArrayArg(uint8_t *arg, uint8_t *length)
 	return true;
 }
 
-static void CommandReset(void)
-{
-	//printf("reset");
 
-}
 
 static void CommandDeviceInfo(void)
 {
@@ -163,40 +164,8 @@ static void CommandDeviceInfo(void)
 static void CommandVersionInfo(void)
 {
 	//printf("version");
-
-}
-static void CommandSetRole(void)
-{
-	//printf("Role");
-	int param[3] = {0, 0, 0};
-
-	//ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "RLE");
-	GetIntArg(&(param[0]));
-	GetIntArg(&(param[1]));
-	GetIntArg(&(param[2]));
-
-	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "Params = %d %d %d", param[0], param[1], param[2]);
-
-
 }
 
-static void CommandClearAllPeers(void)
-{
-	//printf("Peers");
-
-}
-
-static void CommandListPeers(void)
-{
-	//printf("List Peers");
-
-}
-
-static void CommandRemovePeer(void)
-{
-	//printf("Remove Peers");
-
-}
 
 static void CommandIdentifyFlash(void)
 {
@@ -204,28 +173,40 @@ static void CommandIdentifyFlash(void)
 
 }
 
+/*
+ * Function     : CommandRequestData
+ * Description  : To execute the upd command received, requesting for the cell data.
+ * Parameters   :
+ * Returns      :
+ */
 static void CommandRequestData(void)
 {
-	int param[3];
+	int param[3], outstring;
 	uint16_t deviceCellId;
+//	uint8_t test[] = "upd response";
+	char *reqData;
+	char xbuffer[149];
+	uint16_t deviceSerial;
 
-	uint8_t test[] = "upd response"; //Only for testing
+	deviceSerial = 1234;
+//	deviceSerial = CtrlMngrGetControlInfo().controlSerialNumber;
 
-	int number_5 = 5;
+	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial Number: %d", deviceSerial);
 
+	if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2]))) {
+	    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing",ESP_LOG_WARN);
+        return;
+	}
 
-	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "CommandRequestData");
-//	char *x;
-//
-//
-//
-//	sprintf(x, "%d", number_5);
-	uart_write_bytes(UART_NUM_1, test, 12);
-//	uart_write_bytes(MSP_UART_NUM,(uint8_t *) x, 1);
+	if ( deviceSerial != param[0]){
+	    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial number not matched.",ESP_LOG_WARN);
+	    return;
+	}
 
-	vTaskDelay( 100 / portTICK_PERIOD_MS );
-
-
+	outstring = 0;
+	char *test = "{\"status\":\"ok\", \"seq\":\"1568\", \"results\":{\"cell\":\"3267\", \"NTC\":{\"Res\":\"10418\",\"B\":\"3380\"\}, \"shunt\":\"Disabled\", \"cell_loop\":\"Enabled\", \"rssi\":\"-42\"}}";
+	outstring = snprintf(xbuffer, 149,"%s",test);               //TODO: Remove the magic number
+	transmitMessage((uint8_t*)xbuffer, outstring);
 }
 
 static void CommandRequestParameter(void)
@@ -235,7 +216,7 @@ static void CommandRequestParameter(void)
 
 static void CommandStartPair(void)
 {
-	//uart_write_bytes(MSP_UART_NUM, (uint8_t *) "test", 4);
+
 	char test[] = "test";
 //	uart_write_bytes(MSP_UART_NUM,(uint8_t *) test, 4);
 
@@ -243,10 +224,12 @@ static void CommandStartPair(void)
 
 static void CommandNull(void)
 {
-	//printf("\"msg\":\"Unkn cmd\"");
+	char *nullmsg = "{\"msg\":\"Unknown cmd\"}";
+	transmitMessage((uint8_t*)nullmsg, strlen(nullmsg));
 }
 
-static void CommandHelp(void);
+
+
 
 
 static const TCommand commandTable[] = {
@@ -255,11 +238,11 @@ static const TCommand commandTable[] = {
 	{ "rst",    CommandReset, "Reset" },
 	{ "nfo",    CommandDeviceInfo, "Info" },
 	{ "ver",    CommandVersionInfo, "Ver" },
-	{ "rle",    CommandSetRole, "[rle] Get/Set role" },
+//	{ "rle",    CommandSetRole, "[rle] Get/Set role" },
 
-	{ "lsd",    CommandListPeers, "List peers" },
-	{ "rmd",    CommandRemovePeer, "<id> Remove peer" },
-	{ "cld",    CommandClearAllPeers, "Clear peers" },
+//	{ "lsd",    CommandListPeers, "List peers" },
+//	{ "rmd",    CommandRemovePeer, "<id> Remove peer" },
+//	{ "cld",    CommandClearAllPeers, "Clear peers" },
 
 
 	{ "idt",    CommandIdentifyFlash, "<id> [count]" },
@@ -280,7 +263,7 @@ static const TCommand commandTable[] = {
 
 static void CommandHelp(void)
 {
-	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "Help command"); //just a print to indicate we have entered help
+	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Help command"); //just a print to indicate we have entered help
     int i;
     int newSize, outString;
 
@@ -295,9 +278,9 @@ static void CommandHelp(void)
 		memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
 		newSize = strlen(commandTable[i].commandCharacter) + strlen(commandTable[i].help) + strlen(ptrStyle) + 1;
 		outString = snprintf(xbuffer, newSize,"%s%s%s \n",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
-		ESP_EARLY_LOGI( UART_INTERUPT_TAG_2, "returned number of characters: %d",outString );
-		uart_write_bytes( UART_NUM_1, (uint8_t *)&xbuffer, outString );
-		vTaskDelay(10 / portTICK_PERIOD_MS);
+//		ESP_EARLY_LOGI( PROCESS_COMMAND_TAG, "returned number of characters: %d",outString );
+
+		transmitMessage((uint8_t *)&xbuffer, outString);
 	}
 }
 
@@ -315,10 +298,24 @@ static void resetParsing(void)
   mParsePointer = mCommandLine;
 }
 
+static void CommandReset(void)
+{
+	int param[1];
+
+	if ( !GetIntArg(&(param[0]) ) ){
+		// No parameter means reset the ESP 32 chip
+		//TODO: Reset MCU
+	}else{
+		// TODO: Send a reset command to the corresponding cell module
+		// transmitMessage(commandTable[mCommandTableIndex], size);
+		char *test = commandTable[mCommandTableIndex].commandCharacter;
+	}
+}
+
 
 /*
- * Function     : ResetParsing
- * Description  : ResetParsing
+ * Function     : ProcessCommandLine
+ * Description  : ProcessCommandLine
  * Parameters   :
  * Returns      :
  */
@@ -327,7 +324,7 @@ static void ProcessCommandLine(void)
   unsigned i;
   char str[4] = { 0, 0, 0, 0 };
 
-  ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "ProcessCommandLine Function: %s", mCommandLine);
+  ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandLine Function: %s", mCommandLine);
 
   for (i = 0; commandTable[i].commandCharacter != 0; i++)
   {
@@ -337,6 +334,7 @@ static void ProcessCommandLine(void)
     {
       resetParsing();
       SkipField();  // Skip over command
+      mCommandTableIndex = i;
       (commandTable[i].handler)();
       return;
     }
@@ -350,18 +348,15 @@ void CommandCharacter(uint8_t c)
   switch(c)
   {
   case '\n':
-	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "case 1 newLine cmdline");
     break;
 
   case '\r':
-	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "case 2 newLine cmdline");
     mCommandLine[mCommandLineIndex] = 0; // Ensure command line is terminated
     ProcessCommandLine();
     mCommandLineIndex = 0;
     break;
 
   case '\b':
-	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "case 3 newLine cmdline");
     if (mCommandLineIndex != 0) {
       mCommandLineIndex--;
       mCommandLine[mCommandLineIndex] = 0; // Ensure command line is terminated
@@ -369,7 +364,7 @@ void CommandCharacter(uint8_t c)
     break;
 
   default:
-	ESP_EARLY_LOGI(UART_INTERUPT_TAG_2, "default cmdline: %s", mCommandLine);
+	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "default cmdline: %s", mCommandLine);
     if (mCommandLineIndex < COMMAND_LENGTH) {
         mCommandLine[mCommandLineIndex++] = c;
         mCommandLine[mCommandLineIndex] = 0; // Ensure command line is terminated
@@ -379,7 +374,11 @@ void CommandCharacter(uint8_t c)
 }
 
 void ProcessCommandInit(){
-	esp_log_level_set(UART_INTERUPT_TAG_2, ESP_LOG_INFO);
+	esp_log_level_set(PROCESS_COMMAND_TAG, ESP_LOG_INFO);
+	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandInit()");
+	mCommandTableIndex =0;
+	mCommandLineIndex = 0;
+	mParsePointer = NULL;
 }
 
 
