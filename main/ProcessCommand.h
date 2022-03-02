@@ -10,11 +10,12 @@
 
 #include "ControlManager.h"
 
-extern int command_recieved;
-extern char msp_uart_rx_string[80];
+//extern int command_recieved;
+//extern char msp_uart_rx_string[80];
 
 static void CommandHelp(void);
 static void CommandReset(void);
+static void CommandRequestData(void);
 
 //void TransmitPairingReq();
 void CommandCharacter(uint8_t c);

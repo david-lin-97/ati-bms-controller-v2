@@ -64,6 +64,7 @@ static void rx_task(void *arg)
 
     ESP_LOGI(RX_TASK_TAG, "Start of rx_task");
 
+    CtrlMngrInit();
     ProcessCommandInit();
 
     while (1)
@@ -78,7 +79,8 @@ static void rx_task(void *arg)
         	data++;
         }
         uart_flush(UART_NUM_1);
-        vTaskDelay(1000 / portTICK_PERIOD_MS);
+//        vTaskDelay(1000 / portTICK_PERIOD_MS);
+        vTaskDelay(portTICK_PERIOD_MS);
     }
     free(data);
 }

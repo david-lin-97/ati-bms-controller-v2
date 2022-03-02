@@ -16,10 +16,14 @@ typedef struct{
         uint16_t volt;
         uint16_t resistance;
         uint16_t ntcRes;
+        uint16_t ntcRes_B;
         uint16_t NtcResistanceEXT;
+        uint16_t NtcResistanceEXT_B;
+        uint16_t current;                        // NOTE: This will only have a value for first cell id, otherwise current value is 0.
         bool alarmStatus;
         bool shuntStatus;
-}cellData_t;
+        bool sleepStatus;
+}CellData_t;
 
 void GetData();
 void SetData();

@@ -17,15 +17,16 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "mscanf.c"
+#include "mscanf.h"
 
 #include "ProcessCommand.h"
 
 //#include "main.c"
 
-#define HELPSIZE                50
-#define COMMAND_LENGTH          80
-#define MSP_UART_NUM            UART_NUM_0
+#define HELPSIZE                                 200
+#define RPDBUFFERSIZE                            150
+#define COMMAND_LENGTH                           80
+#define MSP_UART_NUM                             UART_NUM_0
 
 
 //static QueueHandle_t uart0_queue;
@@ -45,19 +46,21 @@ typedef struct {
 
 static TCommandHandler autoCommandHandler = NULL;
 
-//static char commandLine[COMMAND_LENGTH+1];
-//static unsigned commandLineIndex = 0;
-static char *parsePointer = NULL;
+static char *boolconv(bool val){
+    if (val){
+        return "True";
+    }else{
+        return "False";
+    }
+}
 
 static void transmitMessage(uint8_t *msg, int size){
 
-	uart_write_bytes(UART_NUM_1, msg, size);
-	vTaskDelay( 100 / portTICK_PERIOD_MS );
-}
+    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Transmit message size: %d", size, ESP_LOG_DEBUG);
 
-static void ResetParsing(void)
-{
-	parsePointer = msp_uart_rx_string;
+	uart_write_bytes(UART_NUM_1, msg, size);
+	vTaskDelay( 100 / portTICK_PERIOD_MS );        // IMPORTANT: Adjusting this task delay might cause some stack overflow error.
+	                                               // if need to modify, retest the other functions that calls this method.
 }
 
 static bool GetArg(char **arg)
@@ -173,40 +176,54 @@ static void CommandIdentifyFlash(void)
 
 }
 
+
+
+
 /*
- * Function     : CommandRequestData
- * Description  : To execute the upd command received, requesting for the cell data.
+ * Function     : CommandUpdResponse
+ * Description  : A response by the cell module. This will contain the cell data
+ *                to be stored in the control module.
  * Parameters   :
  * Returns      :
  */
-static void CommandRequestData(void)
-{
-	int param[3], outstring;
-	uint16_t deviceCellId;
-//	uint8_t test[] = "upd response";
-	char *reqData;
-	char xbuffer[149];
-	uint16_t deviceSerial;
+static void CommandUpdResponse(void){
 
-	deviceSerial = 1234;
-//	deviceSerial = CtrlMngrGetControlInfo().controlSerialNumber;
+    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandUpdResponse",ESP_LOG_DEBUG);
 
-	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial Number: %d", deviceSerial);
+    //TODO:
+    const uint8_t num = 11;
+    int param[num];
+    CellData_t cellData;
 
-	if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2]))) {
-	    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing",ESP_LOG_WARN);
+    for (int x =0; x < num; x++){
+        if ( !GetIntArg(&(param[x]) ) ){
+            ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandUpdResponse parameter missing",ESP_LOG_WARN);
+            return;
+        }
+
+        if ( param[x] < 0 )
+        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect Parameter", ESP_LOG_WARN);
+    }
+
+    if ( param[0] > CtrlMngrGetControlInfo().numberOfPairedCells ){
+        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id.",ESP_LOG_WARN);
         return;
-	}
+    }
 
-	if ( deviceSerial != param[0]){
-	    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial number not matched.",ESP_LOG_WARN);
-	    return;
-	}
+    cellData.cellid             = param[0]; // id
+    cellData.volt               = param[1]; // volt
+    cellData.ntcRes             = param[2]; // temp
+    cellData.ntcRes_B           = param[3]; // temp_b
+    cellData.NtcResistanceEXT   = param[4]; // temp_ext
+    cellData.NtcResistanceEXT_B = param[5]; // temp_ext_b
+    cellData.current            = param[6]; // current
+    cellData.resistance         = param[7]; // resistance
+    cellData.shuntStatus        = param[8]; // shunt status
+    cellData.alarmStatus        = param[9]; // alarm status
+    cellData.sleepStatus        = param[10]; // power control/sleep status
 
-	outstring = 0;
-	char *test = "{\"status\":\"ok\", \"seq\":\"1568\", \"results\":{\"cell\":\"3267\", \"NTC\":{\"Res\":\"10418\",\"B\":\"3380\"\}, \"shunt\":\"Disabled\", \"cell_loop\":\"Enabled\", \"rssi\":\"-42\"}}";
-	outstring = snprintf(xbuffer, 149,"%s",test);               //TODO: Remove the magic number
-	transmitMessage((uint8_t*)xbuffer, outstring);
+    CtrlMngrSetCellData(cellData);
+
 }
 
 static void CommandRequestParameter(void)
@@ -224,7 +241,7 @@ static void CommandStartPair(void)
 
 static void CommandNull(void)
 {
-	char *nullmsg = "{\"msg\":\"Unknown cmd\"}";
+	char *nullmsg = "{\"msg\":\"Unknown cmd\"}\n\r";
 	transmitMessage((uint8_t*)nullmsg, strlen(nullmsg));
 }
 
@@ -238,15 +255,12 @@ static const TCommand commandTable[] = {
 	{ "rst",    CommandReset, "Reset" },
 	{ "nfo",    CommandDeviceInfo, "Info" },
 	{ "ver",    CommandVersionInfo, "Ver" },
-//	{ "rle",    CommandSetRole, "[rle] Get/Set role" },
-
 //	{ "lsd",    CommandListPeers, "List peers" },
 //	{ "rmd",    CommandRemovePeer, "<id> Remove peer" },
 //	{ "cld",    CommandClearAllPeers, "Clear peers" },
-
-
 	{ "idt",    CommandIdentifyFlash, "<id> [count]" },
 	{ "upd",    CommandRequestData, "<id> <state> <shnt>" },
+	{ "rpd",    CommandUpdResponse, "Status, id, volt, temp, temp_ext current, resistance, shunt." },
 	//{ "rsw",    CommandRadioRemoteSwitch, "<id> <hex> Set remote switch" },
 	{ "rsp",    CommandRequestParameter, "<id> <flag> <hi> <lo> Set remote params" },
 	//{ "txc",    CommandRadioSendCfgAddress, "<id> <c> <p> <f> <To > <top> <tof> Send CfgAddress command to node" },
@@ -260,6 +274,58 @@ static const TCommand commandTable[] = {
 
 	{ 0,      CommandNull,  ""  } // Must be last
 };
+
+/*
+ * Function     : CommandRequestData
+ * Description  : To execute the upd command received, requesting for cell data from the bpu
+ * Parameters   :
+ * Returns      :
+ */
+static void CommandRequestData(void)
+{
+    int param[3], outstring;
+    uint16_t deviceCellId;
+    char *reqData;
+    char xbuffer[RPDBUFFERSIZE];
+    uint16_t deviceSerial;
+
+    CellData_t cellData;
+
+    // Get the control module serial number
+    deviceSerial = CtrlMngrGetControlInfo().controlSerialNumber;
+
+
+    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial Number: %d", deviceSerial);
+
+    if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2]))) {
+        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing",ESP_LOG_WARN);
+        return;
+    }
+
+    if ( deviceSerial != param[0]){
+        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial number not matched.",ESP_LOG_WARN);
+        return;
+    }
+
+    if ( param[2] >= CtrlMngrGetControlInfo().numberOfPairedCells || param[2] < 0 ){
+
+        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Incorrect Cell-ID. Trying to request a non-existing cell id. max cell id: %d",
+                       CtrlMngrGetControlInfo().numberOfPairedCells, ESP_LOG_WARN);
+        return;
+    }
+
+    cellData = CtrlMngrGetCellData(param[2]);
+
+    //Retrieve the cell data requested and send it back to the requestor.
+    outstring = 0;
+    char *rpdResp = commandTable[mCommandTableIndex + 1].commandCharacter;
+
+    outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d-%d, %d, %d, %d, %d, %d, %d, %d, %s, %s \n\r",
+            rpdResp, deviceSerial, cellData.cellid, cellData.volt, cellData.ntcRes, cellData.ntcRes_B, cellData.NtcResistanceEXT,
+            cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, (char*)boolconv(cellData.shuntStatus), (char*)boolconv(cellData.alarmStatus));               //TODO: Remove the magic number
+
+    transmitMessage((uint8_t*)xbuffer, outstring);
+}
 
 static void CommandHelp(void)
 {
@@ -276,9 +342,8 @@ static void CommandHelp(void)
 		char *ptrStyle = " -> ";
 
 		memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
-		newSize = strlen(commandTable[i].commandCharacter) + strlen(commandTable[i].help) + strlen(ptrStyle) + 1;
-		outString = snprintf(xbuffer, newSize,"%s%s%s \n",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
-//		ESP_EARLY_LOGI( PROCESS_COMMAND_TAG, "returned number of characters: %d",outString );
+//		newSize = strlen(commandTable[i].commandCharacter) + strlen(commandTable[i].help) + strlen(ptrStyle) + 1;
+		outString = snprintf(xbuffer, HELPSIZE,"%s %s %s \n\r",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
 
 		transmitMessage((uint8_t *)&xbuffer, outString);
 	}
