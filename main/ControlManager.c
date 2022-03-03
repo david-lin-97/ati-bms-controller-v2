@@ -18,8 +18,12 @@
 #define REGISTERED_CELL_MOD_MAX                            60
 
 
+
+ControlStatus_t m_deviceControlStatus;
 ControllerDeviceInfo_t m_device;
 CellData_t *m_pstruct;
+static uint8_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
+
 
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
 
@@ -28,7 +32,7 @@ static void MAC_TEST_DUMMY_CELL_DATA(){
 
     CellData_t dummydata;
 
-    for ( int x = 0; x < m_device.numberOfPairedCells; x++)
+    for ( int x = 0; x < m_totalCellsPaired; x++)
     {
         dummydata.cellid               = x;
         dummydata.volt                 = 3+x;
@@ -54,24 +58,56 @@ static void MAC_TEST_DUMMY_CELL_DATA(){
 }
 #endif
 
+
+/*
+ * Function     :CtrlMngrInit
+ * Description  :Initialise the control manager file
+ * Parameters   :
+ * Returns      :
+ */
 void CtrlMngrInit(){
     ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Start of CtrlMngrInit");
 #ifdef FOR_TESTING
-    m_device.controlSerialNumber = 12345;                          //TODO: retrieve serial number from the flash memory
-    m_device.numberOfPairedCells = 5;                              //TODO: retrieve the number of cells registered in the flash memory.
+    m_device.controlSerialNumber = 12345;                                  //TODO: retrieve serial number from the flash memory
+    m_device.maximumAllowedPairedCells = MAXIMUM_ALLOWED_CELLS_DEFAULT;    //TODO: can be configurable.
+    m_totalCellsPaired = 5;                                                //TODO: retrieve the number of cells registered in the flash memory.
 #elif
-    m_device.controlSerialNumber = ReadControInfo(); //TODO: Implementation when the flash memory is ready
-    m_device.numberOfPairedCells = ReadControInfo(); //TODO: Implementation when the flash memory is ready
+    m_device.controlSerialNumber       = ReadControInfo(); //TODO: Implementation when the flash memory is ready
+    m_device.maximumAllowedPairedCells = ReadControInfo;    //TODO: can be configurable.
+    m_totalCellsPaired                 = ReadControInfo();           //TODO: Implementation when the flash memory is ready
+    m_deviceControlStatus              = ReadControInfo(); //TODO: Implementation when the flash memory is ready
 #endif
 
     m_pstruct = NULL;
+    CtrlMngrUpdateCellObjects();
 
-    if ( m_device.numberOfPairedCells > 0){
 
-        m_pstruct = (CellData_t*)malloc( ( m_device.numberOfPairedCells * sizeof( CellData_t ) ) ); //TODO: Free the allocated memory!!! OR no need to free the allocated memory!
-        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG, "Allocated %d of memory for the number of cell modules.", m_device.numberOfPairedCells);
+}
 
-        for (int x = 0; x < m_device.numberOfPairedCells; x++){
+/*
+ * Function     :CtrlMngrUpdateCellObjects
+ * Description  :Updates the cell objects
+ * Parameters   :
+ * Returns      :
+ */
+void CtrlMngrUpdateCellObjects(){
+
+    if ( m_totalCellsPaired > m_device.maximumAllowedPairedCells )
+    {
+        //TODO: Go to Fail safe handler...
+        return;
+    }
+
+    if ( m_pstruct != NULL){
+        free(m_pstruct);            // Free the resources if you need to create a new cell object due to new pairing.
+    }
+
+    if ( m_totalCellsPaired > 0){
+
+        m_pstruct = (CellData_t*)malloc( ( m_totalCellsPaired * sizeof( CellData_t ) ) ); //TODO: Free the allocated memory!!! OR no need to free the allocated memory!
+        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG, "Allocated %d of memory for the number of cell modules.", m_totalCellsPaired);
+
+        for (int x = 0; x < m_totalCellsPaired; x++){
             CtrlMngrSetCellid(x);                                //Assigning the cell id sequentially, starting from 0
         }
 
@@ -82,13 +118,7 @@ void CtrlMngrInit(){
     }else{
                                                                    // do nothing and wait until the device will go to pairing mode.
     }
-}
 
-void CtrlMngrCreateObjects(uint8_t num){
-
-    if (m_pstruct == NULL){
-
-    }
 }
 
 /*
@@ -109,7 +139,7 @@ CellData_t CtrlMngrGetCellData(uint8_t cellid){
  */
 bool CtrlMngrSetCellData(CellData_t data){
 
-    if ( data.cellid > m_device.numberOfPairedCells ){
+    if ( data.cellid > m_totalCellsPaired ){
         ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Incorrect cellid: %d",data.cellid, ESP_LOG_WARN );
         return false;
     }
@@ -156,7 +186,16 @@ ControllerDeviceInfo_t CtrlMngrGetControlInfo(){
  */
 void CtrlMngrSetControlInfo(ControllerDeviceInfo_t info){
     m_device.controlSerialNumber = info.controlSerialNumber;
-    m_device.numberOfPairedCells = info.numberOfPairedCells;
+}
+
+
+void CtrlMngrSetNumberCellsPaired(uint8_t num)
+{
+    m_totalCellsPaired = num;
+}
+
+uint8_t CtrlMngrGetNumberCellsPaired(){
+    return m_totalCellsPaired;
 }
 
 

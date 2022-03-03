@@ -9,13 +9,20 @@
 #define MAIN_PROCESSCOMMAND_H_
 
 #include "ControlManager.h"
-
-//extern int command_recieved;
-//extern char msp_uart_rx_string[80];
+#include "PairingProcess.h"
 
 static void CommandHelp(void);
 static void CommandReset(void);
+static void CommandDeviceInfo(void);
+static void CommandVersionInfo(void);
+static void CommandIdentifyFlash(void);
 static void CommandRequestData(void);
+static void CommandUpdResponse(void);
+static void CommandRequestParameter(void);
+static void CommandStartPair(void);
+static void CommandPairingRequest(void);
+static void CommandPairingResponse(void);
+static void CommandNull(void);
 
 //void TransmitPairingReq();
 void CommandCharacter(uint8_t c);

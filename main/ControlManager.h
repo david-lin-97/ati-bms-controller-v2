@@ -21,20 +21,32 @@
 
 #include "CellObject.h"
 
+
+#define MAXIMUM_ALLOWED_CELLS_DEFAULT                            10 //TODO: By default this should be 64???
+
 typedef struct{
-        uint8_t  numberOfPairedCells;
-        uint16_t controlSerialNumber;
+        uint16_t controlSerialNumber;            // bms control serial number
+        uint8_t  maximumAllowedPairedCells;
 }ControllerDeviceInfo_t;
+
+typedef struct{
+        uint8_t control_shunt_status;
+        uint8_t control_alarm_status;
+        uint8_t control_sleep_status;
+}ControlStatus_t;
 
 
 void CtrlMngrInit();
 CellData_t CtrlMngrGetCellData( uint8_t cellid );
 bool CtrlMngrSetCellData( CellData_t data );
-void CtrlMngrCreateObjects( uint8_t num );
+void CtrlMngrUpdateCellObjects();
 
 ControllerDeviceInfo_t CtrlMngrGetControlInfo();
 void CtrlMngrSetControlInfo( ControllerDeviceInfo_t info );
 
 void CtrlMngrSetCellid( int cellid );
+
+void CtrlMngrSetNumberCellsPaired(uint8_t num);
+uint8_t CtrlMngrGetNumberCellsPaired();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */
