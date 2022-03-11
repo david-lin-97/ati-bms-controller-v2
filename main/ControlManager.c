@@ -12,17 +12,16 @@
 #include "esp_log.h"
 
 #include "ControlManager.h"
-#include "CellObject.h"
 
 #define FOR_TESTING                                        1              //TODO: IMPORTANT. Set it to 0 for the real data.
-#define REGISTERED_CELL_MOD_MAX                            60
+#define REGISTERED_DEFAULT_CELLS                           10
 
 
 
 ControlStatus_t m_deviceControlStatus;
 ControllerDeviceInfo_t m_device;
 CellData_t *m_pstruct;
-static uint8_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
+static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 
 
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
@@ -67,10 +66,29 @@ static void MAC_TEST_DUMMY_CELL_DATA(){
  */
 void CtrlMngrInit(){
     ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Start of CtrlMngrInit");
+    int32_t value;
+
+    value = 0;
+
+
+    FlashInit();
+    ProcessCommandInit();
+    PairingInit();
+
+    m_totalCellsPaired = REGISTERED_DEFAULT_CELLS;
+
+    // Retrieve the number of cell module paired in this control module
+    if ( FlashRead("TtlCellPaired", &value) == true )
+    {
+        m_totalCellsPaired = value;
+    }
+
+    ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
+
+
 #ifdef FOR_TESTING
     m_device.controlSerialNumber = 12345;                                  //TODO: retrieve serial number from the flash memory
-    m_device.maximumAllowedPairedCells = MAXIMUM_ALLOWED_CELLS_DEFAULT;    //TODO: can be configurable.
-    m_totalCellsPaired = 5;                                                //TODO: retrieve the number of cells registered in the flash memory.
+    m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;    //TODO: can be configurable.
 #elif
     m_device.controlSerialNumber       = ReadControInfo(); //TODO: Implementation when the flash memory is ready
     m_device.maximumAllowedPairedCells = ReadControInfo;    //TODO: can be configurable.
@@ -80,7 +98,6 @@ void CtrlMngrInit(){
 
     m_pstruct = NULL;
     CtrlMngrUpdateCellObjects();
-
 
 }
 
@@ -164,7 +181,7 @@ bool CtrlMngrSetCellData(CellData_t data){
 }
 
 void CtrlMngrSetCellid(int cellid){
-    m_pstruct[cellid].cellid           = cellid;
+    m_pstruct[cellid].cellid                  = cellid;
 }
 
 /*
@@ -175,7 +192,6 @@ void CtrlMngrSetCellid(int cellid){
  */
 ControllerDeviceInfo_t CtrlMngrGetControlInfo(){
     return m_device;
-
 }
 
 /*
@@ -185,17 +201,22 @@ ControllerDeviceInfo_t CtrlMngrGetControlInfo(){
  * Returns      :
  */
 void CtrlMngrSetControlInfo(ControllerDeviceInfo_t info){
-    m_device.controlSerialNumber = info.controlSerialNumber;
+    m_device.controlSerialNumber                 = info.controlSerialNumber;
 }
 
 
 void CtrlMngrSetNumberCellsPaired(uint8_t num)
 {
-    m_totalCellsPaired = num;
+    m_totalCellsPaired                           = num;
 }
 
 uint8_t CtrlMngrGetNumberCellsPaired(){
     return m_totalCellsPaired;
+}
+
+void CtrlMngrLoop()
+{
+    PairingProcessOp();
 }
 
 

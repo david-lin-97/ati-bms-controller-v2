@@ -20,9 +20,13 @@
 #include <string.h>
 
 #include "CellObject.h"
+#include "Flash.h"
+#include "PairingProcess.h"
+#include "ProcessCommand.h"
 
 
-#define MAXIMUM_ALLOWED_CELLS_DEFAULT                            10 //TODO: By default this should be 64???
+#define REGRISTERED_CELLS_MAX                              64 //TODO: By default this should be 64??? TBD
+#define REGISTERED_DEFAULT_CELLS                           10
 
 typedef struct{
         uint16_t controlSerialNumber;            // bms control serial number
@@ -37,8 +41,10 @@ typedef struct{
 
 
 void CtrlMngrInit();
+
 CellData_t CtrlMngrGetCellData( uint8_t cellid );
 bool CtrlMngrSetCellData( CellData_t data );
+
 void CtrlMngrUpdateCellObjects();
 
 ControllerDeviceInfo_t CtrlMngrGetControlInfo();
@@ -48,5 +54,7 @@ void CtrlMngrSetCellid( int cellid );
 
 void CtrlMngrSetNumberCellsPaired(uint8_t num);
 uint8_t CtrlMngrGetNumberCellsPaired();
+
+void CtrlMngrLoop();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

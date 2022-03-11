@@ -9,8 +9,7 @@
 
 #include "PairingProcess.h"
 
-#define PAIRING_REQ_TIMEOUT                      10000 //msec
-#define PAIRING_MAX_RETRY                        3
+#define PAIRING_REQ_TIMEOUT                      20 //sec
 
 
 
@@ -18,7 +17,6 @@ static const char *PAIRING_PROCESS_TAG = "PAIRING PROCESS";
 
 static DefPairingStates_e m_PairingStatus;
 uint32_t m_pairingReqTimer;
-uint8_t m_pairingRetries;
 
 
 
@@ -32,8 +30,6 @@ uint8_t m_pairingRetries;
 void PairingInit(){
     ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing Initialise", ESP_LOG_INFO);
     SetPairingStatus( PAIRING_DISABLE );
-    m_pairingReqTimer = 0;
-    m_pairingRetries =  0;
     //TODO: Set the PAIR_ACK to LOW
 
 }
@@ -46,6 +42,8 @@ void PairingInit(){
  * Returns      :
  */
 void PairingProcessOp(){
+
+    int32_t value;
 
     switch ( GetPairingStatus() )
     {
@@ -62,25 +60,25 @@ void PairingProcessOp(){
         //TODO: SET PAIR_ACK to HIGH then set it back to LOW
         SetPairingStatus(PAIRING_WAITING_REQUEST);
         m_pairingReqTimer = 0;
-        m_pairingRetries  = 0;
+
         break;
     }
 
     case PAIRING_WAITING_REQUEST:
+
+        ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer, ESP_LOG_INFO);
         //Set timer for how long should we wait.....
+
         if ( m_pairingReqTimer > PAIRING_REQ_TIMEOUT )
         {
             ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing waiting req timeout. Retry...", ESP_LOG_WARN);
-            m_pairingRetries++;
-            SetPairingStatus(PAIRING_STARTED);
-
-        }else if (m_pairingRetries > PAIRING_MAX_RETRY){
-            ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing retries over the limit", ESP_LOG_WARN);
+            ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request", ESP_LOG_WARN);
             //stop the pairing process
-            SetPairingStatus(PAIRING_DISABLE);
-            //TODO: Set an LED indicator to inform user...????
-
-        }else{
+            SetPairingStatus(PAIRING_COMPLETED);
+            break;
+        }
+        else
+        {
             //TODO: Set an LED indicator that we are waiting....
             //keep waiting
         }
@@ -89,22 +87,31 @@ void PairingProcessOp(){
         break;
 
     case PAIRING_REQUESTED:
+
         ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing requested.", ESP_LOG_WARN);
+        m_pairingReqTimer = 0;                                                   // TODO: Needs to implement metaphor
+
         break;
 
     case PAIRING_COMPLETED:
+        value = 0;
+        value = CtrlMngrGetNumberCellsPaired();
 
-        ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing completed", ESP_LOG_WARN);
+        ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing completed. Paired cells: %d", value, ESP_LOG_INFO);
 
-        //TODO: Store the number of cell in the flash memory
-        CtrlMngrUpdateCellObjects();             // Create a new cell objects based on the new paired cells.
+        FlashWrite( "TtlCellPaired", value );
+//        CtrlMngrUpdateCellObjects();             // Create a new cell objects based on the new paired cells.
         SetPairingStatus(PAIRING_DISABLE);
+
+        //TODO: Delay before restart
+//        esp_restart();
 
 
         break;
     default:
         SetPairingStatus(PAIRING_DISABLE);
         //TODO: Set the number of cell as default from the stored flash memory
+        //TODO: Set a warning LED indicator to flash to the user
         break;
     }
 }

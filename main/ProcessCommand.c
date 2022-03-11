@@ -531,7 +531,7 @@ void CommandCharacter(uint8_t c)
     break;
 
   default:
-	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "default cmdline: %s", mCommandLine);
+//	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "default cmdline: %s", mCommandLine);
     if (mCommandLineIndex < COMMAND_LENGTH) {
         mCommandLine[mCommandLineIndex++] = c;
         mCommandLine[mCommandLineIndex] = 0; // Ensure command line is terminated
