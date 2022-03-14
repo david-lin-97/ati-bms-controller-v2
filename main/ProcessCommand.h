@@ -10,6 +10,7 @@
 
 #include "ControlManager.h"
 #include "PairingProcess.h"
+#include "UartPeripherals.h"
 
 static void CommandHelp(void);
 static void CommandReset(void);

@@ -19,8 +19,10 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "CellObject.h"
 #include "Flash.h"
+#include "Peripheral_IO.h"
+
+#include "CellObject.h"
 #include "PairingProcess.h"
 #include "ProcessCommand.h"
 

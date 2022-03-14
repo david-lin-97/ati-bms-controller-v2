@@ -24,8 +24,8 @@
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
 #define NUM_0                                    0
-//#define UART_NUM_RADIO_CHIP                      UART_NUM_0
-//#define UART_NUM_CELL_MODULES                    UART_NUM_1
+
+//#define FOR_TESTING                              0
 
 
 //static QueueHandle_t uart0_queue;
@@ -43,15 +43,9 @@ typedef struct {
 	char              *help;
 } TCommand;
 
-typedef enum{
-    ERROR_TRANSMIT_MSG,
-    OK_TRANSMIT_MSG
-}Msg_type_t;
 
-typedef enum{
-    UART_NUM_RADIO_CHIP = UART_NUM_0,
-    UART_NUM_CELL_MODULES = UART_NUM_1
-}Uart_NumType_t;
+
+
 
 //static TCommandHandler autoCommandHandler = NULL;
 
@@ -61,38 +55,6 @@ static char *boolconv(bool val){
     }else{
         return "False";
     }
-}
-
-/*
- * Function     : uartTransmitMessage
- * Description  : Serial comm
- * Parameters   :
- * Returns      :
- */
-static bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType_t uartNum){
-
-    char *sentMsg;
-    char *error_msg = "Error";
-    bool ret;
-
-    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Transmit message size: %d", size, ESP_LOG_DEBUG);
-    sentMsg = (char*)msg;
-
-    if ( status == ERROR_TRANSMIT_MSG ){
-        sentMsg = error_msg;
-        size = strlen(sentMsg);
-    }
-
-	if ( !uart_write_bytes(uartNum, (uint8_t*)sentMsg, size) ){
-	    ret = false;
-	    ESP_EARLY_LOGI( PROCESS_COMMAND_TAG, "uart_write_bytes failed");
-	}else{
-	    ret = true;
-	}
-	vTaskDelay( 100 / portTICK_PERIOD_MS );        // IMPORTANT: Adjusting this task delay might cause some stack overflow error.
-	                                               // if need to modify, retest the other functions that calls this method.
-
-	return ret;
 }
 
 /*
@@ -237,9 +199,6 @@ static const TCommand commandTable[] = {
 	{ "upd",    CommandRequestData, "<id> <state> <shnt>" },
 	{ "rpd",    CommandUpdResponse, "Status, id, volt, temp, temp_ext current, resistance, shunt." },
 	{ "rsp",    CommandRequestParameter, "<id> <flag> <hi> <lo> Set remote params" },
-	//{ "txc",    CommandRadioSendCfgAddress, "<id> <c> <p> <f> <To > <top> <tof> Send CfgAddress command to node" },
-//    { "led",    CommandLedControl, "<LED> <state> set LED state" },
-//    { "pin",    CommandPinControl, "<pin> <state> set pin state" },
 	{ "pst",    CommandStartPair,  "Start Pair" },
 	{ "prq",    CommandPairingRequest, "Cell module pair request" },
 	{ "prp",    CommandPairingResponse, "supply id" },
@@ -286,6 +245,12 @@ static void CommandReset(void)
     }
 }
 
+/*
+ * Function     : commandDeviceInfo
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
 static void CommandDeviceInfo(void)
 {
     //printf("info");
@@ -323,7 +288,7 @@ static void CommandRequestData(void)
     deviceSerial = CtrlMngrGetControlInfo().controlSerialNumber;
 
 
-    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial Number: %d", deviceSerial);
+    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial Number: %d", deviceSerial, ESP_LOG_INFO);
 
     if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) || !GetIntArg(&(param[3])) ) {
         ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing",ESP_LOG_WARN);
@@ -417,6 +382,27 @@ static void CommandStartPair(void)
     CtrlMngrSetNumberCellsPaired(NUM_0);               // When pairing starts, it will always resets the number of cells paired to 0.
 }
 
+#ifdef FOR_TESTING
+static bool OnlyForTesting(char *data, int num)
+{
+    char test;
+
+    for (int cnt =0; cnt <= num; cnt++)
+    {
+        test = *data;
+        if (uartTransmitMessage((uint8_t*)&test, 1, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES))
+        {
+            ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Message Sent ::::::::::::::",ESP_LOG_INFO);
+            data++;
+        }else{
+          ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "FAILED TO SEND THE PRP command",ESP_LOG_INFO);
+        }
+    }
+
+    return true;
+}
+#endif
+
 static void CommandPairingRequest(void)
 {
     uint8_t numberOfCellPaired;
@@ -437,6 +423,18 @@ static void CommandPairingRequest(void)
     char * prp = commandTable[mCommandTableIndex + 1].commandCharacter;
     outstring = snprintf( xbuffer, RPDBUFFERSIZE, "%s %d \n\r", prp, numberOfCellPaired);
 
+#ifdef FOR_TESTING
+    if ( OnlyForTesting(xbuffer, outstring) )
+    {
+        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing response with cell ID: %d", numberOfCellPaired, ESP_LOG_INFO);
+
+        numberOfCellPaired++;                               // Increment for the next cell id.
+        CtrlMngrSetNumberCellsPaired(numberOfCellPaired);
+        SetPairingStatus( PAIRING_WAITING_REQUEST );
+    }
+#else
+
+
     if ( uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )                 // Send a pairing response with supply cell id to the cell module
     {
         ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing response with cell ID: %d", numberOfCellPaired, ESP_LOG_INFO);
@@ -445,7 +443,10 @@ static void CommandPairingRequest(void)
         CtrlMngrSetNumberCellsPaired(numberOfCellPaired);
         SetPairingStatus( PAIRING_WAITING_REQUEST );
 
-    }else{
+    }
+#endif
+    else
+    {
         // There must be something wrong, end the pairing.
         SetPairingStatus( PAIRING_DISABLE );
     }

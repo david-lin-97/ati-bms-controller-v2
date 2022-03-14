@@ -57,7 +57,13 @@ void PairingProcessOp(){
 
         ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing started", ESP_LOG_INFO);
 
-        //TODO: SET PAIR_ACK to HIGH then set it back to LOW
+        PAIR_ACK_SIGNAL();
+//        PAIR_ACK_HIGH();
+        ESP_GREEN_HIGH();
+        ESP_RED_HIGH();
+        RADIO_GREEN_HIGH();
+//        vTaskDelay(portTICK_PERIOD_MS);
+
         SetPairingStatus(PAIRING_WAITING_REQUEST);
         m_pairingReqTimer = 0;
 

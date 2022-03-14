@@ -7,7 +7,6 @@
 #include "string.h"
 #include "driver/gpio.h"
 
-//#include "ProcessCommand.h"
 #include "UartPeripherals.h"
 #include "ControlManager.h"
 
@@ -19,6 +18,7 @@ static void task1(void *arg)
     while (1)
     {
         UartPeriCell();
+
         vTaskDelay(portTICK_PERIOD_MS);
     }
     UartPeriCellFree();
@@ -33,7 +33,6 @@ static void task2(void *arg)
     {
         UartPeriBpu();
         CtrlMngrLoop();
-
         vTaskDelay(portTICK_PERIOD_MS);
     }
     UartPeriBpuFree();

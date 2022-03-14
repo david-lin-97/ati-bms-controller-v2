@@ -70,8 +70,10 @@ void CtrlMngrInit(){
 
     value = 0;
 
+    GpioInit();
 
     FlashInit();
+
     ProcessCommandInit();
     PairingInit();
 
