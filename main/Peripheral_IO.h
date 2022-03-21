@@ -33,6 +33,7 @@
 
 #define RADIO_GREEN_LOW()                        gpio_set_level(GPIO_RADIO_GREEN, LOW)
 #define RADIO_GREEN_HIGH()                       gpio_set_level(GPIO_RADIO_GREEN, HIGH)
+#define RADIO_GREEN_TOGGLE()                     do { (gpio_set_level(GPIO_RADIO_GREEN, HIGH)); (vTaskDelay(portTICK_PERIOD_MS)); (gpio_set_level(GPIO_RADIO_GREEN, LOW)); } while (0)
 
 
 

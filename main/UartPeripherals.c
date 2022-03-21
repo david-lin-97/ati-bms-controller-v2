@@ -24,8 +24,11 @@
 #define CELL_TXD_PIN       (GPIO_NUM_13)
 #define CELL_RXD_PIN       (GPIO_NUM_14)
 
-#define RADIO_CHIP_TXD_PIN (GPIO_NUM_43)
-#define RADIO_CHIP_RXD_PIN (GPIO_NUM_44)
+//#define RADIO_CHIP_TXD_PIN (GPIO_NUM_43)
+//#define RADIO_CHIP_RXD_PIN (GPIO_NUM_44)
+
+#define RADIO_CHIP_TXD_PIN (GPIO_NUM_36)
+#define RADIO_CHIP_RXD_PIN (GPIO_NUM_37)
 
 static const int RX_BUF_SIZE = 1024;
 
@@ -58,7 +61,7 @@ void uartDeviceInit(void) {
 
 
 
-void UartPeriCellInit(){
+void UartPeripheralCellInit(){
 
 
     esp_log_level_set(UART_CELL_TAG, ESP_LOG_INFO);
@@ -69,7 +72,7 @@ void UartPeriCellInit(){
     ESP_LOGI(UART_CELL_TAG, "Start of task1");
 }
 
-void UartPeriCell()
+void UartPeripheralCell()
 {
     const int rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, m_UartDataCell, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
 
@@ -79,19 +82,21 @@ void UartPeriCell()
 
     for ( int i = 0; i < rxBytes; i++ )
     {
+        ESP_EARLY_LOGI(UART_CELL_TAG, "Reading CELL uart read bytes", ESP_LOG_INFO);
         CommandCharacter(*m_UartDataCell);
         m_UartDataCell++;
+
     }
     uart_flush(UART_NUM_CELL_MODULES);
 }
 
-void UartPeriCellFree()
+void UartPeripheralCellFree()
 {
     free(m_UartDataCell);
 }
 
 
-void UartPeriBpuInit()
+void UartPeripheralBpuInit()
 {
 
     esp_log_level_set(UART_BPU_TAG, ESP_LOG_INFO);
@@ -103,16 +108,18 @@ void UartPeriBpuInit()
 
 }
 
-void UartPeriBpu()
+void UartPeripheralBpu()
 {
 
     const int rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, m_UartDataBpu, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
 
 //    ESP_EARLY_LOGI(UART_BPU_TAG, "Reading uart read bytes, rxBytes: %d",rxBytes, ESP_LOG_INFO);
+
     m_UartDataBpu[rxBytes] = 0;
 
     for ( int i = 0; i < rxBytes; i++ )
     {
+        ESP_EARLY_LOGI(UART_BPU_TAG, "Reading BPU uart read bytes", ESP_LOG_INFO);
         CommandCharacter(*m_UartDataBpu);
         m_UartDataBpu++;
     }
@@ -120,7 +127,7 @@ void UartPeriBpu()
 
 }
 
-void UartPeriBpuFree()
+void UartPeripheralBpuFree()
 {
     free(m_UartDataBpu);
 }

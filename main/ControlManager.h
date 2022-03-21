@@ -59,4 +59,6 @@ uint8_t CtrlMngrGetNumberCellsPaired();
 
 void CtrlMngrLoop();
 
+bool CtrlMngrUpdateConfigParam (int type, int value1, int value2);
+
 #endif /* MAIN_CONTROLMANAGER_H_ */

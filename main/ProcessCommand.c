@@ -202,7 +202,8 @@ static const TCommand commandTable[] = {
 	{ "pst",    CommandStartPair,  "Start Pair" },
 	{ "prq",    CommandPairingRequest, "Cell module pair request" },
 	{ "prp",    CommandPairingResponse, "supply id" },
-	//{ "pir",    CommandTestPair,  "test pair packet" },
+	// Engineering commands
+
 
 	{ 0,      CommandNull,  ""  } // Must be last
 };
@@ -225,6 +226,7 @@ static void CommandHelp(void)
 //      newSize = strlen(commandTable[i].commandCharacter) + strlen(commandTable[i].help) + strlen(ptrStyle) + 1;
         outString = snprintf(xbuffer, HELPSIZE,"%s %s %s \n\r",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
 
+        //TODO: Needs to distinguish from which hlp message
         uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
         uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
     }
@@ -320,7 +322,7 @@ static void CommandRequestData(void)
             cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, (char*)boolconv(cellData.shuntStatus), (char*)boolconv(cellData.alarmStatus),
             (char*)boolconv(cellData.sleepStatus ));
 
-    uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
 /*
@@ -372,7 +374,38 @@ static void CommandUpdResponse(void){
 
 static void CommandRequestParameter(void)
 {
+    int configtype;
+    int param[2];
+    int numberOfCells;
+    uint16_t outstring;
+    char xbuffer[RPDBUFFERSIZE];
 
+    if ( !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
+        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Invalid parameters",ESP_LOG_WARN);
+        return;
+    }
+
+    if ((configtype > BMS_CTRL_CFG_LINK_IDLE) || (configtype < CELL_CFG_BALANCE_THRESHOLD) )
+    {
+        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Invalid configtype, %d",configtype ,ESP_LOG_WARN);
+        return;
+    }
+
+    //TODO: Needs to clarify if we really need to store the config file to the control module?
+    if ( !CtrlMngrUpdateConfigParam(configtype, param[0], param[1]) )
+    {
+        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Failed to update config parameter", ESP_LOG_ERROR);
+        return;
+    }
+
+    numberOfCells = CtrlMngrGetNumberCellsPaired();
+    char *rsp = commandTable[mCommandTableIndex].commandCharacter;
+
+    for ( int i =0; i < numberOfCells; i++ )
+    {
+        outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d \n\r",rsp, i, param[0], param[1] );
+        uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    }
 }
 
 static void CommandStartPair(void)

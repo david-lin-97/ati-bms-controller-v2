@@ -22,6 +22,11 @@ ControlStatus_t m_deviceControlStatus;
 ControllerDeviceInfo_t m_device;
 CellData_t *m_pstruct;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
+//static CellConfigParam_t m_DeviceConfigParam;
+
+static int32_t m_NvmData[NVM_TOTAL_KEY];
+
+
 
 
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
@@ -57,7 +62,25 @@ static void MAC_TEST_DUMMY_CELL_DATA(){
 }
 #endif
 
+/*
+ * Function     :loadFlashMemory
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
+static bool loadFlashMemory()
+{
+    int32_t value;
 
+    for (int i = 0; i < NVM_TOTAL_KEY; i++)
+    {
+        FlashRead(m_NVM_KeyString[i], &value);
+        m_NvmData[i] = value;
+    }
+
+    return true;
+
+}
 /*
  * Function     :CtrlMngrInit
  * Description  :Initialise the control manager file
@@ -77,19 +100,42 @@ void CtrlMngrInit(){
     ProcessCommandInit();
     PairingInit();
 
+    loadFlashMemory();
+
     m_totalCellsPaired = REGISTERED_DEFAULT_CELLS;
 
     // Retrieve the number of cell module paired in this control module
-    if ( FlashRead("TtlCellPaired", &value) == true )
+    if ( FlashRead( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], &value ) == true )
     {
-        m_totalCellsPaired = value;
+        m_NvmData[NVM_TOTAL_CELLSPAIRED] = value;
+        m_totalCellsPaired = m_NvmData[NVM_TOTAL_CELLSPAIRED];
+
+    }
+    if ( m_NvmData[NVM_TOTAL_CELLSPAIRED] >= 1 )
+    {
+        RADIO_GREEN_HIGH();
+    }else{
+        RADIO_GREEN_LOW();
     }
 
     ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
 
+    m_device.controlSerialNumber = 8888; //TODO: Retrieve from the device
+    if ( FlashRead( m_NVM_KeyString[NVM_DEVICE_SERIAL_NUMBER], &value ) == true )
+    {
+        m_NvmData[NVM_DEVICE_SERIAL_NUMBER] = value;
+        m_device.controlSerialNumber = m_NvmData[NVM_DEVICE_SERIAL_NUMBER];
+    }
+    ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %d", m_device.controlSerialNumber);
+
+
+
+
+
+
+
 
 #ifdef FOR_TESTING
-    m_device.controlSerialNumber = 12345;                                  //TODO: retrieve serial number from the flash memory
     m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;    //TODO: can be configurable.
 #elif
     m_device.controlSerialNumber       = ReadControInfo(); //TODO: Implementation when the flash memory is ready
@@ -124,7 +170,7 @@ void CtrlMngrUpdateCellObjects(){
     if ( m_totalCellsPaired > 0){
 
         m_pstruct = (CellData_t*)malloc( ( m_totalCellsPaired * sizeof( CellData_t ) ) ); //TODO: Free the allocated memory!!! OR no need to free the allocated memory!
-        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG, "Allocated %d of memory for the number of cell modules.", m_totalCellsPaired);
+        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG, "Allocated %d memories for %d cell module(s).", ( m_totalCellsPaired * sizeof( CellData_t ) ), m_totalCellsPaired);
 
         for (int x = 0; x < m_totalCellsPaired; x++){
             CtrlMngrSetCellid(x);                                //Assigning the cell id sequentially, starting from 0
@@ -206,14 +252,96 @@ void CtrlMngrSetControlInfo(ControllerDeviceInfo_t info){
     m_device.controlSerialNumber                 = info.controlSerialNumber;
 }
 
-
+/*
+ * Function     :
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
 void CtrlMngrSetNumberCellsPaired(uint8_t num)
 {
     m_totalCellsPaired                           = num;
 }
 
+/*
+ * Function     :
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
 uint8_t CtrlMngrGetNumberCellsPaired(){
     return m_totalCellsPaired;
+}
+
+/*
+ * Function     :CtrlMngrUpdateConfigParam
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
+bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
+{
+
+    switch(type)
+    {
+    case CELL_CFG_BALANCE_THRESHOLD:
+        m_NvmData[NVM_CELL_BALANCE_THRESHOLD] = value1;
+        FlashWrite( m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD], m_NvmData[NVM_CELL_BALANCE_THRESHOLD] );
+        break;
+
+    case CELL_CFG_VOLT_MIN_MAX:
+        m_NvmData[NVM_CELL_VOLT_MAX] = value1;
+        m_NvmData[NVM_CELL_VOLT_MIN] = value2;
+        FlashWrite( m_NVM_KeyString[NVM_CELL_VOLT_MAX], m_NvmData[NVM_CELL_VOLT_MAX] );
+        FlashWrite( m_NVM_KeyString[NVM_CELL_VOLT_MIN], m_NvmData[NVM_CELL_VOLT_MIN] );
+        break;
+
+    case CELL_CFG_SHUNT_MANAGE:
+        //TODO
+        break;
+
+    case CELL_CFG_TEMP_MANAGE:
+        //TODO
+        break;
+
+    case CELL_CFG_HIGH_RESISTANCE:
+        m_NvmData[NVM_CELL_HIGH_RESISTANCE] = value1;
+        FlashWrite( m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE], m_NvmData[NVM_CELL_HIGH_RESISTANCE] );
+        break;
+
+    case CELL_CFG_VOLT_HYST:
+        m_NvmData[NVM_CELL_VOLT_HYST] = value1;
+        FlashWrite( m_NVM_KeyString[NVM_CELL_VOLT_HYST], m_NvmData[NVM_CELL_VOLT_HYST] );
+        break;
+
+    case CELL_CFG_NTC_HYST:
+        m_NvmData[NVM_CELL_RESISTANCE_HYST] = value1;
+        FlashWrite( m_NVM_KeyString[NVM_CELL_RESISTANCE_HYST], m_NvmData[NVM_CELL_RESISTANCE_HYST] );
+        break;
+
+    case CELL_CFG_SLEEP_VOLTAGE_THRESH:
+        m_NvmData[NVM_CELL_SLEEP_VOLTAGE_THRESH] = value1;
+        FlashWrite( m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH], m_NvmData[NVM_CELL_SLEEP_VOLTAGE_THRESH] );
+        break;
+
+    case BMS_CTRL_CFG_LINK_IDLE:
+        //TODO
+        break;
+    default:
+        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG, "Invalid config type, %d ",type, ESP_LOG_WARN );
+        return false;
+    break;
+    }
+
+    ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Device configuration update done", ESP_LOG_INFO );
+    return true;
+
+}
+
+void CtrlMngrSetTotalPairedCells(int32_t value)
+{
+    m_NvmData[NVM_TOTAL_CELLSPAIRED] = value;
+    FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED],m_NvmData[NVM_TOTAL_CELLSPAIRED] );
 }
 
 void CtrlMngrLoop()

@@ -13,29 +13,28 @@
 
 static void task1(void *arg)
 {
-    UartPeriCellInit();
+    UartPeripheralCellInit();
 
     while (1)
     {
-        UartPeriCell();
-
+        UartPeripheralCell();
         vTaskDelay(portTICK_PERIOD_MS);
     }
-    UartPeriCellFree();
+    UartPeripheralCellFree();
 }
 
 static void task2(void *arg)
 {
 
-    UartPeriBpuInit();
+    UartPeripheralBpuInit();
 
     while (1)
     {
-        UartPeriBpu();
+        UartPeripheralBpu();
         CtrlMngrLoop();
         vTaskDelay(portTICK_PERIOD_MS);
     }
-    UartPeriBpuFree();
+    UartPeripheralBpuFree();
 }
 
 void app_main(void)

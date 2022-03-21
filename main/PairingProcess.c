@@ -45,6 +45,11 @@ void PairingProcessOp(){
 
     int32_t value;
 
+    if ( GetPairingStatus() == PAIRING_STARTED || GetPairingStatus() == PAIRING_WAITING_REQUEST || GetPairingStatus() == PAIRING_REQUESTED  )
+    {
+        RADIO_GREEN_TOGGLE();
+    }
+
     switch ( GetPairingStatus() )
     {
 
@@ -57,11 +62,9 @@ void PairingProcessOp(){
 
         ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing started", ESP_LOG_INFO);
 
+
+
         PAIR_ACK_SIGNAL();
-//        PAIR_ACK_HIGH();
-        ESP_GREEN_HIGH();
-        ESP_RED_HIGH();
-        RADIO_GREEN_HIGH();
 //        vTaskDelay(portTICK_PERIOD_MS);
 
         SetPairingStatus(PAIRING_WAITING_REQUEST);
@@ -74,6 +77,7 @@ void PairingProcessOp(){
 
         ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer, ESP_LOG_INFO);
         //Set timer for how long should we wait.....
+
 
         if ( m_pairingReqTimer > PAIRING_REQ_TIMEOUT )
         {
@@ -96,7 +100,6 @@ void PairingProcessOp(){
 
         ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing requested.", ESP_LOG_WARN);
         m_pairingReqTimer = 0;                                                   // TODO: Needs to implement metaphor
-
         break;
 
     case PAIRING_COMPLETED:
@@ -105,13 +108,19 @@ void PairingProcessOp(){
 
         ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing completed. Paired cells: %d", value, ESP_LOG_INFO);
 
-        FlashWrite( "TtlCellPaired", value );
+//        if (!FlashWrite( "TtlCellPaired", value ))
+        if (!FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], value ))
+        {
 //        CtrlMngrUpdateCellObjects();             // Create a new cell objects based on the new paired cells.
+            SetPairingStatus(PAIRING_DISABLE);
+
+        }
+        RADIO_GREEN_HIGH();
         SetPairingStatus(PAIRING_DISABLE);
+        vTaskDelay(1000/portTICK_PERIOD_MS);
 
-        //TODO: Delay before restart
-//        esp_restart();
 
+        esp_restart();  //TODO: Can we just restart the esp rather than just allocating a set of memory.
 
         break;
     default:

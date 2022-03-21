@@ -25,6 +25,38 @@ typedef struct{
         bool sleepStatus;
 }CellData_t;
 
+// Same enum structure from the cell modules
+typedef enum
+{
+    CELL_CFG_BALANCE_THRESHOLD    = 17,
+    CELL_CFG_VOLT_MIN_MAX,
+    CELL_CFG_SHUNT_MANAGE,
+    CELL_CFG_TEMP_MANAGE,
+    CELL_CFG_HIGH_RESISTANCE,
+    CELL_CFG_VOLT_HYST    = 33,
+    CELL_CFG_NTC_HYST,
+    CELL_CFG_SLEEP_VOLTAGE_THRESH,
+    BMS_CTRL_CFG_LINK_IDLE    = 37
+}CellConfigType_e;
+
+typedef struct __attribute__((__packed__))
+{
+   uint16_t maxCellVoltage;
+   uint16_t minCellVoltage;
+   uint16_t sleepVoltageThreshold;
+   uint16_t cellBalanceThreshold;
+   uint16_t maxNtcRes;
+   uint16_t minNtcRes;
+   uint16_t shuntTemperatureHighVoltage;
+   uint16_t NtcResHyst;
+   uint16_t cellVoltHyst;
+   uint16_t NtcResOffset;
+   uint16_t highCellRes;
+   uint16_t reserved1;
+   uint16_t reserved2;
+   uint16_t reserved3;
+} CellConfigParam_t;
+
 void GetData();
 void SetData();
 

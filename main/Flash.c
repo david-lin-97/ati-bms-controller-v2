@@ -98,10 +98,11 @@ bool FlashWrite(char* key, int32_t value)
 bool FlashRead(char* key, int32_t *value)
 {
     esp_err_t err;
+    bool status = true;
 
     if ( !checkKeyLength(key) ){
         ESP_EARLY_LOGI(FLASH_TAG,"Key string length is invalid.\n",ESP_LOG_WARN);
-        return false;
+        status = false;
     }
 
     openNvsHandle();
@@ -112,20 +113,23 @@ bool FlashRead(char* key, int32_t *value)
     {
         case ESP_OK:
         {
+            status = true;
             break;
         }
         case ESP_ERR_NVS_NOT_FOUND:
         {
-            ESP_EARLY_LOGI( FLASH_TAG,"Value cannot be found in the flash memory. Try to initialize first. \n",ESP_LOG_WARN );
+            ESP_EARLY_LOGI( FLASH_TAG,"Value cannot be found in the flash memory. Try to initialize first the key: %s. \n\r",key, ESP_LOG_WARN );
+            status = false;
             break;
         }
         default:{
-            ESP_EARLY_LOGI( FLASH_TAG,"Failed to read from the flash memory. \n",ESP_LOG_WARN );
+            status = false;
+            ESP_EARLY_LOGI( FLASH_TAG,"Failed to read from the flash memory with key: %s. \n\r",key,ESP_LOG_WARN );
         }
     }
 
     closeNvsHandle();
-    return true;
+    return status;
 }
 
 //TODO: Need to handle if memory is full or almost full, OR maybe the program will not take that much flash memory..???
