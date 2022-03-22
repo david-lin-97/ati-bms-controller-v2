@@ -403,7 +403,7 @@ static void CommandRequestParameter(void)
 
     for ( int i =0; i < numberOfCells; i++ )
     {
-        outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d \n\r",rsp, i, param[0], param[1] );
+        outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d %d \n\r",rsp, i, configtype, param[0], param[1] );
         uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
     }
 }
