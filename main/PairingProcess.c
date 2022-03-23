@@ -84,7 +84,7 @@ void PairingProcessOp(){
             ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing waiting req timeout. Retry...", ESP_LOG_WARN);
             ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request", ESP_LOG_WARN);
             //stop the pairing process
-            SetPairingStatus(PAIRING_COMPLETED);
+            SetPairingStatus(PAIRING_CELLMODULES_COMPLETED);
             break;
         }
         else
@@ -102,26 +102,38 @@ void PairingProcessOp(){
         m_pairingReqTimer = 0;                                                   // TODO: Needs to implement metaphor
         break;
 
-    case PAIRING_COMPLETED:
+    case PAIRING_CELLMODULES_COMPLETED:
         value = 0;
         value = CtrlMngrGetNumberCellsPaired();
 
         ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing completed. Paired cells: %d", value, ESP_LOG_INFO);
 
-//        if (!FlashWrite( "TtlCellPaired", value ))
         if (!FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], value ))
         {
-//        CtrlMngrUpdateCellObjects();             // Create a new cell objects based on the new paired cells.
             SetPairingStatus(PAIRING_DISABLE);
-
+            RADIO_GREEN_LOW();
         }
+        else
+        {
+            CtrlMngrUpdateCellObjects();
+            SetPairingStatus(PAIRING_ACCEPT_BROADCAST_REQ);
+
+            vTaskDelay(1000/portTICK_PERIOD_MS);
+        }
+
+//        esp_restart();  //TODO: Can we just restart the esp rather than just allocating a set of memory.
+
+        break;
+
+    case PAIRING_ACCEPT_BROADCAST_REQ:
+        // Wait until all broadcast request has been completed
+        // See ProcessCommand.c file for the implementation of the BPR command
+        RADIO_GREEN_TOGGLE();
+        break;
+
+    case PAIRING_COMPLETED:
         RADIO_GREEN_HIGH();
         SetPairingStatus(PAIRING_DISABLE);
-        vTaskDelay(1000/portTICK_PERIOD_MS);
-
-
-        esp_restart();  //TODO: Can we just restart the esp rather than just allocating a set of memory.
-
         break;
     default:
         SetPairingStatus(PAIRING_DISABLE);

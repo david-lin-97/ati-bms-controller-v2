@@ -23,6 +23,8 @@ static void CommandRequestParameter(void);
 static void CommandStartPair(void);
 static void CommandPairingRequest(void);
 static void CommandPairingResponse(void);
+static void CommandBroadCastPairReq(void);
+static void CommandBroadCastPairResp(void);
 static void CommandNull(void);
 
 //void TransmitPairingReq();

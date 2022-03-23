@@ -54,6 +54,8 @@ static void MAC_TEST_DUMMY_CELL_DATA(){
 
         dummydata.shuntStatus          = true;
         dummydata.alarmStatus          = false;
+        dummydata.sleepStatus          = false;
+        dummydata.cellPaired           = false;
 
         ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Setting the Dummy data, iteration %d",x);
 
@@ -164,6 +166,7 @@ void CtrlMngrUpdateCellObjects(){
     }
 
     if ( m_pstruct != NULL){
+        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Free the resource m_pstruct before allocating new resources.", ESP_LOG_INFO);
         free(m_pstruct);            // Free the resources if you need to create a new cell object due to new pairing.
     }
 
@@ -223,6 +226,8 @@ bool CtrlMngrSetCellData(CellData_t data){
 
     m_pstruct[data.cellid].shuntStatus        = data.shuntStatus;
     m_pstruct[data.cellid].alarmStatus        = data.alarmStatus;
+    m_pstruct[data.cellid].sleepStatus        = data.sleepStatus;
+    m_pstruct[data.cellid].cellPaired         = data.cellPaired;
 
     ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Set cell ID successful", ESP_LOG_DEBUG );
     return true;
