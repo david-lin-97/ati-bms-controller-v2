@@ -82,7 +82,7 @@ void UartPeripheralCell()
 
     for ( int i = 0; i < rxBytes; i++ )
     {
-        ESP_EARLY_LOGI(UART_CELL_TAG, "Reading CELL uart read bytes", ESP_LOG_INFO);
+        ESP_EARLY_LOGD(UART_CELL_TAG, "Reading CELL uart read bytes", ESP_LOG_DEBUG);
         CommandCharacter(*m_UartDataCell);
         m_UartDataCell++;
 

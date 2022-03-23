@@ -642,7 +642,7 @@ static void ProcessCommandLine(void)
   unsigned i;
   char str[4] = { 0, 0, 0, 0 };
 
-  ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandLine Function: %s", mCommandLine, ESP_LOG_INFO);
+  ESP_EARLY_LOGD(PROCESS_COMMAND_TAG, "ProcessCommandLine Function: %s", mCommandLine, ESP_LOG_DEBUG);
 
   for (i = 0; commandTable[i].commandCharacter != 0; i++)
   {
