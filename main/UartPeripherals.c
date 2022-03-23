@@ -64,7 +64,7 @@ void uartDeviceInit(void) {
 void UartPeripheralCellInit(){
 
 
-    esp_log_level_set(UART_CELL_TAG, ESP_LOG_INFO);
+    esp_log_level_set(UART_CELL_TAG, ESP_LOG_NONE);
 
     m_UartDataCell = (uint8_t*) malloc(RX_BUF_SIZE+1);
     memset(m_UartDataCell, 0, (RX_BUF_SIZE+1));
@@ -99,7 +99,7 @@ void UartPeripheralCellFree()
 void UartPeripheralBpuInit()
 {
 
-    esp_log_level_set(UART_BPU_TAG, ESP_LOG_INFO);
+    esp_log_level_set(UART_BPU_TAG, ESP_LOG_NONE);
 
     m_UartDataBpu = (uint8_t*) malloc(RX_BUF_SIZE+1);
     memset(m_UartDataBpu, 0, (RX_BUF_SIZE+1));
@@ -119,7 +119,7 @@ void UartPeripheralBpu()
 
     for ( int i = 0; i < rxBytes; i++ )
     {
-        ESP_EARLY_LOGI(UART_BPU_TAG, "Reading BPU uart read bytes", ESP_LOG_INFO);
+        ESP_EARLY_LOGD(UART_BPU_TAG, "Reading BPU uart read bytes", ESP_LOG_DEBUG);
         CommandCharacter(*m_UartDataBpu);
         m_UartDataBpu++;
     }
@@ -148,7 +148,9 @@ bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType
 
     sentMsg = (char*)msg;
 
-    ESP_EARLY_LOGI(UART_CELL_TAG, "Transmit message --->>>  %s", sentMsg, ESP_LOG_DEBUG);
+    // This tag is a little bit confusing since it only tag as cell, however, their is also a case
+    //that the transmit message if to the bpu
+//    ESP_EARLY_LOGI(UART_CELL_TAG, "Transmit message --->>>  %s", sentMsg, ESP_LOG_DEBUG);
 //    ESP_EARLY_LOGI(UART_CELL_TAG, "Transmit message size: %d", size, ESP_LOG_DEBUG);
 
     if ( status == ERROR_TRANSMIT_MSG ){
@@ -158,7 +160,7 @@ bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType
 
     if ( !uart_write_bytes(uartNum, (uint8_t*)sentMsg, size) ){
         ret = false;
-        ESP_EARLY_LOGI( UART_CELL_TAG, "uart_write_bytes failed");
+//        ESP_EARLY_LOGI( UART_CELL_TAG, "uart_write_bytes failed");
     }else{
         ret = true;
     }

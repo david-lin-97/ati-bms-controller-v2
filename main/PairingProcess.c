@@ -28,7 +28,8 @@ uint32_t m_pairingReqTimer;
  * Returns      :
  */
 void PairingInit(){
-    ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing Initialise", ESP_LOG_INFO);
+    esp_log_level_set(PAIRING_PROCESS_TAG, ESP_LOG_NONE);
+//    ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing Initialise", ESP_LOG_INFO);
     SetPairingStatus( PAIRING_DISABLE );
     //TODO: Set the PAIR_ACK to LOW
 
@@ -75,14 +76,14 @@ void PairingProcessOp(){
 
     case PAIRING_WAITING_REQUEST:
 
-        ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer, ESP_LOG_INFO);
+        ESP_EARLY_LOGD(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer, ESP_LOG_DEBUG);
         //Set timer for how long should we wait.....
 
 
         if ( m_pairingReqTimer > PAIRING_REQ_TIMEOUT )
         {
-            ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing waiting req timeout. Retry...", ESP_LOG_WARN);
-            ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request", ESP_LOG_WARN);
+            ESP_EARLY_LOGW(PAIRING_PROCESS_TAG, "Pairing waiting req timeout. Retry...", ESP_LOG_WARN);
+            ESP_EARLY_LOGW(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request", ESP_LOG_WARN);
             //stop the pairing process
             SetPairingStatus(PAIRING_CELLMODULES_COMPLETED);
             break;
@@ -98,7 +99,7 @@ void PairingProcessOp(){
 
     case PAIRING_REQUESTED:
 
-        ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing requested.", ESP_LOG_WARN);
+        ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing requested.", ESP_LOG_INFO);
         m_pairingReqTimer = 0;                                                   // TODO: Needs to implement metaphor
         break;
 

@@ -57,10 +57,11 @@ static void MAC_TEST_DUMMY_CELL_DATA(){
         dummydata.sleepStatus          = false;
         dummydata.cellPaired           = false;
 
-        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Setting the Dummy data, iteration %d",x);
+
 
         CtrlMngrSetCellData(dummydata);
     }
+    ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Setting the Dummy data completed.", ESP_LOG_INFO);
 }
 #endif
 
@@ -90,6 +91,7 @@ static bool loadFlashMemory()
  * Returns      :
  */
 void CtrlMngrInit(){
+    esp_log_level_set(CONTROL_MANAGER_TAG, ESP_LOG_NONE);
     ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Start of CtrlMngrInit");
     int32_t value;
 
@@ -166,14 +168,15 @@ void CtrlMngrUpdateCellObjects(){
     }
 
     if ( m_pstruct != NULL){
-        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Free the resource m_pstruct before allocating new resources.", ESP_LOG_INFO);
+        ESP_EARLY_LOGD(CONTROL_MANAGER_TAG,"Free the resource m_pstruct before allocating new resources.", ESP_LOG_DEBUG);
         free(m_pstruct);            // Free the resources if you need to create a new cell object due to new pairing.
     }
 
     if ( m_totalCellsPaired > 0){
 
-        m_pstruct = (CellData_t*)malloc( ( m_totalCellsPaired * sizeof( CellData_t ) ) ); //TODO: Free the allocated memory!!! OR no need to free the allocated memory!
-        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG, "Allocated %d memories for %d cell module(s).", ( m_totalCellsPaired * sizeof( CellData_t ) ), m_totalCellsPaired);
+        m_pstruct = (CellData_t*)malloc( ( m_totalCellsPaired * sizeof( CellData_t ) ) );
+        ESP_EARLY_LOGD(CONTROL_MANAGER_TAG, "Allocated %d memories for %d cell module(s).",
+                ( m_totalCellsPaired * sizeof( CellData_t ) ), m_totalCellsPaired, ESP_LOG_DEBUG);
 
         for (int x = 0; x < m_totalCellsPaired; x++){
             CtrlMngrSetCellid(x);                                //Assigning the cell id sequentially, starting from 0
@@ -208,7 +211,7 @@ CellData_t CtrlMngrGetCellData(uint8_t cellid){
 bool CtrlMngrSetCellData(CellData_t data){
 
     if ( data.cellid > m_totalCellsPaired ){
-        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Incorrect cellid: %d",data.cellid, ESP_LOG_WARN );
+        ESP_EARLY_LOGW(CONTROL_MANAGER_TAG,"Incorrect cellid: %d",data.cellid, ESP_LOG_WARN );
         return false;
     }
 
@@ -229,7 +232,7 @@ bool CtrlMngrSetCellData(CellData_t data){
     m_pstruct[data.cellid].sleepStatus        = data.sleepStatus;
     m_pstruct[data.cellid].cellPaired         = data.cellPaired;
 
-    ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Set cell ID successful", ESP_LOG_DEBUG );
+    ESP_EARLY_LOGD(CONTROL_MANAGER_TAG,"Set cell ID successful", ESP_LOG_DEBUG );
     return true;
 }
 
@@ -333,7 +336,7 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
         //TODO
         break;
     default:
-        ESP_EARLY_LOGI(CONTROL_MANAGER_TAG, "Invalid config type, %d ",type, ESP_LOG_WARN );
+        ESP_EARLY_LOGW(CONTROL_MANAGER_TAG, "Invalid config type, %d ",type, ESP_LOG_WARN );
         return false;
     break;
     }

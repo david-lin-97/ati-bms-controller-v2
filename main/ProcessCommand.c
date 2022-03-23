@@ -67,7 +67,7 @@ static char *boolconv(bool val){
 static bool GetArg(char **arg)
 {
 
-  ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Get Arg");
+  ESP_EARLY_LOGD(PROCESS_COMMAND_TAG, "Get Arg", ESP_LOG_DEBUG);
 
   char *p;
   p = strtok(mParsePointer, " \t\r\n");
@@ -318,18 +318,18 @@ static void CommandRequestData(void)
     ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial Number: %d", deviceSerial, ESP_LOG_INFO);
 
     if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) || !GetIntArg(&(param[3])) ) {
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing",ESP_LOG_WARN);
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing",ESP_LOG_WARN);
         return;
     }
 
     if ( deviceSerial != param[0]){
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial number not matched.",ESP_LOG_WARN);
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial number not matched.",ESP_LOG_WARN);
         return;
     }
 
     if ( param[3] >= CtrlMngrGetNumberCellsPaired() || param[3] < 0 ){
 
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Incorrect Cell-ID. Trying to request a non-existing cell id. max cell id: %d",
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData. Incorrect Cell-ID. Trying to request a non-existing cell id. max cell id: %d",
                 CtrlMngrGetNumberCellsPaired(), ESP_LOG_WARN);
         return;
     }
@@ -368,16 +368,16 @@ static void CommandUpdResponse(void){
 
     for (int x =0; x < num; x++){
         if ( !GetIntArg(&(param[x]) ) ){
-            ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandUpdResponse parameter missing",ESP_LOG_WARN);
+            ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse parameter missing",ESP_LOG_WARN);
             return;
         }
 
         if ( param[x] < 0 )
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect Parameter", ESP_LOG_WARN);
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect Parameter", ESP_LOG_WARN);
     }
 
     if ( param[0] > CtrlMngrGetNumberCellsPaired() ){
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id.",ESP_LOG_WARN);
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id.",ESP_LOG_WARN);
         return;
     }
 
@@ -412,20 +412,20 @@ static void CommandRequestParameter(void)
     char xbuffer[RPDBUFFERSIZE];
 
     if ( !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Invalid parameters",ESP_LOG_WARN);
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters",ESP_LOG_WARN);
         return;
     }
 
     if ((configtype > BMS_CTRL_CFG_LINK_IDLE) || (configtype < CELL_CFG_BALANCE_THRESHOLD) )
     {
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Invalid configtype, %d",configtype ,ESP_LOG_WARN);
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "Invalid configtype, %d",configtype ,ESP_LOG_WARN);
         return;
     }
 
     //TODO: Needs to clarify if we really need to store the config file to the control module?
     if ( !CtrlMngrUpdateConfigParam(configtype, param[0], param[1]) )
     {
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Failed to update config parameter", ESP_LOG_ERROR);
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "Failed to update config parameter", ESP_LOG_WARN);
         return;
     }
 
@@ -487,8 +487,15 @@ static void CommandPairingRequest(void)
     uint8_t numberOfCellPaired;
     int outstring;
     char xbuffer[RPDBUFFERSIZE];
+    int pairState = GetPairingStatus();
 
     ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing request received from cell module",ESP_LOG_INFO);
+
+    if ( pairState != PAIRING_WAITING_REQUEST )
+    {
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "Pairing request not valid. Pairing state is: %d", pairState, ESP_LOG_WARN);
+        return;
+    }
 
     SetPairingStatus( PAIRING_REQUESTED );
 
@@ -567,10 +574,11 @@ static void CommandBroadCastPairReq(void)
     // broadcast pair response to the bpu
     if ( pairingState == PAIRING_ACCEPT_BROADCAST_REQ )
     {
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing State: PAIRING_ACCEPT_BROADCAST_REQ", ESP_LOG_INFO);
+        ESP_EARLY_LOGD(PROCESS_COMMAND_TAG, "Pairing State: PAIRING_ACCEPT_BROADCAST_REQ", ESP_LOG_DEBUG);
         if ( mBroadCastPairReqCntr < totalCellsPaired)
         {
             cellData = CtrlMngrGetCellData(mBroadCastPairReqCntr);
+
             if ( sendBroadCastPairResp(CtrlMngrGetControlInfo().controlSerialNumber, cellData.cellid) )
             {
                 cellData.cellPaired = true;
@@ -581,13 +589,14 @@ static void CommandBroadCastPairReq(void)
 
         if ( mBroadCastPairReqCntr == totalCellsPaired )
         {
+            ESP_EARLY_LOGD(PROCESS_COMMAND_TAG, "Broadcast pairing request completed", ESP_LOG_DEBUG);
             SetPairingStatus(PAIRING_COMPLETED);
         }
     }
     else
     {
         // Ignore the broadcast pair request.
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing of Cell modules not completed. Pairing state: %d",pairingState, ESP_LOG_WARN);
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "Broadcast pair request not valid. Pairing state: %d",pairingState, ESP_LOG_WARN);
         return;
     }
 }
@@ -633,7 +642,7 @@ static void ProcessCommandLine(void)
   unsigned i;
   char str[4] = { 0, 0, 0, 0 };
 
-  ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandLine Function: %s", mCommandLine);
+  ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandLine Function: %s", mCommandLine, ESP_LOG_INFO);
 
   for (i = 0; commandTable[i].commandCharacter != 0; i++)
   {
@@ -695,8 +704,8 @@ void CommandCharacter(uint8_t c)
  * Returns      :
  */
 void ProcessCommandInit(){
-	esp_log_level_set(PROCESS_COMMAND_TAG, ESP_LOG_INFO);
-	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandInit()");
+	esp_log_level_set(PROCESS_COMMAND_TAG, ESP_LOG_NONE);
+	ESP_EARLY_LOGD(PROCESS_COMMAND_TAG, "ProcessCommandInit()", ESP_LOG_DEBUG);
 	mCommandTableIndex =0;
 	mCommandLineIndex = 0;
 	mParsePointer = NULL;
