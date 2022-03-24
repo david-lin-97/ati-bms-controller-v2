@@ -12,6 +12,20 @@
 #include "PairingProcess.h"
 #include "UartPeripherals.h"
 
+typedef enum{
+    HLP = 0,
+    RST,
+    NFO,
+    VER,
+    IDT,
+    UPD,
+    RPD,
+    RSP,
+    PST,
+    PRQ,
+    PRP
+}CommandTable_e;
+
 static void CommandHelp(void);
 static void CommandReset(void);
 static void CommandDeviceInfo(void);
@@ -30,4 +44,5 @@ static void CommandNull(void);
 //void TransmitPairingReq();
 void CommandCharacter(uint8_t c);
 void ProcessCommandInit();
+void ProcessCommandGetCellUpdate();
 #endif /* MAIN_PROCESSCOMMAND_H_ */

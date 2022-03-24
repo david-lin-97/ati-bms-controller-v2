@@ -20,9 +20,9 @@
 #include "mscanf.h"
 #include "ProcessCommand.h"
 
+#define CELLBUFFERTRANSMITSIZE                   30
 #define HELPSIZE                                 200
 #define RPDBUFFERSIZE                            150
-#define CELLBUFFERTRANSMITSIZE                   30
 #define COMMAND_LENGTH                           80
 #define NUM_0                                    0
 
@@ -102,7 +102,7 @@ void SkipField(void)
  */
 static bool GetIntArg(int *arg)
 {
-	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Get Int Arg");
+	ESP_EARLY_LOGD(PROCESS_COMMAND_TAG, "Get Int Arg",ESP_LOG_DEBUG);
 
 	char *argString;
 	if (!GetArg(&argString))
@@ -343,10 +343,10 @@ static void CommandRequestData(void)
     outstring = 0;
     char *rpdResp = commandTable[mCommandTableIndex + 1].commandCharacter;
 
-    outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d-%d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %s \n\r",
+    outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d \n\r",
             rpdResp, deviceSerial, cellData.cellid, cellData.volt, cellData.ntcRes, cellData.ntcRes_B, cellData.NtcResistanceEXT,
-            cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, (char*)boolconv(cellData.shuntStatus), (char*)boolconv(cellData.alarmStatus),
-            (char*)boolconv(cellData.sleepStatus ));
+            cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, cellData.shuntStatus, cellData.alarmStatus,
+            cellData.sleepStatus );
 
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
@@ -713,6 +713,39 @@ void ProcessCommandInit(){
 	mParsePointer = NULL;
 }
 
+void ProcessCommandGetCellUpdate()
+{
+    int pairState = GetPairingStatus();
+    uint8_t totalCellsPaired;
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+
+    if ( pairState != PAIRING_DISABLE ){
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "System is currently in pairing state.", ESP_LOG_WARN);
+        return;
+    }
+
+    totalCellsPaired = CtrlMngrGetNumberCellsPaired();
+
+    if ( totalCellsPaired == 0 )
+    {
+        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "No cells paired to this control.", ESP_LOG_WARN);
+        return;
+    }
+
+    char * upd = commandTable[UPD].commandCharacter;
+    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+
+    for ( int cnt = 0; cnt < totalCellsPaired; cnt++ )
+    {
+        snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, 1, 1, cnt);
+        if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
+        {
+            ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "Failed to send UPD command to cell id %d", cnt, ESP_LOG_WARN);
+        }
+    }
+
+
+}
 
 
 

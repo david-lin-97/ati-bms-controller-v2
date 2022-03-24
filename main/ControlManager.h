@@ -30,6 +30,7 @@
 #define REGRISTERED_CELLS_MAX                              64 //TODO: By default this should be 64??? TBD
 #define REGISTERED_DEFAULT_CELLS                           10
 
+
 typedef struct{
         uint16_t controlSerialNumber;            // bms control serial number
         uint8_t  maximumAllowedPairedCells;

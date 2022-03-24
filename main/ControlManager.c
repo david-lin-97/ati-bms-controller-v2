@@ -84,6 +84,9 @@ static bool loadFlashMemory()
     return true;
 
 }
+
+
+
 /*
  * Function     :CtrlMngrInit
  * Description  :Initialise the control manager file
@@ -354,6 +357,7 @@ void CtrlMngrSetTotalPairedCells(int32_t value)
 
 void CtrlMngrLoop()
 {
+    ProcessCommandGetCellUpdate();
     PairingProcessOp();
 }
 
