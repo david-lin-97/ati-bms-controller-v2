@@ -149,7 +149,7 @@ bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType
     sentMsg = (char*)msg;
 
     // This tag is a little bit confusing since it only tag as cell, however, their is also a case
-    //that the transmit message if to the bpu
+    //that the transmit message for bpu
 //    ESP_EARLY_LOGI(UART_CELL_TAG, "Transmit message --->>>  %s", sentMsg, ESP_LOG_DEBUG);
 //    ESP_EARLY_LOGI(UART_CELL_TAG, "Transmit message size: %d", size, ESP_LOG_DEBUG);
 

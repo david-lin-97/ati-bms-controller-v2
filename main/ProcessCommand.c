@@ -22,6 +22,7 @@
 
 #define HELPSIZE                                 200
 #define RPDBUFFERSIZE                            150
+#define CELLBUFFERTRANSMITSIZE                   30
 #define COMMAND_LENGTH                           80
 #define NUM_0                                    0
 
@@ -486,7 +487,7 @@ static void CommandPairingRequest(void)
 {
     uint8_t numberOfCellPaired;
     int outstring;
-    char xbuffer[RPDBUFFERSIZE];
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
     int pairState = GetPairingStatus();
 
     ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing request received from cell module",ESP_LOG_INFO);
@@ -507,7 +508,8 @@ static void CommandPairingRequest(void)
     }
 
     char * prp = commandTable[mCommandTableIndex + 1].commandCharacter;
-    outstring = snprintf( xbuffer, RPDBUFFERSIZE, "%s %d \n\r", prp, numberOfCellPaired);
+    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+    outstring = snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", prp, numberOfCellPaired);
 
 #ifdef FOR_TESTING
     if ( OnlyForTesting(xbuffer, outstring) )
@@ -521,7 +523,7 @@ static void CommandPairingRequest(void)
 #else
 
 
-    if ( uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )                 // Send a pairing response with supply cell id to the cell module
+    if ( uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )                 // Send a pairing response with supply cell id to the cell module
     {
         ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing response with cell ID: %d", numberOfCellPaired, ESP_LOG_INFO);
 
