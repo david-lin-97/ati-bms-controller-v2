@@ -9,7 +9,7 @@
 
 #include "PairingProcess.h"
 
-#define PAIRING_REQ_TIMEOUT                      20 //sec
+#define PAIRING_REQ_TIMEOUT                      10 //sec
 
 
 
@@ -66,7 +66,7 @@ void PairingProcessOp(){
 
 
         PAIR_ACK_SIGNAL();
-//        vTaskDelay(portTICK_PERIOD_MS);
+        vTaskDelay(10/portTICK_PERIOD_MS);
 
         SetPairingStatus(PAIRING_WAITING_REQUEST);
         m_pairingReqTimer = 0;
@@ -119,7 +119,7 @@ void PairingProcessOp(){
             CtrlMngrUpdateCellObjects();
             SetPairingStatus(PAIRING_ACCEPT_BROADCAST_REQ);
 
-            vTaskDelay(1000/portTICK_PERIOD_MS);
+//            vTaskDelay(1000/portTICK_PERIOD_MS);
         }
 
 //        esp_restart();  //TODO: Can we just restart the esp rather than just allocating a set of memory.

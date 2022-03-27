@@ -201,7 +201,7 @@ static const TCommand commandTable[] = {
 	{ "ver",    CommandVersionInfo, "Ver" },
 	{ "idt",    CommandIdentifyFlash, "<id> [count]" },
 	{ "upd",    CommandRequestData, "<id> <state> <shnt>" },
-	{ "rpd",    CommandUpdResponse, "Status, id, volt, temp, temp_ext current, resistance, shunt." },
+	{ "rpd",    CommandUpdResponse, "cellid, volt, temp, temp_ext current, resistance, shunt." },
 	{ "rsp",    CommandRequestParameter, "<id> <flag> <hi> <lo> Set remote params" },
 	{ "pst",    CommandStartPair,  "Start Pair" },
 	{ "prq",    CommandPairingRequest, "Cell module pair request" },
@@ -220,13 +220,13 @@ static const TCommand commandTable[] = {
  * Parameters   :
  * Returns      :
  */
-static bool sendBroadCastPairResp(uint16_t serialNum, uint8_t cellid)
+static bool sendBroadCastPairResp(uint8_t cellid)
 {
     int outString;
     char xbuffer[HELPSIZE];
 
     memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
-    outString = snprintf(xbuffer, HELPSIZE,"%s %d %d \n\r",commandTable[mCommandTableIndex+1].commandCharacter, serialNum, cellid );
+    outString = snprintf(xbuffer, HELPSIZE,"%s %d \n\r",commandTable[mCommandTableIndex+1].commandCharacter, cellid );
     if ( !uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) )
     {
         return false;
@@ -304,38 +304,38 @@ static void CommandIdentifyFlash(void)
  */
 static void CommandRequestData(void)
 {
-    int param[4], outstring;
+    int param[3], outstring;
     uint16_t deviceCellId;
     char *reqData;
     char xbuffer[RPDBUFFERSIZE];
-    uint16_t deviceSerial;
+//    uint16_t deviceSerial;
 
     CellData_t cellData;
 
     // Get the control module serial number
-    deviceSerial = CtrlMngrGetControlInfo().controlSerialNumber;
+//    deviceSerial = CtrlMngrGetControlInfo().controlSerialNumber;
 
 
-    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial Number: %d", deviceSerial, ESP_LOG_INFO);
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending UPD command from BPU.");
 
-    if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) || !GetIntArg(&(param[3])) ) {
+    if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) ) {
         ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing",ESP_LOG_WARN);
         return;
     }
 
-    if ( deviceSerial != param[0]){
-        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial number not matched.",ESP_LOG_WARN);
-        return;
-    }
+//    if ( deviceSerial != param[0]){
+//        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial number not matched.",ESP_LOG_WARN);
+//        return;
+//    }
 
-    if ( param[3] >= CtrlMngrGetNumberCellsPaired() || param[3] < 0 ){
+    if ( param[0] > CtrlMngrGetNumberCellsPaired() || param[0] < 0 ){
 
         ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData. Incorrect Cell-ID. Trying to request a non-existing cell id. max cell id: %d",
                 CtrlMngrGetNumberCellsPaired(), ESP_LOG_WARN);
         return;
     }
 
-    cellData = CtrlMngrGetCellData(param[3]);
+    cellData = CtrlMngrGetCellData(param[0]);
 
     //TODO: process the param[1] and param[2]
 
@@ -343,8 +343,8 @@ static void CommandRequestData(void)
     outstring = 0;
     char *rpdResp = commandTable[mCommandTableIndex + 1].commandCharacter;
 
-    outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d \n\r",
-            rpdResp, deviceSerial, cellData.cellid, cellData.volt, cellData.ntcRes, cellData.ntcRes_B, cellData.NtcResistanceEXT,
+    outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
+            rpdResp, cellData.cellid, cellData.volt, cellData.ntcRes, cellData.ntcRes_B, cellData.NtcResistanceEXT,
             cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, cellData.shuntStatus, cellData.alarmStatus,
             cellData.sleepStatus );
 
@@ -393,6 +393,7 @@ static void CommandUpdResponse(void){
     cellData.shuntStatus        = param[8]; // shunt status
     cellData.alarmStatus        = param[9]; // alarm status
     cellData.sleepStatus        = param[10]; // power control/sleep status
+                                             //TODO: should we include cell paired here???
 
     CtrlMngrSetCellData(cellData);
 
@@ -576,12 +577,12 @@ static void CommandBroadCastPairReq(void)
     // broadcast pair response to the bpu
     if ( pairingState == PAIRING_ACCEPT_BROADCAST_REQ )
     {
-        ESP_EARLY_LOGD(PROCESS_COMMAND_TAG, "Pairing State: PAIRING_ACCEPT_BROADCAST_REQ", ESP_LOG_DEBUG);
+        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing State: PAIRING_ACCEPT_BROADCAST_REQ");
         if ( mBroadCastPairReqCntr < totalCellsPaired)
         {
             cellData = CtrlMngrGetCellData(mBroadCastPairReqCntr);
 
-            if ( sendBroadCastPairResp(CtrlMngrGetControlInfo().controlSerialNumber, cellData.cellid) )
+            if ( sendBroadCastPairResp( cellData.cellid) )
             {
                 cellData.cellPaired = true;
                 CtrlMngrSetCellData(cellData);
@@ -591,8 +592,9 @@ static void CommandBroadCastPairReq(void)
 
         if ( mBroadCastPairReqCntr == totalCellsPaired )
         {
-            ESP_EARLY_LOGD(PROCESS_COMMAND_TAG, "Broadcast pairing request completed", ESP_LOG_DEBUG);
             SetPairingStatus(PAIRING_COMPLETED);
+            ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Broadcast pairing request completed");
+
         }
     }
     else
@@ -719,8 +721,13 @@ void ProcessCommandGetCellUpdate()
     uint8_t totalCellsPaired;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
 
-    if ( pairState != PAIRING_DISABLE ){
-        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "System is currently in pairing state.", ESP_LOG_WARN);
+    if ( pairState == PAIRING_DISABLE || pairState == PAIRING_COMPLETED  )
+    {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "PAIRING state is: %d", pairState);
+    }
+    else
+    {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Control module is currently in pairing state. Cannot request cell update");
         return;
     }
 

@@ -23,7 +23,7 @@
 #define HIGH                                     1
 #define LOW                                      0
 
-#define PAIR_ACK_SIGNAL()                        do { (gpio_set_level(GPIO_PAIR_ACK, HIGH)); (vTaskDelay(portTICK_PERIOD_MS)); (gpio_set_level(GPIO_PAIR_ACK, LOW)); } while(0)
+#define PAIR_ACK_SIGNAL()                        do { (gpio_set_level(GPIO_PAIR_ACK, HIGH)); (vTaskDelay(10/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_PAIR_ACK, LOW)); } while(0)
 
 #define ESP_GREEN_LOW()                          gpio_set_level(GPIO_ESP_GREEN, LOW)
 #define ESP_GREEN_HIGH()                         gpio_set_level(GPIO_ESP_GREEN, HIGH)

@@ -164,7 +164,7 @@ bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType
     }else{
         ret = true;
     }
-    vTaskDelay( 100 / portTICK_PERIOD_MS );        // IMPORTANT: Adjusting this task delay might cause some stack overflow error.
+    vTaskDelay( 10 / portTICK_PERIOD_MS );        // IMPORTANT: Adjusting this task delay might cause some stack overflow error.
                                                    // if need to modify, retest the other functions that calls this method.
 
     return ret;

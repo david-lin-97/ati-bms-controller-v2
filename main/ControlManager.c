@@ -95,7 +95,7 @@ static bool loadFlashMemory()
  */
 void CtrlMngrInit(){
     esp_log_level_set(CONTROL_MANAGER_TAG, ESP_LOG_NONE);
-    ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Start of CtrlMngrInit");
+    ESP_LOGI(CONTROL_MANAGER_TAG,"Start of CtrlMngrInit");
     int32_t value;
 
     value = 0;
@@ -133,7 +133,7 @@ void CtrlMngrInit(){
         m_NvmData[NVM_DEVICE_SERIAL_NUMBER] = value;
         m_device.controlSerialNumber = m_NvmData[NVM_DEVICE_SERIAL_NUMBER];
     }
-    ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %d", m_device.controlSerialNumber);
+    ESP_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %d", m_device.controlSerialNumber);
 
 
 
@@ -171,15 +171,15 @@ void CtrlMngrUpdateCellObjects(){
     }
 
     if ( m_pstruct != NULL){
-        ESP_EARLY_LOGD(CONTROL_MANAGER_TAG,"Free the resource m_pstruct before allocating new resources.", ESP_LOG_DEBUG);
+        ESP_LOGI(CONTROL_MANAGER_TAG,"Free the resource m_pstruct before allocating new resources.");
         free(m_pstruct);            // Free the resources if you need to create a new cell object due to new pairing.
     }
 
     if ( m_totalCellsPaired > 0){
 
         m_pstruct = (CellData_t*)malloc( ( m_totalCellsPaired * sizeof( CellData_t ) ) );
-        ESP_EARLY_LOGD(CONTROL_MANAGER_TAG, "Allocated %d memories for %d cell module(s).",
-                ( m_totalCellsPaired * sizeof( CellData_t ) ), m_totalCellsPaired, ESP_LOG_DEBUG);
+        ESP_LOGI(CONTROL_MANAGER_TAG, "Allocated %d memories for %d cell module(s).",
+                ( m_totalCellsPaired * sizeof( CellData_t ) ), m_totalCellsPaired );
 
         for (int x = 0; x < m_totalCellsPaired; x++){
             CtrlMngrSetCellid(x);                                //Assigning the cell id sequentially, starting from 0
