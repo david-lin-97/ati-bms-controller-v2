@@ -30,9 +30,9 @@ static uint8_t m_CellPairingReqCntr;
  * Returns      :
  */
 void PairingInit(){
-    esp_log_level_set(PAIRING_PROCESS_TAG, ESP_LOG_INFO);
+    esp_log_level_set(PAIRING_PROCESS_TAG, ESP_LOG_DEBUG);
     ESP_LOGI(PAIRING_PROCESS_TAG, "Pairing Initialise");
-    SetPairingStatus( PAIRING_DISABLE );
+    m_PairingStatus = PAIRING_DISABLE;
     //TODO: Set the PAIR_ACK to LOW
     m_BeforeTotalPairedCells = 0;
     m_CellPairingReqCntr     = 0;
@@ -48,7 +48,6 @@ void PairingInit(){
  */
 void PairingProcessOp(){
 
-    int32_t value;
 
     CellData_t cellDataInfo;
 
@@ -68,7 +67,7 @@ void PairingProcessOp(){
 
     case PAIRING_STARTED:
     {
-        ESP_LOGI(PAIRING_PROCESS_TAG, "Pairing started");
+        ESP_LOGI(PAIRING_PROCESS_TAG, "Cell Pairing started");
 
         // Save the previous total paired cells before setting the counter to 0.
         m_BeforeTotalPairedCells = CtrlMngrGetNumberCellsPaired();
@@ -76,9 +75,8 @@ void PairingProcessOp(){
 //        CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
 
         PAIR_ACK_SIGNAL();
-        vTaskDelay(10/portTICK_PERIOD_MS);
-
-        SetPairingStatus(PAIRING_WAITING_REQUEST);
+//        vTaskDelay(10/portTICK_PERIOD_MS);
+        m_PairingStatus = PAIRING_WAITING_REQUEST;
         m_pairingReqTimer = 0;
 
         break;
@@ -86,7 +84,7 @@ void PairingProcessOp(){
 
     case PAIRING_WAITING_REQUEST:
 
-        ESP_EARLY_LOGD(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer, ESP_LOG_DEBUG);
+        ESP_LOGD(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer);
         //Set timer for how long should we wait.....
 
 
@@ -94,8 +92,9 @@ void PairingProcessOp(){
         {
             ESP_LOGW(PAIRING_PROCESS_TAG, "Pairing waiting req timeout. Retry...");
             ESP_LOGW(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request");
-            //stop the pairing process
-            SetPairingStatus(PAIRING_CELLMODULES_COMPLETED);
+
+            // Assume that their are no cell modules requesting.
+            m_PairingStatus = PAIRING_CELLMODULES_COMPLETED;
             break;
         }
         else
@@ -110,7 +109,7 @@ void PairingProcessOp(){
     case PAIRING_REQUESTED:
 
         ESP_LOGI(PAIRING_PROCESS_TAG, "Pairing requested.");
-        m_CellPairingReqCntr = m_CellPairingReqCntr + 1;
+        m_CellPairingReqCntr++;
 
         if ( m_CellPairingReqCntr < m_BeforeTotalPairedCells )
         {
@@ -128,14 +127,15 @@ void PairingProcessOp(){
             cellDataInfo.cellPaired = true;
         }
 
+        // Send pairing response with cell id to the requesting cell module
         SendPairingResp(cellDataInfo.cellid);
 
+        CtrlMngrSetNumberCellsPaired(m_CellPairingReqCntr);
+
+        // Set back the pairing state to pairing request for another module.
         m_PairingStatus = PAIRING_WAITING_REQUEST;
 
-
-
-
-        m_pairingReqTimer = 0;                                                   // TODO: Needs to implement metaphor
+        m_pairingReqTimer = 0;
         break;
 
     case PAIRING_CELLMODULES_COMPLETED:
@@ -144,13 +144,12 @@ void PairingProcessOp(){
 
         if (!FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], m_CellPairingReqCntr ))
         {
-            SetPairingStatus(PAIRING_DISABLE);
+            m_PairingStatus = PAIRING_DISABLE;
             RADIO_GREEN_LOW();
         }
         else
         {
-            SetPairingStatus(PAIRING_COMPLETED);
-
+            m_PairingStatus = PAIRING_COMPLETED;
 //            vTaskDelay(1000/portTICK_PERIOD_MS);
         }
 
@@ -160,10 +159,11 @@ void PairingProcessOp(){
 
     case PAIRING_COMPLETED:
         RADIO_GREEN_HIGH();
-        SetPairingStatus(PAIRING_DISABLE);
+        CtrlMngrSetNumberCellsPaired(m_CellPairingReqCntr);
+        m_PairingStatus = PAIRING_DISABLE;
         break;
     default:
-        SetPairingStatus(PAIRING_DISABLE);
+        m_PairingStatus = PAIRING_DISABLE;
         //TODO: Set the number of cell as default from the stored flash memory
         //TODO: Set a warning LED indicator to flash to the user
         break;

@@ -14,7 +14,7 @@ static uint8_t m_BpuBroadcastPairReqCntr;
 
 void BpuPairingProcessInit()
 {
-    esp_log_level_set(BPU_PAIRING_PROCESS_TAG, ESP_LOG_NONE);
+    esp_log_level_set(BPU_PAIRING_PROCESS_TAG, ESP_LOG_INFO);
     m_BpuPairingState = BPU_PAIRING_DISABLE;
 
     m_BpuBroadcastPairReqCntr = 0;
@@ -50,34 +50,39 @@ void BpuPairingProcessOp()
         {
 
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Waiting for Broadcast Pairing Request");
-            //TODO: Make a counter for the waiting.
+            //TODO: Make a counter for the waiting in case bpr is not received.
             break;
         }
         case BPU_PAIRING_BROADCAST_REQUEST_RECEIVED:
         {
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Broadcast Pairing Request received.");
+            m_BpuBroadcastPairReqCntr++;
 
-            //TODO: Check if the current cell has been paired to the bpu. If not, send a pair response with the cell id.
-            if (m_BpuBroadcastPairReqCntr == CtrlMngrGetNumberCellsPaired() )
+            // Check if there is a paired cell modules.
+            if (CtrlMngrGetNumberCellsPaired() == 0)
             {
-                SetBpuPairingState(BPU_PAIRING_COMPLETED);
+                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No cell modules paired in this controller");
+                m_BpuPairingState = BPU_PAIRING_COMPLETED;
+                break;
             }
-            else
-            {
-                cellData = CtrlMngrGetCellData(m_BpuBroadcastPairReqCntr);
 
+            if (m_BpuBroadcastPairReqCntr <= CtrlMngrGetNumberCellsPaired() )
+            {
+                cellData = CtrlMngrGetCellData(m_BpuBroadcastPairReqCntr-1);
                 ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Cell id: %d",cellData.cellid );
-//                SendBroadCastPairResp( m_BpuBroadcastPairReqCntr );
                 SendBroadCastPairResp( cellData.cellid );
 
-                 m_BpuBroadcastPairReqCntr++;
+//                 m_BpuBroadcastPairReqCntr++;
                  m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
+            }else{
+                m_BpuPairingState = BPU_PAIRING_COMPLETED;
             }
 
             break;
         }
         case BPU_PAIRING_COMPLETED:
         {
+            ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Broadcast Pairing Completed");
             m_BpuPairingState = BPU_PAIRING_DISABLE;
             break;
         }

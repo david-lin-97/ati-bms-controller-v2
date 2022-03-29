@@ -41,7 +41,7 @@ static void task3(void *arg)
     while (1)
     {
         CtrlMngrLoop();
-        vTaskDelay(1000/portTICK_PERIOD_MS);
+        vTaskDelay(1500/portTICK_PERIOD_MS);
     }
 }
 
@@ -50,7 +50,7 @@ void app_main(void)
     uartDeviceInit();
     CtrlMngrInit();
 
-    xTaskCreate(task1, "uart_cell", 1024*2, NULL, configMAX_PRIORITIES-2, NULL);
+    xTaskCreate(task1, "uart_cell", 1024*4, NULL, configMAX_PRIORITIES-2, NULL);
     xTaskCreate(task2, "uart_bpu", 1024*4, NULL, configMAX_PRIORITIES-1, NULL);
     xTaskCreate(task3, "control_manager", 1024*4, NULL, configMAX_PRIORITIES, NULL);
 }

@@ -62,7 +62,7 @@ static void MAC_TEST_DUMMY_CELL_DATA(){
 
         CtrlMngrSetCellData(dummydata);
     }
-    ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Setting the Dummy data completed.", ESP_LOG_INFO);
+    ESP_LOGI(CONTROL_MANAGER_TAG,"Setting the Dummy data completed.");
 }
 #endif
 
@@ -129,7 +129,7 @@ void CtrlMngrInit(){
         RADIO_GREEN_LOW();
     }
 
-    ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
+    ESP_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
 
     m_device.controlSerialNumber = 8888; //TODO: Retrieve from the device
     if ( FlashRead( m_NVM_KeyString[NVM_DEVICE_SERIAL_NUMBER], &value ) == true )
@@ -243,7 +243,7 @@ CellData_t CtrlMngrGetCellData(uint8_t cellid){
 bool CtrlMngrSetCellData(CellData_t data){
 
     if ( data.cellid > m_totalCellsPaired ){
-        ESP_EARLY_LOGW(CONTROL_MANAGER_TAG,"Incorrect cellid: %d",data.cellid, ESP_LOG_WARN );
+        ESP_LOGW(CONTROL_MANAGER_TAG,"Incorrect cellid: %d",data.cellid );
         return false;
     }
 
@@ -369,12 +369,12 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
         //TODO
         break;
     default:
-        ESP_EARLY_LOGW(CONTROL_MANAGER_TAG, "Invalid config type, %d ",type, ESP_LOG_WARN );
+        ESP_LOGW(CONTROL_MANAGER_TAG, "Invalid config type, %d ",type );
         return false;
     break;
     }
 
-    ESP_EARLY_LOGI(CONTROL_MANAGER_TAG,"Device configuration update done", ESP_LOG_INFO );
+    ESP_LOGI(CONTROL_MANAGER_TAG,"Device configuration update done" );
     return true;
 
 }

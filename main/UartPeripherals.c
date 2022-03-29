@@ -82,7 +82,7 @@ void UartPeripheralCell()
 
     for ( int i = 0; i < rxBytes; i++ )
     {
-        ESP_EARLY_LOGD(UART_CELL_TAG, "Reading CELL uart read bytes", ESP_LOG_DEBUG);
+        ESP_LOGD(UART_CELL_TAG, "Reading CELL uart read bytes");
         CommandCharacter(*m_UartDataCell);
         m_UartDataCell++;
 
@@ -119,7 +119,7 @@ void UartPeripheralBpu()
 
     for ( int i = 0; i < rxBytes; i++ )
     {
-        ESP_EARLY_LOGD(UART_BPU_TAG, "Reading BPU uart read bytes", ESP_LOG_DEBUG);
+        ESP_LOGD(UART_BPU_TAG, "Reading BPU uart read bytes");
         CommandCharacter(*m_UartDataBpu);
         m_UartDataBpu++;
     }
