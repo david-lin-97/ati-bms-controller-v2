@@ -187,9 +187,9 @@ static bool GetU8ArrayArg(uint8_t *arg, uint8_t *length)
  * Parameters   :
  * Returns      :
  */
-static void resetParsing(void)
+static void resetParsing(char* command)
 {
-  mParsePointer = mCommandLine;
+  mParsePointer = command;
 }
 
 static const TCommand commandTable[] = {
@@ -266,7 +266,7 @@ static void CommandHelp(void)
         outString = snprintf(xbuffer, HELPSIZE,"%s %s %s \n\r",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
 
         //TODO: Needs to distinguish from which hlp message
-        uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+        //uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
         uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
     }
 }
@@ -279,6 +279,7 @@ static void CommandReset(void)
     if ( !GetIntArg(&(param[0]) ) ){
         // No parameter means reset the ESP 32 chip
         //TODO: Reset MCU
+        esp_restart();
     }else{
         // TODO: Send a reset command to the corresponding cell module
         // transmitMessage(commandTable[mCommandTableIndex], size);
@@ -553,20 +554,20 @@ static void CommandNull(void)
  * Parameters   :
  * Returns      :
  */
-static void ProcessCommandLine(void)
+void ProcessCommandLine(char* commandLine)
 {
   unsigned i;
   char str[4] = { 0, 0, 0, 0 };
 
-  ESP_LOGD(PROCESS_COMMAND_TAG, "ProcessCommandLine Function: %s", mCommandLine);
+  ESP_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandLine Function: %s", commandLine);
 
   for (i = 0; commandTable[i].commandCharacter != 0; i++)
   {
-  	memcpy(str, mCommandLine, 3);
+  	memcpy(str, commandLine, 3);
     //if (mCommandLine[0] == commandTable[i].commandCharacter)
   	if(strcmp(str, commandTable[i].commandCharacter) == 0)
     {
-      resetParsing();
+      resetParsing(commandLine);
       SkipField();  // Skip over command
       mCommandTableIndex = i;
       (commandTable[i].handler)();
@@ -591,7 +592,7 @@ void CommandCharacter(uint8_t c)
 
   case '\r':
     mCommandLine[mCommandLineIndex] = 0; // Ensure command line is terminated
-    ProcessCommandLine();
+    ProcessCommandLine(mCommandLine);
     mCommandLineIndex = 0;
     break;
 

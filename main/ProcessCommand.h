@@ -43,6 +43,7 @@ static void CommandBroadCastPairResp(void);
 static void CommandNull(void);
 
 //void TransmitPairingReq();
+void ProcessCommandLine(char* commandLine);
 void CommandCharacter(uint8_t c);
 void ProcessCommandInit();
 void ProcessCommandGetCellUpdate();
