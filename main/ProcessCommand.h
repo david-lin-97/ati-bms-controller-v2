@@ -11,6 +11,7 @@
 #include "ControlManager.h"
 #include "PairingProcess.h"
 #include "UartPeripherals.h"
+#include "BpuPairingProcess.h"
 
 typedef enum{
     HLP = 0,
@@ -45,4 +46,6 @@ static void CommandNull(void);
 void CommandCharacter(uint8_t c);
 void ProcessCommandInit();
 void ProcessCommandGetCellUpdate();
+bool SendBroadCastPairResp(uint8_t cellid);
+bool SendPairingResp(uint8_t cellid);
 #endif /* MAIN_PROCESSCOMMAND_H_ */

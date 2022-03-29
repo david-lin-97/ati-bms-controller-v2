@@ -22,7 +22,6 @@ typedef enum
     PAIRING_WAITING_REQUEST,
     PAIRING_REQUESTED,
     PAIRING_CELLMODULES_COMPLETED,
-    PAIRING_ACCEPT_BROADCAST_REQ,
     PAIRING_COMPLETED
 }DefPairingStates_e;
 
@@ -33,5 +32,7 @@ DefPairingStates_e GetPairingStatus();
 void SetPairingStatus(DefPairingStates_e pairstatus);
 void PairingResponse ();
 void PairingProcessCompleted();
+
+void CtrlMngrCreateCellObject();
 
 #endif /* MAIN_PAIRINGPROCESS_H_ */

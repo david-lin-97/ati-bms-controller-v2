@@ -24,6 +24,7 @@
 
 #include "CellObject.h"
 #include "PairingProcess.h"
+#include "BpuPairingProcess.h"
 #include "ProcessCommand.h"
 
 
@@ -49,6 +50,7 @@ CellData_t CtrlMngrGetCellData( uint8_t cellid );
 bool CtrlMngrSetCellData( CellData_t data );
 
 void CtrlMngrUpdateCellObjects();
+void CtrlMngrUpdateEachCellObject(uint8_t cellid);
 
 ControllerDeviceInfo_t CtrlMngrGetControlInfo();
 void CtrlMngrSetControlInfo( ControllerDeviceInfo_t info );

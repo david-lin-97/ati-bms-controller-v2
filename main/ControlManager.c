@@ -18,9 +18,11 @@
 
 
 
+
 ControlStatus_t m_deviceControlStatus;
 ControllerDeviceInfo_t m_device;
 CellData_t *m_pstruct;
+CellData_t m_CellData[REGRISTERED_CELLS_MAX];
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 //static CellConfigParam_t m_DeviceConfigParam;
 
@@ -55,9 +57,8 @@ static void MAC_TEST_DUMMY_CELL_DATA(){
         dummydata.shuntStatus          = true;
         dummydata.alarmStatus          = false;
         dummydata.sleepStatus          = false;
-        dummydata.cellPaired           = false;
-
-
+        dummydata.cellPaired           = true;
+        dummydata.bpuPaired            = true;
 
         CtrlMngrSetCellData(dummydata);
     }
@@ -87,6 +88,8 @@ static bool loadFlashMemory()
 
 
 
+
+
 /*
  * Function     :CtrlMngrInit
  * Description  :Initialise the control manager file
@@ -94,7 +97,7 @@ static bool loadFlashMemory()
  * Returns      :
  */
 void CtrlMngrInit(){
-    esp_log_level_set(CONTROL_MANAGER_TAG, ESP_LOG_NONE);
+    esp_log_level_set(CONTROL_MANAGER_TAG, ESP_LOG_INFO);
     ESP_LOGI(CONTROL_MANAGER_TAG,"Start of CtrlMngrInit");
     int32_t value;
 
@@ -106,6 +109,7 @@ void CtrlMngrInit(){
 
     ProcessCommandInit();
     PairingInit();
+    BpuPairingProcessInit();
 
     loadFlashMemory();
 
@@ -170,16 +174,16 @@ void CtrlMngrUpdateCellObjects(){
         return;
     }
 
-    if ( m_pstruct != NULL){
-        ESP_LOGI(CONTROL_MANAGER_TAG,"Free the resource m_pstruct before allocating new resources.");
-        free(m_pstruct);            // Free the resources if you need to create a new cell object due to new pairing.
-    }
+//    if ( m_pstruct != NULL){
+//        ESP_LOGI(CONTROL_MANAGER_TAG,"Free the resource m_pstruct before allocating new resources.");
+//        free(m_pstruct);            // Free the resources if you need to create a new cell object due to new pairing.
+//    }
 
     if ( m_totalCellsPaired > 0){
 
-        m_pstruct = (CellData_t*)malloc( ( m_totalCellsPaired * sizeof( CellData_t ) ) );
-        ESP_LOGI(CONTROL_MANAGER_TAG, "Allocated %d memories for %d cell module(s).",
-                ( m_totalCellsPaired * sizeof( CellData_t ) ), m_totalCellsPaired );
+//        m_pstruct = (CellData_t*)malloc( ( m_totalCellsPaired * sizeof( CellData_t ) ) );
+//        ESP_LOGI(CONTROL_MANAGER_TAG, "Allocated %d memories for %d cell module(s).",
+//                ( m_totalCellsPaired * sizeof( CellData_t ) ), m_totalCellsPaired );
 
         for (int x = 0; x < m_totalCellsPaired; x++){
             CtrlMngrSetCellid(x);                                //Assigning the cell id sequentially, starting from 0
@@ -195,6 +199,28 @@ void CtrlMngrUpdateCellObjects(){
 
 }
 
+//void CtrlMngrCreateCellObject()
+//{
+//    m_pstruct = (CellData_t*)malloc( sizeof( CellData_t ) );
+//    CtrlMngrSetCellid(0);
+//}
+
+//void CtrlMngrUpdateEachCellObject(uint8_t cellid)
+//{
+//    CellData_t *pstruct;
+//
+//    m_pstruct = (CellData_t*)realloc(m_pstruct, (cellid+1)*sizeof( CellData_t ));
+//
+//    if ( m_pstruct == NULL)
+//    {
+//        ESP_LOGE(CONTROL_MANAGER_TAG,"reallocation of memory failed.");
+//    }else{
+//        ESP_LOGI(CONTROL_MANAGER_TAG,"New object reallocated to cellid: %d", cellid);
+//        pstruct = m_pstruct+cellid;
+//        pstruct[cellid].cellid = cellid;
+//    }
+//}
+
 /*
  * Function     :CtrlMngrGetCellData
  * Description  :Cell data to be sent to the BPU controller via MSP 430 radio chip
@@ -202,7 +228,10 @@ void CtrlMngrUpdateCellObjects(){
  * Returns      :
  */
 CellData_t CtrlMngrGetCellData(uint8_t cellid){
-    return m_pstruct[cellid];
+    ESP_LOGI(CONTROL_MANAGER_TAG,"Retrieving data of cellid: %d", cellid );
+    ESP_LOGI(CONTROL_MANAGER_TAG,"m_CellData[%d].cellid: %d", cellid, m_CellData[cellid].cellid );
+    return m_CellData[cellid];
+//    return m_pstruct[cellid];
 }
 
 /*
@@ -218,29 +247,30 @@ bool CtrlMngrSetCellData(CellData_t data){
         return false;
     }
 
-    m_pstruct[data.cellid].volt               = data.volt;
-    m_pstruct[data.cellid].ntcRes             = data.ntcRes;
-    m_pstruct[data.cellid].ntcRes_B           = data.ntcRes_B;
-    m_pstruct[data.cellid].resistance         = data.resistance;
-    m_pstruct[data.cellid].NtcResistanceEXT   = data.NtcResistanceEXT;
-    m_pstruct[data.cellid].NtcResistanceEXT_B = data.NtcResistanceEXT_B;
+    m_CellData[data.cellid].volt               = data.volt;
+    m_CellData[data.cellid].ntcRes             = data.ntcRes;
+    m_CellData[data.cellid].ntcRes_B           = data.ntcRes_B;
+    m_CellData[data.cellid].resistance         = data.resistance;
+    m_CellData[data.cellid].NtcResistanceEXT   = data.NtcResistanceEXT;
+    m_CellData[data.cellid].NtcResistanceEXT_B = data.NtcResistanceEXT_B;
     if ( data.cellid == 0 ){
-        m_pstruct[data.cellid].current            = data.current;           // Current value will only be appended at the first cell module.
+        m_CellData[data.cellid].current            = data.current;           // Current value will only be appended at the first cell module.
     }else{
-        m_pstruct[data.cellid].current            = 0;
+        m_CellData[data.cellid].current            = 0;
     }
 
-    m_pstruct[data.cellid].shuntStatus        = data.shuntStatus;
-    m_pstruct[data.cellid].alarmStatus        = data.alarmStatus;
-    m_pstruct[data.cellid].sleepStatus        = data.sleepStatus;
-    m_pstruct[data.cellid].cellPaired         = data.cellPaired;
+    m_CellData[data.cellid].shuntStatus        = data.shuntStatus;
+    m_CellData[data.cellid].alarmStatus        = data.alarmStatus;
+    m_CellData[data.cellid].sleepStatus        = data.sleepStatus;
+    m_CellData[data.cellid].cellPaired         = data.cellPaired;
 
     ESP_EARLY_LOGD(CONTROL_MANAGER_TAG,"Set cell ID successful", ESP_LOG_DEBUG );
     return true;
 }
 
 void CtrlMngrSetCellid(int cellid){
-    m_pstruct[cellid].cellid                  = cellid;
+//    m_pstruct[cellid].cellid                  = cellid;
+    m_CellData[cellid].cellid = cellid;
 }
 
 /*
@@ -359,6 +389,7 @@ void CtrlMngrLoop()
 {
     ProcessCommandGetCellUpdate();
     PairingProcessOp();
+    BpuPairingProcessOp();
 }
 
 

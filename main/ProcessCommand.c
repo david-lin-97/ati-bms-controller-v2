@@ -24,7 +24,6 @@
 #define HELPSIZE                                 200
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
-#define NUM_0                                    0
 
 //#define FOR_TESTING                              0
 
@@ -36,7 +35,6 @@ static char mCommandLine[COMMAND_LENGTH+1];
 static unsigned mCommandLineIndex;
 static char *mParsePointer;
 static uint8_t mCommandTableIndex;
-static uint8_t mBroadCastPairReqCntr;
 
 typedef void (*TCommandHandler)(void);
 typedef struct {
@@ -214,13 +212,29 @@ static const TCommand commandTable[] = {
 	{ 0,      CommandNull,  ""  } // Must be last
 };
 
+
+bool SendPairingResp(uint8_t cellid)
+{
+
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+
+    char * prp = commandTable[mCommandTableIndex + 1].commandCharacter;
+    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", prp, cellid);
+
+    uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+
+    return true;
+
+}
+
 /*
- * Function     : sendBroadCastPairResp
+ * Function     : SendBroadCastPairResp
  * Description  : Sends the brp response back to bpu controller
  * Parameters   :
  * Returns      :
  */
-static bool sendBroadCastPairResp(uint8_t cellid)
+bool SendBroadCastPairResp(uint8_t cellid)
 {
     int outString;
     char xbuffer[HELPSIZE];
@@ -348,6 +362,8 @@ static void CommandRequestData(void)
             cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, cellData.shuntStatus, cellData.alarmStatus,
             cellData.sleepStatus );
 
+    ESP_LOGI(PROCESS_COMMAND_TAG, "xbuffer: %s",xbuffer);
+
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
@@ -451,31 +467,9 @@ static void CommandStartPair(void)
 {
     ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process",ESP_LOG_INFO);
     SetPairingStatus( PAIRING_STARTED );                // PST command received from the Radio chip.
-    CtrlMngrSetNumberCellsPaired(NUM_0);               // When pairing starts, it will always resets the number of cells paired to 0.
-    mBroadCastPairReqCntr = 0;
+    SetBpuPairingState(BPU_PAIRING_STARTED);
 }
 
-
-#ifdef FOR_TESTING
-static bool OnlyForTesting(char *data, int num)
-{
-    char test;
-
-    for (int cnt =0; cnt <= num; cnt++)
-    {
-        test = *data;
-        if (uartTransmitMessage((uint8_t*)&test, 1, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES))
-        {
-            ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Message Sent ::::::::::::::",ESP_LOG_INFO);
-            data++;
-        }else{
-          ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "FAILED TO SEND THE PRP command",ESP_LOG_INFO);
-        }
-    }
-
-    return true;
-}
-#endif
 
 
 /*
@@ -495,50 +489,43 @@ static void CommandPairingRequest(void)
 
     if ( pairState != PAIRING_WAITING_REQUEST )
     {
-        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "Pairing request not valid. Pairing state is: %d", pairState, ESP_LOG_WARN);
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Pairing request not valid. Pairing state is: %d", pairState);
         return;
     }
 
     SetPairingStatus( PAIRING_REQUESTED );
 
-    numberOfCellPaired = CtrlMngrGetNumberCellsPaired();
-
-    if ( numberOfCellPaired >= CtrlMngrGetControlInfo().maximumAllowedPairedCells ){
-        SetPairingStatus( PAIRING_CELLMODULES_COMPLETED );
-        return;
-    }
-
-    char * prp = commandTable[mCommandTableIndex + 1].commandCharacter;
-    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
-    outstring = snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", prp, numberOfCellPaired);
-
-#ifdef FOR_TESTING
-    if ( OnlyForTesting(xbuffer, outstring) )
-    {
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing response with cell ID: %d", numberOfCellPaired, ESP_LOG_INFO);
-
-        numberOfCellPaired++;                               // Increment for the next cell id.
-        CtrlMngrSetNumberCellsPaired(numberOfCellPaired);
-        SetPairingStatus( PAIRING_WAITING_REQUEST );
-    }
-#else
-
-
-    if ( uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )                 // Send a pairing response with supply cell id to the cell module
-    {
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing response with cell ID: %d", numberOfCellPaired, ESP_LOG_INFO);
-
-        numberOfCellPaired++;                               // Increment for the next cell id.
-        CtrlMngrSetNumberCellsPaired(numberOfCellPaired);
-        SetPairingStatus( PAIRING_WAITING_REQUEST );
-
-    }
-#endif
-    else
-    {
-        // There must be something wrong, end the pairing.
-        SetPairingStatus( PAIRING_DISABLE );
-    }
+//    numberOfCellPaired = CtrlMngrGetNumberCellsPaired();
+//
+//    // This is to check that we won't be allowing the system to pair more than what we have configured.
+//    // But to determine that pairing cell modules is completed when we don't receive prq for a certain time.
+//    if ( numberOfCellPaired >= CtrlMngrGetControlInfo().maximumAllowedPairedCells ){
+//        SetPairingStatus( PAIRING_CELLMODULES_COMPLETED );
+//        return;
+//    }
+//
+//    char * prp = commandTable[mCommandTableIndex + 1].commandCharacter;
+//    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+//    outstring = snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", prp, numberOfCellPaired);
+//
+//
+//
+//
+//    if ( uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )                 // Send a pairing response with supply cell id to the cell module
+//    {
+//        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing response with cell ID: %d", numberOfCellPaired, ESP_LOG_INFO);
+//
+//        numberOfCellPaired++;                               // Increment for the next cell id.
+//        CtrlMngrSetNumberCellsPaired(numberOfCellPaired);
+//        SetPairingStatus( PAIRING_WAITING_REQUEST );
+//
+//    }
+//
+//    else
+//    {
+//        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "uartTransmit message failed" );
+//        SetPairingStatus( PAIRING_DISABLE );
+//    }
 }
 
 static void CommandPairingResponse(void)
@@ -556,53 +543,17 @@ static void CommandBroadCastPairReq(void)
 {
     CellData_t cellData;
     ControllerDeviceInfo_t deviceInfo;
-    DefPairingStates_e pairingState;
-
+    Def_Bpu_PairingStates_e pairingState;
     uint8_t totalCellsPaired;
 
-    totalCellsPaired = CtrlMngrGetNumberCellsPaired();
+    ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "CommandBroadCastPairReq. BPR command received.");
+
+    pairingState = GetBpuPairingState();
 
 
-    deviceInfo = CtrlMngrGetControlInfo();
 
-    if ( (totalCellsPaired < 0) || (totalCellsPaired > deviceInfo.maximumAllowedPairedCells) )
-    {
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "No cells paired to the controller: %d", totalCellsPaired, ESP_LOG_WARN);
-        return;
-    }
+    SetBpuPairingState(BPU_PAIRING_BROADCAST_REQUEST_RECEIVED);
 
-    pairingState = GetPairingStatus();
-
-    // Wait for all the cell modules to be paired to this controller before sending a
-    // broadcast pair response to the bpu
-    if ( pairingState == PAIRING_ACCEPT_BROADCAST_REQ )
-    {
-        ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Pairing State: PAIRING_ACCEPT_BROADCAST_REQ");
-        if ( mBroadCastPairReqCntr < totalCellsPaired)
-        {
-            cellData = CtrlMngrGetCellData(mBroadCastPairReqCntr);
-
-            if ( sendBroadCastPairResp( cellData.cellid) )
-            {
-                cellData.cellPaired = true;
-                CtrlMngrSetCellData(cellData);
-            }
-            mBroadCastPairReqCntr++;                  // Increment the counter every time a valid broadcast pair request is received.
-        }
-
-        if ( mBroadCastPairReqCntr == totalCellsPaired )
-        {
-            SetPairingStatus(PAIRING_COMPLETED);
-            ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "Broadcast pairing request completed");
-
-        }
-    }
-    else
-    {
-        // Ignore the broadcast pair request.
-        ESP_EARLY_LOGW(PROCESS_COMMAND_TAG, "Broadcast pair request not valid. Pairing state: %d",pairingState, ESP_LOG_WARN);
-        return;
-    }
 }
 
 /*
@@ -708,8 +659,8 @@ void CommandCharacter(uint8_t c)
  * Returns      :
  */
 void ProcessCommandInit(){
-	esp_log_level_set(PROCESS_COMMAND_TAG, ESP_LOG_NONE);
-	ESP_EARLY_LOGD(PROCESS_COMMAND_TAG, "ProcessCommandInit()", ESP_LOG_DEBUG);
+	esp_log_level_set(PROCESS_COMMAND_TAG, ESP_LOG_INFO);
+	ESP_EARLY_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandInit()" );
 	mCommandTableIndex =0;
 	mCommandLineIndex = 0;
 	mParsePointer = NULL;
@@ -723,7 +674,7 @@ void ProcessCommandGetCellUpdate()
 
     if ( pairState == PAIRING_DISABLE || pairState == PAIRING_COMPLETED  )
     {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "PAIRING state is: %d", pairState);
+        ESP_LOGD(PROCESS_COMMAND_TAG, "PAIRING state is: %d", pairState);
     }
     else
     {

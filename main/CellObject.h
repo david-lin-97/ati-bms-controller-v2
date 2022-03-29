@@ -24,6 +24,7 @@ typedef struct{
         bool shuntStatus;
         bool sleepStatus;
         bool cellPaired;
+        bool bpuPaired;
 }CellData_t;
 
 // Same enum structure from the cell modules

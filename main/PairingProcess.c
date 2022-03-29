@@ -17,6 +17,8 @@ static const char *PAIRING_PROCESS_TAG = "PAIRING PROCESS";
 
 static DefPairingStates_e m_PairingStatus;
 uint32_t m_pairingReqTimer;
+static uint8_t m_BeforeTotalPairedCells;
+static uint8_t m_CellPairingReqCntr;
 
 
 
@@ -28,10 +30,12 @@ uint32_t m_pairingReqTimer;
  * Returns      :
  */
 void PairingInit(){
-    esp_log_level_set(PAIRING_PROCESS_TAG, ESP_LOG_NONE);
-//    ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing Initialise", ESP_LOG_INFO);
+    esp_log_level_set(PAIRING_PROCESS_TAG, ESP_LOG_INFO);
+    ESP_LOGI(PAIRING_PROCESS_TAG, "Pairing Initialise");
     SetPairingStatus( PAIRING_DISABLE );
     //TODO: Set the PAIR_ACK to LOW
+    m_BeforeTotalPairedCells = 0;
+    m_CellPairingReqCntr     = 0;
 
 }
 
@@ -46,6 +50,8 @@ void PairingProcessOp(){
 
     int32_t value;
 
+    CellData_t cellDataInfo;
+
     if ( GetPairingStatus() == PAIRING_STARTED || GetPairingStatus() == PAIRING_WAITING_REQUEST || GetPairingStatus() == PAIRING_REQUESTED  )
     {
         RADIO_GREEN_TOGGLE();
@@ -56,14 +62,18 @@ void PairingProcessOp(){
 
     case PAIRING_DISABLE:
         //Do nothing....
+        m_CellPairingReqCntr = 0;
+        m_BeforeTotalPairedCells = 0; // Ensure that this is always 0 before starting the pairing.
         break;
 
     case PAIRING_STARTED:
     {
+        ESP_LOGI(PAIRING_PROCESS_TAG, "Pairing started");
 
-        ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing started", ESP_LOG_INFO);
+        // Save the previous total paired cells before setting the counter to 0.
+        m_BeforeTotalPairedCells = CtrlMngrGetNumberCellsPaired();
 
-
+//        CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
 
         PAIR_ACK_SIGNAL();
         vTaskDelay(10/portTICK_PERIOD_MS);
@@ -82,8 +92,8 @@ void PairingProcessOp(){
 
         if ( m_pairingReqTimer > PAIRING_REQ_TIMEOUT )
         {
-            ESP_EARLY_LOGW(PAIRING_PROCESS_TAG, "Pairing waiting req timeout. Retry...", ESP_LOG_WARN);
-            ESP_EARLY_LOGW(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request", ESP_LOG_WARN);
+            ESP_LOGW(PAIRING_PROCESS_TAG, "Pairing waiting req timeout. Retry...");
+            ESP_LOGW(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request");
             //stop the pairing process
             SetPairingStatus(PAIRING_CELLMODULES_COMPLETED);
             break;
@@ -99,37 +109,53 @@ void PairingProcessOp(){
 
     case PAIRING_REQUESTED:
 
-        ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing requested.", ESP_LOG_INFO);
+        ESP_LOGI(PAIRING_PROCESS_TAG, "Pairing requested.");
+        m_CellPairingReqCntr = m_CellPairingReqCntr + 1;
+
+        if ( m_CellPairingReqCntr < m_BeforeTotalPairedCells )
+        {
+            // No need to reallocate memory because the cell is already existing.
+            ESP_LOGI(PAIRING_PROCESS_TAG, "Existing cell. No need to create a new object");
+
+            cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr - 1);
+            cellDataInfo.cellPaired = true;
+        }
+        else
+        {   // New paired cell module.
+            ESP_LOGI(PAIRING_PROCESS_TAG, "New paired cell module. m_CellPairingReqCntr: %d",m_CellPairingReqCntr);
+            CtrlMngrSetCellid(m_CellPairingReqCntr-1);
+            cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr-1);
+            cellDataInfo.cellPaired = true;
+        }
+
+        SendPairingResp(cellDataInfo.cellid);
+
+        m_PairingStatus = PAIRING_WAITING_REQUEST;
+
+
+
+
         m_pairingReqTimer = 0;                                                   // TODO: Needs to implement metaphor
         break;
 
     case PAIRING_CELLMODULES_COMPLETED:
-        value = 0;
-        value = CtrlMngrGetNumberCellsPaired();
 
-        ESP_EARLY_LOGI(PAIRING_PROCESS_TAG, "Pairing completed. Paired cells: %d", value, ESP_LOG_INFO);
+        ESP_LOGI( PAIRING_PROCESS_TAG, "Pairing completed. Paired cells: %d", m_CellPairingReqCntr );
 
-        if (!FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], value ))
+        if (!FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], m_CellPairingReqCntr ))
         {
             SetPairingStatus(PAIRING_DISABLE);
             RADIO_GREEN_LOW();
         }
         else
         {
-            CtrlMngrUpdateCellObjects();
-            SetPairingStatus(PAIRING_ACCEPT_BROADCAST_REQ);
+            SetPairingStatus(PAIRING_COMPLETED);
 
 //            vTaskDelay(1000/portTICK_PERIOD_MS);
         }
 
 //        esp_restart();  //TODO: Can we just restart the esp rather than just allocating a set of memory.
 
-        break;
-
-    case PAIRING_ACCEPT_BROADCAST_REQ:
-        // Wait until all broadcast request has been completed
-        // See ProcessCommand.c file for the implementation of the BPR command
-        RADIO_GREEN_TOGGLE();
         break;
 
     case PAIRING_COMPLETED:
