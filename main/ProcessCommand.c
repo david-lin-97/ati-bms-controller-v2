@@ -206,6 +206,7 @@ static const TCommand commandTable[] = {
 	{ "prp",    CommandPairingResponse, "supply id" },
 	{ "bpr",    CommandBroadCastPairReq, "broadcast pairing request" },
 	{ "brp",    CommandBroadCastPairResp, "<serial id> <cell id>" },
+	{ "unk",    CommandUnknown,"none"},
 	// Engineering commands
 
 
@@ -250,24 +251,18 @@ bool SendBroadCastPairResp(uint8_t cellid)
 static void CommandHelp(void)
 {
     ESP_LOGD(PROCESS_COMMAND_TAG, "Help command"); //just a print to indicate we have entered help
-    int i;
     int outString;
 
-    for (i = 0; commandTable[i].commandCharacter != 0; i++)
+    for (int i = 0; commandTable[i].commandCharacter != 0; i++)
     {
-
         outString = 0;
-
         char xbuffer[HELPSIZE];
         char *ptrStyle = " -> ";
 
         memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
-//      newSize = strlen(commandTable[i].commandCharacter) + strlen(commandTable[i].help) + strlen(ptrStyle) + 1;
         outString = snprintf(xbuffer, HELPSIZE,"%s %s %s \n\r",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
 
-        //TODO: Needs to distinguish from which hlp message
         uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
-        uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
     }
 }
 
@@ -318,28 +313,16 @@ static void CommandIdentifyFlash(void)
 static void CommandRequestData(void)
 {
     int param[3], outstring;
-    uint16_t deviceCellId;
-    char *reqData;
     char xbuffer[RPDBUFFERSIZE];
-//    uint16_t deviceSerial;
-
     CellData_t cellData;
 
-    // Get the control module serial number
-//    deviceSerial = CtrlMngrGetControlInfo().controlSerialNumber;
 
-
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending UPD command from BPU.");
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Received UPD command from BPU.");
 
     if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing");
         return;
     }
-
-//    if ( deviceSerial != param[0]){
-//        ESP_LOGDW(PROCESS_COMMAND_TAG, "CommandRequestData. Device Serial number not matched.",ESP_LOG_WARN);
-//        return;
-//    }
 
     if ( param[0] >= CtrlMngrGetNumberCellsPaired() || param[0] < 0 ){
 
@@ -477,9 +460,6 @@ static void CommandStartPair(void)
  */
 static void CommandPairingRequest(void)
 {
-    uint8_t numberOfCellPaired;
-    int outstring;
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
     int pairState = GetPairingStatus();
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Pairing request received from cell module");
@@ -528,10 +508,32 @@ static void CommandBroadCastPairResp(void)
 
 }
 
+static void CommandUnknown(void)
+{
+    ESP_LOGW(PROCESS_COMMAND_TAG, "Received unknown command");
+    //do not process anything
+    return;
+}
+
 static void CommandNull(void)
 {
-    char *nullmsg = "{\"msg\":\"Unknown cmd\"}\n\r";
-    uartTransmitMessage((uint8_t*)nullmsg, strlen(nullmsg), OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    ESP_LOGW(PROCESS_COMMAND_TAG, "Received unknown messages");
+    return;
+//    char xbuffer[CELLBUFFERTRANSMITSIZE];
+//
+//    char *nullmsg = "unk\n\r";
+//    uartTransmitMessage((uint8_t*)nullmsg, strlen(nullmsg), OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+//
+//    char * unk = commandTable[UNK].commandCharacter;
+//    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+//    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s \n\r",unk);
+//
+//    //TODO: to confirm. The software will just return unk message to cell modules even if the unknown message is from the msp430
+//    if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
+//    {
+//        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to send unk command");
+//    }
+
 }
 
 

@@ -44,6 +44,8 @@ void BpuPairingProcessOp()
                 m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
             }
 
+            //TODO: Timeout in case prq is not received by the conrtol module
+
             break;
         }
         case BPU_PAIRING_WAITING_BROADCAST_REQUEST:
@@ -71,9 +73,7 @@ void BpuPairingProcessOp()
                 cellData = CtrlMngrGetCellData(m_BpuBroadcastPairReqCntr-1);
                 ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Cell id: %d",cellData.cellid );
                 SendBroadCastPairResp( cellData.cellid );
-
-//                 m_BpuBroadcastPairReqCntr++;
-                 m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
+                m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
             }else{
                 m_BpuPairingState = BPU_PAIRING_COMPLETED;
             }
