@@ -27,12 +27,15 @@ typedef enum{
     PRP
 }CommandTable_e;
 
+char m_CommandResult[150];
+
 static void CommandHelp(void);
 static void CommandReset(void);
 static void CommandDeviceInfo(void);
 static void CommandVersionInfo(void);
 static void CommandIdentifyFlash(void);
 static void CommandRequestData(void);
+static void CommandRequestCellData(void);
 static void CommandUpdResponse(void);
 static void CommandRequestParameter(void);
 static void CommandStartPair(void);

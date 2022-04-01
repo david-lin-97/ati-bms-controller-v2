@@ -21,7 +21,6 @@
 #include "ProcessCommand.h"
 #include "Connect.h"
 
-
 /* A simple example that demonstrates how to create GET and POST
  * handlers for the web server.
  */
@@ -68,19 +67,18 @@ static char *http_auth_basic(const char *username, const char *password)
     return digest;
 }
 
-
-/* An HTTP POST handler */
-static esp_err_t post_handler(httpd_req_t *req)
-{
+static esp_err_t checkAuthentication(httpd_req_t *req){
     char*  buf;
     size_t buf_len;
     basic_auth_info_t *basic_auth_info = req->user_ctx;
+    ESP_LOGI(HTTP_TAG, "Check Authorization:");
+
     buf_len = httpd_req_get_hdr_value_len(req, "Authorization") + 1;
     if (buf_len > 1) {
         buf = calloc(1, buf_len);
         if (!buf) {
             ESP_LOGE(HTTP_TAG, "No enough memory for basic authorization");
-            return ESP_ERR_NO_MEM;
+            return ESP_FAIL;
         }
 
         if (httpd_req_get_hdr_value_str(req, "Authorization", buf, buf_len) == ESP_OK) {
@@ -103,16 +101,18 @@ static esp_err_t post_handler(httpd_req_t *req)
             httpd_resp_set_hdr(req, "Connection", "keep-alive");
             httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"Hello\"");
             httpd_resp_send(req, NULL, 0);
+            free(buf);
+            free(auth_credentials);
+            return ESP_FAIL;
         } else {
             ESP_LOGI(HTTP_TAG, "Authenticated!");
             httpd_resp_set_status(req, HTTPD_200);
             httpd_resp_set_type(req, "application/json");
             httpd_resp_set_hdr(req, "Connection", "keep-alive");
-
-            //httpd_resp_send(req, "Authenticated!", 14);
+            free(buf);
+            free(auth_credentials);
+            return ESP_OK;
         }
-        free(auth_credentials);
-        free(buf);
     } else {
         ESP_LOGE(HTTP_TAG, "No auth header received");
         httpd_resp_set_status(req, HTTPD_401);
@@ -120,63 +120,70 @@ static esp_err_t post_handler(httpd_req_t *req)
         httpd_resp_set_hdr(req, "Connection", "keep-alive");
         httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"Hello\"");
         httpd_resp_send(req, NULL, 0);
+        return ESP_FAIL;
     }
+}
 
-    /* Read URL query string length and allocate memory for length + 1,
-    * extra byte for null termination */
-    char* querybuf;
-    char commandLine[30];
-    //memset(commandLine, 0, CELLBUFFERTRANSMITSIZE);
+/* An HTTP POST handler */
+static esp_err_t post_handler(httpd_req_t *req)
+{
+    if (checkAuthentication(req) == ESP_OK) {
+        /* Read URL query string length and allocate memory for length + 1,
+        * extra byte for null termination */
+        size_t buf_len;
+        char *querybuf;
+        char commandLine[30];
 
-    buf_len = httpd_req_get_url_query_len(req) + 1;
-    ESP_LOGI(HTTP_TAG, "Query length => %d", buf_len);
+        buf_len = httpd_req_get_url_query_len(req) + 1;
+        ESP_LOGI(HTTP_TAG, "Query length => %d", buf_len);
 
-    if (buf_len > 1) {
-        querybuf = malloc(buf_len);
-        if (httpd_req_get_url_query_str(req, querybuf, buf_len) == ESP_OK)
-        {
-            ESP_LOGI(HTTP_TAG, "Found URL query => %s", querybuf);
-            char command[4];
-            char param1[2];
-            char param2[2];
-            char param3[2];
-            /* Get value of expected key from query string */
-            if (httpd_query_key_value(querybuf, "command", command, sizeof(command)) == ESP_OK)
+        if (buf_len > 1) {
+            querybuf = malloc(buf_len);
+            if (httpd_req_get_url_query_str(req, querybuf, buf_len) == ESP_OK)
             {
-                ESP_LOGI(HTTP_TAG, "Found URL query parameter: command = %s", command);
+                ESP_LOGI(HTTP_TAG, "Found URL query => %s", querybuf);
+                char command[4];
+                char param1[2];
+                char param2[2];
+                char param3[2];
+                /* Get value of expected key from query string */
+                if (httpd_query_key_value(querybuf, "command", command, sizeof(command)) == ESP_OK)
+                {
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter: command = %s", command);
+                }
+                if (httpd_query_key_value(querybuf, "param1", param1, sizeof(param1)) == ESP_OK)
+                {
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 1 = %s", param1);
+                } else {
+                    param1[0] = "\r\n";
+                }
+                if (httpd_query_key_value(querybuf, "param2", param2, sizeof(param2)) == ESP_OK)
+                {
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 2 = %s", param2);
+                } else {
+                    param2[0] = "\r\n";
+                }
+                if (httpd_query_key_value(querybuf, "param3", param3, sizeof(param3)) == ESP_OK)
+                {
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 3 = %s", param3);
+                } else {
+                    param3[0] = "\r\n";
+                }
+                memset(commandLine, NULL, CELLBUFFERTRANSMITSIZE);
+                int count = snprintf(commandLine, CELLBUFFERTRANSMITSIZE, "%s %s %s %s\r\n", command, param1, param2, param3);
+                ESP_LOGI(HTTP_TAG, "CommandLine = %s", commandLine);
+                ProcessCommandLine(commandLine);
+                ESP_LOGI(HTTP_TAG, "Command Result = %s", m_CommandResult);
+                httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));
             }
-            if (httpd_query_key_value(querybuf, "param1", param1, sizeof(param1)) == ESP_OK)
-            {
-                ESP_LOGI(HTTP_TAG, "Found URL query parameter 1 = %s", param1);
-            } else {
-                param1[0] = "\r\n";
-            }
-            if (httpd_query_key_value(querybuf, "param2", param2, sizeof(param2)) == ESP_OK)
-            {
-                ESP_LOGI(HTTP_TAG, "Found URL query parameter 2 = %s", param2);
-            } else {
-                param2[0] = "\r\n";
-            }
-            if (httpd_query_key_value(querybuf, "param3", param3, sizeof(param3)) == ESP_OK)
-            {
-                ESP_LOGI(HTTP_TAG, "Found URL query parameter 3 = %s", param3);
-            } else {
-                param3[0] = "\r\n";
-            }
-            //memset(commandLine, 0, CELLBUFFERTRANSMITSIZE);
-            int count = snprintf(commandLine, CELLBUFFERTRANSMITSIZE, "%s %s %s %s\r\n", command, param1, param2, param3);
-            //ESP_LOGI(HTTP_TAG, "CommandLine = %s", commandLine);
-            ProcessCommandLine(commandLine);
+            free(querybuf);
         }
-        free(querybuf);
+        return ESP_OK;
+
     }
-
-//    // End response
-//    httpd_resp_send_chunk(req, NULL, 0);
-    //Send response
-    httpd_resp_send(req, commandLine, sizeof(commandLine));
-
-    return ESP_OK;
+    else {
+        return ESP_FAIL;
+    }
 }
 
 static httpd_uri_t api = {
@@ -189,62 +196,13 @@ static httpd_uri_t api = {
 /* An HTTP GET Device info handler */
 static esp_err_t get_device_handler(httpd_req_t *req)
 {
-    char*  buf;
-    size_t buf_len;
-    basic_auth_info_t *basic_auth_info = req->user_ctx;
+    if (checkAuthentication(req) == ESP_OK) {
+        httpd_resp_send(req, device_info, strlen(device_info));
+        return ESP_OK;
 
-    buf_len = httpd_req_get_hdr_value_len(req, "Authorization") + 1;
-    if (buf_len > 1) {
-        buf = calloc(1, buf_len);
-        if (!buf) {
-            ESP_LOGE(HTTP_TAG, "No enough memory for basic authorization");
-            return ESP_ERR_NO_MEM;
-        }
-
-        if (httpd_req_get_hdr_value_str(req, "Authorization", buf, buf_len) == ESP_OK) {
-            ESP_LOGI(HTTP_TAG, "Received Authorization: %s", buf);
-        } else {
-            ESP_LOGE(HTTP_TAG, "No auth value received");
-        }
-
-        char *auth_credentials = http_auth_basic(basic_auth_info->username, basic_auth_info->password);
-        if (!auth_credentials) {
-            ESP_LOGE(HTTP_TAG, "No enough memory for basic authorization credentials");
-            free(buf);
-            return ESP_ERR_NO_MEM;
-        }
-
-        if (strncmp(auth_credentials, buf, buf_len)) {
-            ESP_LOGE(HTTP_TAG, "Not authenticated");
-            httpd_resp_set_status(req, HTTPD_401);
-            httpd_resp_set_type(req, "application/json");
-            httpd_resp_set_hdr(req, "Connection", "keep-alive");
-            httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"Hello\"");
-            httpd_resp_send(req, NULL, 0);
-        } else {
-            ESP_LOGI(HTTP_TAG, "Authenticated!");
-            httpd_resp_set_status(req, HTTPD_200);
-            httpd_resp_set_type(req, "application/json");
-            httpd_resp_set_hdr(req, "Connection", "keep-alive");
-            if (!device_info[0]) {
-                ESP_LOGE(HTTP_TAG, "Not enough memory for basic authorization response");
-                free(auth_credentials);
-                free(buf);
-                return ESP_ERR_NO_MEM;
-            }
-            httpd_resp_send(req, device_info, strlen(device_info));
-        }
-        free(auth_credentials);
-        free(buf);
     } else {
-        ESP_LOGE(HTTP_TAG, "No auth header received");
-        httpd_resp_set_status(req, HTTPD_401);
-        httpd_resp_set_type(req, "application/json");
-        httpd_resp_set_hdr(req, "Connection", "keep-alive");
-        httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"Hello\"");
-        httpd_resp_send(req, NULL, 0);
+        return ESP_FAIL;
     }
-    return ESP_OK;
 }
 
 static httpd_uri_t device = {
@@ -253,6 +211,129 @@ static httpd_uri_t device = {
     .handler   = get_device_handler,
 //    .user_ctx  = &device_info or "response string"
 };
+
+/* An HTTP GET Cell info handler */
+static esp_err_t get_cell_handler(httpd_req_t *req)
+{
+    if (checkAuthentication(req) == ESP_OK) {
+        /* Read URL query string length and allocate memory for length + 1,
+        * extra byte for null termination */
+        char *querybuf;
+        size_t buf_len;
+        char cellId[2];
+        char commandLine[30];
+        //memset(response, 0, CELLBUFFERTRANSMITSIZE);
+
+        buf_len = httpd_req_get_url_query_len(req) + 1;
+        ESP_LOGI(HTTP_TAG, "Query length => %d", buf_len);
+
+        if (buf_len > 1) {
+            querybuf = malloc(buf_len);
+            if (httpd_req_get_url_query_str(req, querybuf, buf_len) == ESP_OK)
+            {
+                ESP_LOGI(HTTP_TAG, "Found URL query => %s", querybuf);
+                /* Get value of expected key from query string */
+                if (httpd_query_key_value(querybuf, "id", cellId, sizeof(cellId)) == ESP_OK)
+                {
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter: cellId = %s", cellId);
+                    char *command = "rcd";
+                    int count = snprintf(commandLine, CELLBUFFERTRANSMITSIZE, "%s %s\r\n", command, cellId);
+                    ESP_LOGI(HTTP_TAG, "CommandLine = %s", commandLine);
+                    ProcessCommandLine(commandLine);
+                    ESP_LOGI(HTTP_TAG, "Command Result = %s", m_CommandResult);
+                    httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));
+                } else {
+                    //ESP_LOGI(HTTP_TAG, "Command Result = %s", m_CommandResult);
+                    httpd_resp_send(req, "No cell id provided", 21);
+                    return ESP_FAIL;
+                }
+            } else {
+                free(querybuf);
+            }
+            return ESP_OK;
+        }
+        return ESP_FAIL;
+    } else {
+        return ESP_FAIL;
+    }
+}
+
+static httpd_uri_t cell = {
+    .uri       = "/cell",
+    .method    = HTTP_GET,
+    .handler   = get_cell_handler,
+//    .user_ctx  = "response string"
+};
+
+/* An HTTP POST file handler */
+static esp_err_t post_file_handler(httpd_req_t *req)
+{
+    if (checkAuthentication(req) == ESP_OK) {
+        /* Read URL data from body binary file */
+        char buf[100];
+        int ret, remaining = req->content_len;
+
+        while (remaining > 0) {
+            /* Read the data for the request */
+            if ((ret = httpd_req_recv(req, buf, MIN(remaining, sizeof(buf)))) <= 0) {
+                if (ret == HTTPD_SOCK_ERR_TIMEOUT) {
+                    /* Retry receiving if timeout occurred */
+                    continue;
+                }
+                return ESP_FAIL;
+            }
+
+            /* Send back the same data */
+            //httpd_resp_send_chunk(req, buf, ret);
+            remaining -= ret;
+
+            /* Log data received */
+            ESP_LOGI(HTTP_TAG, "=========== RECEIVED DATA ==========");
+            ESP_LOGI(HTTP_TAG, "%.*s", ret, buf);
+            ESP_LOGI(HTTP_TAG, "====================================");
+        }
+        // End response
+        //httpd_resp_send_chunk(req, NULL, 0);
+        const char resp[] = "URI POST Received";
+        httpd_resp_send(req, resp, HTTPD_RESP_USE_STRLEN);
+        return ESP_OK;
+    } else {
+        return ESP_FAIL;
+    }
+}
+
+static httpd_uri_t file = {
+    .uri       = "/file",
+    .method    = HTTP_POST,
+    .handler   = post_file_handler,
+    //.user_ctx  = NULL
+};
+
+/* This handler enables the error handler http_404_error_handler() is registered.
+ */
+esp_err_t http_404_error_handler(httpd_req_t *req, httpd_err_code_t err)
+{
+    if (strcmp("/api", req->uri) == 0) {
+        httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "/api URI is not available");
+        /* Return ESP_OK to keep underlying socket open */
+        return ESP_OK;
+    } else if (strcmp("/", req->uri) == 0) {
+        httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "/get URI is not available");
+        /* Return ESP_OK to keep underlying socket open */
+        return ESP_OK;
+    } else if (strcmp("/cell", req->uri) == 0) {
+        httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "/get URI is not available");
+        /* Return ESP_OK to keep underlying socket open */
+        return ESP_OK;
+    } else if (strcmp("/device", req->uri) == 0) {
+        httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "/get URI is not available");
+        /* Return ESP_OK to keep underlying socket open */
+        return ESP_OK;
+    }
+    /* For any other URI send 404 and close socket */
+    httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Some 404 error message");
+    return ESP_FAIL;
+}
 
 static void httpd_register_basic_auth(httpd_handle_t server)
 {
@@ -265,6 +346,12 @@ static void httpd_register_basic_auth(httpd_handle_t server)
         httpd_register_uri_handler(server, &device);
         api.user_ctx = basic_auth_info;
         httpd_register_uri_handler(server, &api);
+        cell.user_ctx = basic_auth_info;
+        httpd_register_uri_handler(server, &cell);
+        file.user_ctx = basic_auth_info;
+        httpd_register_uri_handler(server, &file);
+        /* Register the custom error handler */
+        //httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, http_404_error_handler);
     }
 }
 #endif
@@ -272,56 +359,10 @@ static void httpd_register_basic_auth(httpd_handle_t server)
 /* An HTTP GET handler */
 static esp_err_t get_handler(httpd_req_t *req)
 {
-    char*  buf;
-    size_t buf_len;
-
-//    /* Get header value string length and allocate memory for length + 1,
-//     * extra byte for null termination */
-//    buf_len = httpd_req_get_hdr_value_len(req, "Host") + 1;
-//    if (buf_len > 1) {
-//        buf = malloc(buf_len);
-//        /* Copy null terminated value string into buffer */
-//        if (httpd_req_get_hdr_value_str(req, "Host", buf, buf_len) == ESP_OK) {
-//            ESP_LOGI(HTTP_TAG, "Found header => Host: %s", buf);
-//        }
-//        free(buf);
-//    }
-//
-//    /* Read URL query string length and allocate memory for length + 1,
-//     * extra byte for null termination */
-//    buf_len = httpd_req_get_url_query_len(req) + 1;
-//    if (buf_len > 1) {
-//        buf = malloc(buf_len);
-//        if (httpd_req_get_url_query_str(req, buf, buf_len) == ESP_OK) {
-//            ESP_LOGI(HTTP_TAG, "Found URL query => %s", buf);
-//            char param[32];
-//            /* Get value of expected key from query string */
-//            if (httpd_query_key_value(buf, "query1", param, sizeof(param)) == ESP_OK) {
-//                ESP_LOGI(HTTP_TAG, "Found URL query parameter => query1=%s", param);
-//            }
-//            if (httpd_query_key_value(buf, "query3", param, sizeof(param)) == ESP_OK) {
-//                ESP_LOGI(HTTP_TAG, "Found URL query parameter => query3=%s", param);
-//            }
-//            if (httpd_query_key_value(buf, "query2", param, sizeof(param)) == ESP_OK) {
-//                ESP_LOGI(HTTP_TAG, "Found URL query parameter => query2=%s", param);
-//            }
-//        }
-//        free(buf);
-//    }
-//
-//    /* Set some custom headers */
-//    httpd_resp_set_hdr(req, "Custom-Header-1", "Custom-Value-1");
-
-    /* Send response with custom headers and body set as the
+    /* Send response with body set as the
      * string passed in user context*/
-    const char* resp_str = (const char*) req->user_ctx;
+    const char *resp_str = (const char*) req->user_ctx;
     httpd_resp_send(req, resp_str, HTTPD_RESP_USE_STRLEN);
-
-    /* After sending the HTTP response the old HTTP request
-     * headers are lost. Check if HTTP request headers can be read now. */
-    if (httpd_req_get_hdr_value_len(req, "Host") == 0) {
-        ESP_LOGI(HTTP_TAG, "Request headers lost");
-    }
     return ESP_OK;
 }
 
@@ -331,65 +372,6 @@ static const httpd_uri_t get = {
     .handler   = get_handler,
     .user_ctx  = "Socius Technology - BCM V4"
 };
-
-/* An HTTP POST handler */
-static esp_err_t post_file_handler(httpd_req_t *req)
-{
-    /* Read URL data from body binary file */
-    char buf[100];
-    int ret, remaining = req->content_len;
-
-    while (remaining > 0) {
-        /* Read the data for the request */
-        if ((ret = httpd_req_recv(req, buf, MIN(remaining, sizeof(buf)))) <= 0) {
-            if (ret == HTTPD_SOCK_ERR_TIMEOUT) {
-                /* Retry receiving if timeout occurred */
-                continue;
-            }
-            return ESP_FAIL;
-        }
-
-        /* Send back the same data */
-        httpd_resp_send_chunk(req, buf, ret);
-        remaining -= ret;
-
-        /* Log data received */
-        ESP_LOGI(HTTP_TAG, "=========== RECEIVED DATA ==========");
-        ESP_LOGI(HTTP_TAG, "%.*s", ret, buf);
-        ESP_LOGI(HTTP_TAG, "====================================");
-    }
-    // End response
-    //httpd_resp_send_chunk(req, NULL, 0);
-    const char resp[] = "URI POST Received";
-    httpd_resp_send(req, resp, HTTPD_RESP_USE_STRLEN);
-    return ESP_OK;
-}
-
-static const httpd_uri_t file = {
-    .uri       = "/file",
-    .method    = HTTP_POST,
-    .handler   = post_file_handler,
-    .user_ctx  = NULL
-};
-
-/* This handler enables the error handler http_404_error_handler() is registered.
- */
-esp_err_t http_404_error_handler(httpd_req_t *req, httpd_err_code_t err)
-{
-    if (strcmp("/api", req->uri) == 0) {
-        httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "/api URI is not available");
-        /* Return ESP_OK to keep underlying socket open */
-        return ESP_OK;
-    } else if (strcmp("/get", req->uri) == 0) {
-        httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "/get URI is not available");
-        /* Return ESP_OK to keep underlying socket open */
-        return ESP_OK;
-
-    }
-    /* For any other URI send 404 and close socket */
-    httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Some 404 error message");
-    return ESP_FAIL;
-}
 
 static httpd_handle_t start_webserver(void)
 {
@@ -403,7 +385,6 @@ static httpd_handle_t start_webserver(void)
         // Set URI handlers
         ESP_LOGI(HTTP_TAG, "Registering URI handler");
         httpd_register_uri_handler(server, &get);
-        httpd_register_uri_handler(server, &file);
         #if CONFIG_ESP_BASIC_AUTH
         httpd_register_basic_auth(server);
         #endif

@@ -11,6 +11,7 @@
 static const char *BPU_PAIRING_PROCESS_TAG = "BPU PAIRING PROCESS";
 Def_Bpu_PairingStates_e m_BpuPairingState;
 static uint8_t m_BpuBroadcastPairReqCntr;
+static uint8_t m_BpuBroadcastPairReqTimeout = 20;
 
 void BpuPairingProcessInit()
 {
@@ -43,6 +44,11 @@ void BpuPairingProcessOp()
             {
                 m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
             }
+            if (!m_BpuBroadcastPairReqTimeout--) {
+                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No cell modules paired. Disabling Pairing. ");
+                m_BpuPairingState = BPU_PAIRING_COMPLETED;
+                m_BpuBroadcastPairReqTimeout = 20;
+            }
 
             break;
         }
@@ -51,6 +57,11 @@ void BpuPairingProcessOp()
 
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Waiting for Broadcast Pairing Request");
             //TODO: Make a counter for the waiting in case bpr is not received.
+            if (!m_BpuBroadcastPairReqTimeout--) {
+                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No Broadcast Pairing Request received. Disabling Pairing. ");
+                m_BpuPairingState = BPU_PAIRING_COMPLETED;
+                m_BpuBroadcastPairReqTimeout = 20;
+            }
             break;
         }
         case BPU_PAIRING_BROADCAST_REQUEST_RECEIVED:

@@ -39,6 +39,19 @@ static void task2(void *arg)
 
 static void task3(void *arg)
 {
+    UartPeripheralDebugInit();
+
+    while (1)
+    {
+        UartPeripheralDebug();
+        vTaskDelay(portTICK_PERIOD_MS);
+    }
+    UartPeripheralDebugFree();
+
+}
+
+static void task4(void *arg)
+{
     while (1)
     {
         CtrlMngrLoop();
@@ -54,5 +67,6 @@ void app_main(void)
 
     xTaskCreate(task1, "uart_cell", 1024*4, NULL, configMAX_PRIORITIES-2, NULL);
     xTaskCreate(task2, "uart_bpu", 1024*4, NULL, configMAX_PRIORITIES-1, NULL);
-    xTaskCreate(task3, "control_manager", 1024*4, NULL, configMAX_PRIORITIES, NULL);
+//    xTaskCreate(task3, "uart_debug", 1024*4, NULL, configMAX_PRIORITIES-3, NULL);
+    xTaskCreate(task4, "control_manager", 1024*4, NULL, configMAX_PRIORITIES, NULL);
 }

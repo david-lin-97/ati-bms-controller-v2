@@ -24,8 +24,8 @@
 #define CELL_TXD_PIN       (GPIO_NUM_13)
 #define CELL_RXD_PIN       (GPIO_NUM_14)
 
-//#define RADIO_CHIP_TXD_PIN (GPIO_NUM_43)
-//#define RADIO_CHIP_RXD_PIN (GPIO_NUM_44)
+#define DEBUG_TXD_PIN      (GPIO_NUM_43)
+#define DEBUG_RXD_PIN      (GPIO_NUM_44)
 
 #define RADIO_CHIP_TXD_PIN (GPIO_NUM_36)
 #define RADIO_CHIP_RXD_PIN (GPIO_NUM_37)
@@ -34,11 +34,13 @@ static const int RX_BUF_SIZE = 1024;
 
 static const char *UART_CELL_TAG = "UART_CELL_TASK1";
 static const char *UART_BPU_TAG = "UART_BPU_TASK2";
+static const char *UART_DEBUG_TAG = "UART_DEBUG_TASK3";
 
 
 
 uint8_t* m_UartDataCell;
 uint8_t* m_UartDataBpu;
+uint8_t* m_UartDataDebug;
 
 void uartDeviceInit(void) {
     const uart_config_t uart_config = {
@@ -57,6 +59,10 @@ void uartDeviceInit(void) {
     ESP_ERROR_CHECK( uart_driver_install(UART_NUM_RADIO_CHIP, RX_BUF_SIZE, 0, 0, NULL, 0) );
     ESP_ERROR_CHECK( uart_param_config(UART_NUM_RADIO_CHIP, &uart_config) );
     ESP_ERROR_CHECK( uart_set_pin(UART_NUM_RADIO_CHIP, RADIO_CHIP_TXD_PIN, RADIO_CHIP_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
+
+//    ESP_ERROR_CHECK( uart_driver_install(UART_NUM_DEBUG, RX_BUF_SIZE, 0, 0, NULL, 0) );
+//    ESP_ERROR_CHECK( uart_param_config(UART_NUM_DEBUG, &uart_config) );
+//    ESP_ERROR_CHECK( uart_set_pin(UART_NUM_DEBUG, DEBUG_TXD_PIN, DEBUG_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
 }
 
 
@@ -130,6 +136,40 @@ void UartPeripheralBpu()
 void UartPeripheralBpuFree()
 {
     free(m_UartDataBpu);
+}
+
+void UartPeripheralDebugInit(){
+
+
+    esp_log_level_set(UART_DEBUG_TAG, ESP_LOG_NONE);
+
+    m_UartDataDebug = (uint8_t*) malloc(RX_BUF_SIZE+1);
+    memset(m_UartDataDebug, 0, (RX_BUF_SIZE+1));
+
+    ESP_LOGI(UART_CELL_TAG, "Start of task3");
+}
+
+void UartPeripheralDebug()
+{
+    const int rxBytes = uart_read_bytes(UART_NUM_DEBUG, m_UartDataDebug, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
+
+//    ESP_EARLY_LOGI(UART_CELL_TAG, "Reading uart read bytes, rxBytes: %d",rxBytes, ESP_LOG_INFO);
+
+    m_UartDataDebug[rxBytes] = 0;
+
+    for ( int i = 0; i < rxBytes; i++ )
+    {
+        ESP_LOGD(UART_DEBUG_TAG, "Reading Debug uart read bytes");
+        CommandCharacter(*m_UartDataDebug);
+        m_UartDataDebug++;
+
+    }
+    uart_flush(UART_NUM_DEBUG);
+}
+
+void UartPeripheralDebugFree()
+{
+    free(m_UartDataDebug);
 }
 
 
