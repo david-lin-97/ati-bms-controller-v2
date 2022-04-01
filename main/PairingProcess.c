@@ -6,7 +6,6 @@
  */
 
 #include "esp_log.h"
-
 #include "PairingProcess.h"
 
 #define PAIRING_REQ_TIMEOUT                      10 //sec
@@ -75,7 +74,6 @@ void PairingProcessOp(){
 //        CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
 
         PAIR_ACK_SIGNAL();
-//        vTaskDelay(10/portTICK_PERIOD_MS);
         m_PairingStatus = PAIRING_WAITING_REQUEST;
         m_pairingReqTimer = 0;
 
@@ -116,14 +114,14 @@ void PairingProcessOp(){
             // No need to reallocate memory because the cell is already existing.
             ESP_LOGI(PAIRING_PROCESS_TAG, "Existing cell. No need to create a new object");
 
-            cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr - 1);
+            cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr);
             cellDataInfo.cellPaired = true;
         }
         else
         {   // New paired cell module.
             ESP_LOGI(PAIRING_PROCESS_TAG, "New paired cell module. m_CellPairingReqCntr: %d",m_CellPairingReqCntr);
-            CtrlMngrSetCellid(m_CellPairingReqCntr-1);
-            cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr-1);
+            CtrlMngrSetCellid(m_CellPairingReqCntr);
+            cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr);
             cellDataInfo.cellPaired = true;
         }
 
@@ -150,10 +148,8 @@ void PairingProcessOp(){
         else
         {
             m_PairingStatus = PAIRING_COMPLETED;
-//            vTaskDelay(1000/portTICK_PERIOD_MS);
         }
-
-//        esp_restart();  //TODO: Can we just restart the esp rather than just allocating a set of memory.
+//        esp_restart();
 
         break;
 
@@ -161,10 +157,10 @@ void PairingProcessOp(){
         RADIO_GREEN_HIGH();
         CtrlMngrSetNumberCellsPaired(m_CellPairingReqCntr);
         m_PairingStatus = PAIRING_DISABLE;
+        SetCellDataProcessStatus(GETCELLDATA_UPD); // Start the process of sending upd commands to each cell modules
         break;
     default:
         m_PairingStatus = PAIRING_DISABLE;
-        //TODO: Set the number of cell as default from the stored flash memory
         //TODO: Set a warning LED indicator to flash to the user
         break;
     }

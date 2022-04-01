@@ -21,8 +21,8 @@
 
 ControlStatus_t m_deviceControlStatus;
 ControllerDeviceInfo_t m_device;
-CellData_t *m_pstruct;
 CellData_t m_CellData[REGRISTERED_CELLS_MAX];
+
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 //static CellConfigParam_t m_DeviceConfigParam;
 
@@ -108,6 +108,7 @@ void CtrlMngrInit(){
     FlashInit();
 
     ProcessCommandInit();
+    CellDataProcessInit();
     PairingInit();
     BpuPairingProcessInit();
 
@@ -155,7 +156,6 @@ void CtrlMngrInit(){
     m_deviceControlStatus              = ReadControInfo(); //TODO: Implementation when the flash memory is ready
 #endif
 
-    m_pstruct = NULL;
     CtrlMngrUpdateCellObjects();
 
 }
@@ -174,19 +174,10 @@ void CtrlMngrUpdateCellObjects(){
         return;
     }
 
-//    if ( m_pstruct != NULL){
-//        ESP_LOGI(CONTROL_MANAGER_TAG,"Free the resource m_pstruct before allocating new resources.");
-//        free(m_pstruct);            // Free the resources if you need to create a new cell object due to new pairing.
-//    }
-
     if ( m_totalCellsPaired > 0){
 
-//        m_pstruct = (CellData_t*)malloc( ( m_totalCellsPaired * sizeof( CellData_t ) ) );
-//        ESP_LOGI(CONTROL_MANAGER_TAG, "Allocated %d memories for %d cell module(s).",
-//                ( m_totalCellsPaired * sizeof( CellData_t ) ), m_totalCellsPaired );
-
         for (int x = 0; x < m_totalCellsPaired; x++){
-            CtrlMngrSetCellid(x);                                //Assigning the cell id sequentially, starting from 0
+            CtrlMngrSetCellid(x+1);                                //Assigning the cell id sequentially, starting from 1
         }
 
 #ifdef FOR_TESTING
@@ -194,32 +185,11 @@ void CtrlMngrUpdateCellObjects(){
 #endif
 
     }else{
-                                                                   // do nothing and wait until the device will go to pairing mode.
+       // do nothing and wait until the device will go to pairing mode.
     }
 
 }
 
-//void CtrlMngrCreateCellObject()
-//{
-//    m_pstruct = (CellData_t*)malloc( sizeof( CellData_t ) );
-//    CtrlMngrSetCellid(0);
-//}
-
-//void CtrlMngrUpdateEachCellObject(uint8_t cellid)
-//{
-//    CellData_t *pstruct;
-//
-//    m_pstruct = (CellData_t*)realloc(m_pstruct, (cellid+1)*sizeof( CellData_t ));
-//
-//    if ( m_pstruct == NULL)
-//    {
-//        ESP_LOGE(CONTROL_MANAGER_TAG,"reallocation of memory failed.");
-//    }else{
-//        ESP_LOGI(CONTROL_MANAGER_TAG,"New object reallocated to cellid: %d", cellid);
-//        pstruct = m_pstruct+cellid;
-//        pstruct[cellid].cellid = cellid;
-//    }
-//}
 
 /*
  * Function     :CtrlMngrGetCellData
@@ -228,10 +198,8 @@ void CtrlMngrUpdateCellObjects(){
  * Returns      :
  */
 CellData_t CtrlMngrGetCellData(uint8_t cellid){
-    ESP_LOGI(CONTROL_MANAGER_TAG,"Retrieving data of cellid: %d", cellid );
     ESP_LOGI(CONTROL_MANAGER_TAG,"m_CellData[%d].cellid: %d", cellid, m_CellData[cellid].cellid );
     return m_CellData[cellid];
-//    return m_pstruct[cellid];
 }
 
 /*
@@ -269,7 +237,6 @@ bool CtrlMngrSetCellData(CellData_t data){
 }
 
 void CtrlMngrSetCellid(int cellid){
-//    m_pstruct[cellid].cellid                  = cellid;
     m_CellData[cellid].cellid = cellid;
 }
 
@@ -387,7 +354,7 @@ void CtrlMngrSetTotalPairedCells(int32_t value)
 
 void CtrlMngrLoop()
 {
-    ProcessCommandGetCellUpdate();
+    CellDataProcessLoop();
     PairingProcessOp();
     BpuPairingProcessOp();
 }

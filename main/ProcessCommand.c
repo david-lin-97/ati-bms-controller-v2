@@ -35,6 +35,7 @@ static char mCommandLine[COMMAND_LENGTH+1];
 static unsigned mCommandLineIndex;
 static char *mParsePointer;
 static uint8_t mCommandTableIndex;
+static uint8_t mRequestedCellId;
 
 typedef void (*TCommandHandler)(void);
 typedef struct {
@@ -43,19 +44,7 @@ typedef struct {
 	char              *help;
 } TCommand;
 
-
-
-
-
 //static TCommandHandler autoCommandHandler = NULL;
-
-static char *boolconv(bool val){
-    if (val){
-        return "True";
-    }else{
-        return "False";
-    }
-}
 
 /*
  * Function     : GetArg
@@ -218,7 +207,7 @@ bool SendPairingResp(uint8_t cellid)
 {
 
     char xbuffer[CELLBUFFERTRANSMITSIZE];
-    char * prp = commandTable[mCommandTableIndex + 1].commandCharacter;
+    char * prp = commandTable[PRP].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", prp, cellid);
 
@@ -240,7 +229,7 @@ bool SendBroadCastPairResp(uint8_t cellid)
     char xbuffer[HELPSIZE];
 
     memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
-    outString = snprintf(xbuffer, HELPSIZE,"%s %d \n\r",commandTable[mCommandTableIndex+1].commandCharacter, cellid );
+    outString = snprintf(xbuffer, HELPSIZE,"%s %d \n\r",commandTable[BRP].commandCharacter, cellid );
     if ( !uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) )
     {
         return false;
@@ -324,7 +313,7 @@ static void CommandRequestData(void)
         return;
     }
 
-    if ( param[0] >= CtrlMngrGetNumberCellsPaired() || param[0] < 0 ){
+    if ( param[0] > CtrlMngrGetNumberCellsPaired() || param[0] <= 0 ){
 
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData. Incorrect Cell-ID. Trying to request a non-existing cell id. max cell id: %d",
                 CtrlMngrGetNumberCellsPaired());
@@ -337,7 +326,7 @@ static void CommandRequestData(void)
 
     //Retrieve the cell data requested and send it back to the requestor.
     outstring = 0;
-    char *rpdResp = commandTable[mCommandTableIndex + 1].commandCharacter;
+    char *rpdResp = commandTable[RPD].commandCharacter;
 
     outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
             rpdResp, cellData.cellid, cellData.volt, cellData.ntcRes, cellData.ntcRes_B, cellData.NtcResistanceEXT,
@@ -358,16 +347,13 @@ static void CommandRequestData(void)
  */
 static void CommandUpdResponse(void){
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandUpdResponse");
-
-    //TODO:
-    const uint8_t num = 11;
+    const uint8_t num = 11; //TODO: do not hardcode this...
     int param[num];
     CellData_t cellData;
 
     for (int x =0; x < num; x++){
         if ( !GetIntArg(&(param[x]) ) ){
-            ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse parameter missing");
+            ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse param[%d] is invalid.", x);
             return;
         }
 
@@ -375,10 +361,11 @@ static void CommandUpdResponse(void){
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect Parameter");
     }
 
-    if ( param[0] > CtrlMngrGetNumberCellsPaired() ){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id.");
+    if ( param[0] != mRequestedCellId ){ // Ensure that the requested cell data has the correct cell id.
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id. Cell id returned is: %d",param[0]);
         return;
     }
+    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandUpdResponse from cell id: %d", param[0]);
 
     cellData.cellid             = param[0]; // id
     cellData.volt               = param[1]; // volt
@@ -394,6 +381,8 @@ static void CommandUpdResponse(void){
                                              //TODO: should we include cell paired here???
 
     CtrlMngrSetCellData(cellData);
+    SetCellDataProcessStatus(GETCELLDATA_RECEIVED);
+
 
 }
 
@@ -448,8 +437,11 @@ static void CommandRequestParameter(void)
 static void CommandStartPair(void)
 {
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
+
+    SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
     SetPairingStatus( PAIRING_STARTED );                // PST command received from the Radio chip.
     SetBpuPairingState(BPU_PAIRING_STARTED);
+
 }
 
 /*
@@ -629,11 +621,12 @@ void ProcessCommandInit(){
 	mParsePointer = NULL;
 }
 
-void ProcessCommandGetCellUpdate()
+bool ProcessCommandGetCellUpdate(uint8_t cellId)
 {
     int pairState = GetPairingStatus();
-    uint8_t totalCellsPaired;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
+    mRequestedCellId = 0;
+    mRequestedCellId = cellId; // To compare later that the requested cellid is the received data from the rpd.
 
     if ( pairState == PAIRING_DISABLE || pairState == PAIRING_COMPLETED  )
     {
@@ -642,30 +635,19 @@ void ProcessCommandGetCellUpdate()
     else
     {
         ESP_LOGD(PROCESS_COMMAND_TAG, "Control module is currently in pairing state. Cannot request cell update");
-        return;
-    }
-
-    totalCellsPaired = CtrlMngrGetNumberCellsPaired();
-
-    if ( totalCellsPaired == 0 )
-    {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "No cells paired to this control.");
-        return;
+        return false;
     }
 
     char * upd = commandTable[UPD].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
-    for ( int cnt = 0; cnt < totalCellsPaired; cnt++ )
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, 1, 1, cellId);
+    if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
     {
-        snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, 1, 1, cnt);
-        if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
-        {
-            ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to send UPD command to cell id %d", cnt);
-        }
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to send command to cell id %d", cellId);
     }
 
-
+    return true;
 }
 
 

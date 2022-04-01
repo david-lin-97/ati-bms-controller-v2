@@ -27,13 +27,14 @@
 
 #define ESP_GREEN_LOW()                          gpio_set_level(GPIO_ESP_GREEN, LOW)
 #define ESP_GREEN_HIGH()                         gpio_set_level(GPIO_ESP_GREEN, HIGH)
+#define ESP_GREEN_TOGGLE()                       do { (gpio_set_level(GPIO_ESP_GREEN, HIGH)); (vTaskDelay(100/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_GREEN, LOW)); } while (0)
 
 #define ESP_RED_LOW()                            gpio_set_level(GPIO_ESP_RED, LOW)
 #define ESP_RED_HIGH()                           gpio_set_level(GPIO_ESP_RED, HIGH)
 
 #define RADIO_GREEN_LOW()                        gpio_set_level(GPIO_RADIO_GREEN, LOW)
 #define RADIO_GREEN_HIGH()                       gpio_set_level(GPIO_RADIO_GREEN, HIGH)
-#define RADIO_GREEN_TOGGLE()                     do { (gpio_set_level(GPIO_RADIO_GREEN, HIGH)); (vTaskDelay(portTICK_PERIOD_MS)); (gpio_set_level(GPIO_RADIO_GREEN, LOW)); } while (0)
+#define RADIO_GREEN_TOGGLE()                     do { (gpio_set_level(GPIO_RADIO_GREEN, HIGH)); (vTaskDelay(100/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_RADIO_GREEN, LOW)); } while (0)
 
 
 
