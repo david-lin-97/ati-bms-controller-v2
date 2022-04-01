@@ -24,7 +24,8 @@ typedef enum{
     RSP,
     PST,
     PRQ,
-    PRP
+    PRP,
+    UNK
 }CommandTable_e;
 
 char m_CommandResult[150];
@@ -43,6 +44,7 @@ static void CommandPairingRequest(void);
 static void CommandPairingResponse(void);
 static void CommandBroadCastPairReq(void);
 static void CommandBroadCastPairResp(void);
+static void CommandUnknown(void);
 static void CommandNull(void);
 
 //void TransmitPairingReq();
