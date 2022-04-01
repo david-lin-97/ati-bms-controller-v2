@@ -614,7 +614,7 @@ void CommandCharacter(uint8_t c)
  * Returns      :
  */
 void ProcessCommandInit(){
-	esp_log_level_set(PROCESS_COMMAND_TAG, ESP_LOG_INFO);
+	esp_log_level_set(PROCESS_COMMAND_TAG, ESP_LOG_NONE);
 	ESP_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandInit()" );
 	mCommandTableIndex =0;
 	mCommandLineIndex = 0;

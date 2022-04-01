@@ -16,7 +16,7 @@ static void task1(void *arg)
     while (1)
     {
         UartPeripheralCell();
-        vTaskDelay(500/portTICK_PERIOD_MS);
+        vTaskDelay(300/portTICK_PERIOD_MS);
     }
 }
 
@@ -26,7 +26,7 @@ static void task2(void *arg)
     while (1)
     {
         UartPeripheralBpu();
-        vTaskDelay(500/portTICK_PERIOD_MS);
+        vTaskDelay(300/portTICK_PERIOD_MS);
     }
 }
 
@@ -35,7 +35,7 @@ static void task3(void *arg)
     while (1)
     {
         CtrlMngrLoop();
-        vTaskDelay(1000/portTICK_PERIOD_MS);
+        vTaskDelay(500/portTICK_PERIOD_MS);
     }
 }
 

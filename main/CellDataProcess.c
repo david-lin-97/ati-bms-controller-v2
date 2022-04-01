@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include "CellDataProcess.h"
 
-#define CELL_DATA_WAITING_TIMEOUT                5
+#define CELL_DATA_WAITING_TIMEOUT                3
 
 DefGetCellDataStates_e m_GetCellDataStatus;
 uint8_t m_CellIdCounter;
@@ -28,7 +28,7 @@ void CellDataProcessInit()
     esp_log_level_set(GET_CELLDATA_PROCESS_TAG, ESP_LOG_INFO);
     ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "CellDataProcess Initialise");
     m_GetCellDataStatus = GETCELLDATA_UPD;
-    m_CellIdCounter = 0;
+    m_CellIdCounter = 1; // points to first cell id.
     m_WaitingCounter = 0;
 }
 
@@ -50,12 +50,12 @@ void CellDataProcessLoop()
     {
     case GETCELLDATA_SUSPENDED:
         ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Acquiring cell data suspended. ");
-        m_CellIdCounter = 0;
+        m_CellIdCounter = 1;
         m_WaitingCounter = 0;
         break;
 
     case GETCELLDATA_UPD:
-        m_CellIdCounter++;
+
         m_CellDataRequestTimer = 0;
         ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Sending upd command to cell id: %d ",m_CellIdCounter);
 
@@ -65,10 +65,11 @@ void CellDataProcessLoop()
             // Do not re-send the upd command, instead just proceed to the next cell modules.
             if ( m_CellIdCounter == CtrlMngrGetNumberCellsPaired() )
             {
-                m_CellIdCounter = 0;
+                m_CellIdCounter = 1;
             }
-
-        }else{
+        }
+        else
+        {
             // Change status to waiting
             m_GetCellDataStatus = GETCELLDATA_WAITING_REQUEST;
         }
@@ -84,7 +85,7 @@ void CellDataProcessLoop()
             {
                 m_CellIdCounter++;
             }else{
-                m_CellIdCounter = 0;
+                m_CellIdCounter = 1;
             }
             m_GetCellDataStatus = GETCELLDATA_UPD;
             break;
@@ -100,13 +101,14 @@ void CellDataProcessLoop()
         {
             m_CellIdCounter++;
         }else{
-            m_CellIdCounter = 0; // reset back from the beginning.
+            m_CellIdCounter = 1; // reset back to cell id 1
         }
 
         //TODO. Transfer here the saving of the cell data from the processcommand
         m_GetCellDataStatus = GETCELLDATA_UPD;
         break;
     default:
+        m_CellIdCounter = 1; // reset back to cell id 1
         m_GetCellDataStatus = GETCELLDATA_UPD;
         break;
     }
