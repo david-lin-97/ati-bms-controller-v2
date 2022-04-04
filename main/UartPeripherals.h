@@ -21,16 +21,10 @@ typedef enum{
 }Msg_type_t;
 
 
-
 void uartDeviceInit();
 
-void UartPeripheralBpuInit();
 void UartPeripheralBpu();
-void UartPeripheralBpuFree();
-
-void UartPeripheralCellInit();
 void UartPeripheralCell();
-void UartPeripheralCellFree();
 
 void UartPeripheralDebugInit();
 void UartPeripheralDebug();

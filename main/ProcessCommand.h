@@ -12,6 +12,7 @@
 #include "PairingProcess.h"
 #include "UartPeripherals.h"
 #include "BpuPairingProcess.h"
+#include "CellDataProcess.h"
 
 typedef enum{
     HLP = 0,
@@ -25,6 +26,8 @@ typedef enum{
     PST,
     PRQ,
     PRP,
+    BPR,
+    BRP,
     UNK
 }CommandTable_e;
 
@@ -51,7 +54,7 @@ static void CommandNull(void);
 void ProcessCommandLine(char* commandLine);
 void CommandCharacter(uint8_t c);
 void ProcessCommandInit();
-void ProcessCommandGetCellUpdate();
 bool SendBroadCastPairResp(uint8_t cellid);
 bool SendPairingResp(uint8_t cellid);
+bool ProcessCommandGetCellUpdate(uint8_t cellId);
 #endif /* MAIN_PROCESSCOMMAND_H_ */

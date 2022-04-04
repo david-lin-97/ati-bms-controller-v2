@@ -26,6 +26,7 @@
 #include "PairingProcess.h"
 #include "BpuPairingProcess.h"
 #include "ProcessCommand.h"
+#include "CellDataProcess.h"
 
 
 #define REGRISTERED_CELLS_MAX                              64 //TODO: By default this should be 64??? TBD
@@ -42,6 +43,7 @@ typedef struct{
         uint8_t control_alarm_status;
         uint8_t control_sleep_status;
 }ControlStatus_t;
+
 
 
 void CtrlMngrInit();

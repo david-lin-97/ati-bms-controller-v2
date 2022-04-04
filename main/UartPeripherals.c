@@ -34,13 +34,6 @@ static const int RX_BUF_SIZE = 1024;
 
 static const char *UART_CELL_TAG = "UART_CELL_TASK1";
 static const char *UART_BPU_TAG = "UART_BPU_TASK2";
-static const char *UART_DEBUG_TAG = "UART_DEBUG_TASK3";
-
-
-
-uint8_t* m_UartDataCell;
-uint8_t* m_UartDataBpu;
-uint8_t* m_UartDataDebug;
 
 void uartDeviceInit(void) {
     const uart_config_t uart_config = {
@@ -59,119 +52,49 @@ void uartDeviceInit(void) {
     ESP_ERROR_CHECK( uart_driver_install(UART_NUM_RADIO_CHIP, RX_BUF_SIZE, 0, 0, NULL, 0) );
     ESP_ERROR_CHECK( uart_param_config(UART_NUM_RADIO_CHIP, &uart_config) );
     ESP_ERROR_CHECK( uart_set_pin(UART_NUM_RADIO_CHIP, RADIO_CHIP_TXD_PIN, RADIO_CHIP_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
-
-//    ESP_ERROR_CHECK( uart_driver_install(UART_NUM_DEBUG, RX_BUF_SIZE, 0, 0, NULL, 0) );
-//    ESP_ERROR_CHECK( uart_param_config(UART_NUM_DEBUG, &uart_config) );
-//    ESP_ERROR_CHECK( uart_set_pin(UART_NUM_DEBUG, DEBUG_TXD_PIN, DEBUG_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
 }
 
-
-
-void UartPeripheralCellInit(){
-
-
-    esp_log_level_set(UART_CELL_TAG, ESP_LOG_NONE);
-
-    m_UartDataCell = (uint8_t*) malloc(RX_BUF_SIZE+1);
-    memset(m_UartDataCell, 0, (RX_BUF_SIZE+1));
-
-    ESP_LOGI(UART_CELL_TAG, "Start of task1");
-}
 
 void UartPeripheralCell()
 {
-    const int rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, m_UartDataCell, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
+    uint8_t uartDataCell[RX_BUF_SIZE+1];
+    uint8_t *ptr;
 
-//    ESP_EARLY_LOGI(UART_CELL_TAG, "Reading uart read bytes, rxBytes: %d",rxBytes, ESP_LOG_INFO);
+    memset(uartDataCell, 0, (RX_BUF_SIZE+1));
 
-    m_UartDataCell[rxBytes] = 0;
+    const int rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, uartDataCell, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
+
+    ptr = uartDataCell;
+
+    uartDataCell[rxBytes] = 0;
 
     for ( int i = 0; i < rxBytes; i++ )
     {
         ESP_LOGD(UART_CELL_TAG, "Reading CELL uart read bytes");
-        CommandCharacter(*m_UartDataCell);
-        m_UartDataCell++;
-
+        CommandCharacter(*ptr);
+        ptr++;
     }
     uart_flush(UART_NUM_CELL_MODULES);
 }
 
-void UartPeripheralCellFree()
-{
-    free(m_UartDataCell);
-}
-
-
-void UartPeripheralBpuInit()
-{
-
-    esp_log_level_set(UART_BPU_TAG, ESP_LOG_NONE);
-
-    m_UartDataBpu = (uint8_t*) malloc(RX_BUF_SIZE+1);
-    memset(m_UartDataBpu, 0, (RX_BUF_SIZE+1));
-
-    ESP_LOGI(UART_BPU_TAG, "Start of task2");
-
-}
-
 void UartPeripheralBpu()
 {
+    uint8_t uartDataBpu[RX_BUF_SIZE+1];
+    uint8_t *ptr;
 
-    const int rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, m_UartDataBpu, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
+    const int rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, uartDataBpu, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
 
-//    ESP_EARLY_LOGI(UART_BPU_TAG, "Reading uart read bytes, rxBytes: %d",rxBytes, ESP_LOG_INFO);
-
-    m_UartDataBpu[rxBytes] = 0;
+    ptr = uartDataBpu;
+    uartDataBpu[rxBytes] = 0;
 
     for ( int i = 0; i < rxBytes; i++ )
     {
-        ESP_LOGD(UART_BPU_TAG, "Reading BPU uart read bytes");
-        CommandCharacter(*m_UartDataBpu);
-        m_UartDataBpu++;
+
+        CommandCharacter(*ptr);
+        ptr++;
     }
     uart_flush(UART_NUM_RADIO_CHIP);
-
 }
-
-void UartPeripheralBpuFree()
-{
-    free(m_UartDataBpu);
-}
-
-void UartPeripheralDebugInit(){
-
-
-    esp_log_level_set(UART_DEBUG_TAG, ESP_LOG_NONE);
-
-    m_UartDataDebug = (uint8_t*) malloc(RX_BUF_SIZE+1);
-    memset(m_UartDataDebug, 0, (RX_BUF_SIZE+1));
-
-    ESP_LOGI(UART_CELL_TAG, "Start of task3");
-}
-
-void UartPeripheralDebug()
-{
-    const int rxBytes = uart_read_bytes(UART_NUM_DEBUG, m_UartDataDebug, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
-
-//    ESP_EARLY_LOGI(UART_CELL_TAG, "Reading uart read bytes, rxBytes: %d",rxBytes, ESP_LOG_INFO);
-
-    m_UartDataDebug[rxBytes] = 0;
-
-    for ( int i = 0; i < rxBytes; i++ )
-    {
-        ESP_LOGD(UART_DEBUG_TAG, "Reading Debug uart read bytes");
-        CommandCharacter(*m_UartDataDebug);
-        m_UartDataDebug++;
-
-    }
-    uart_flush(UART_NUM_DEBUG);
-}
-
-void UartPeripheralDebugFree()
-{
-    free(m_UartDataDebug);
-}
-
 
 /*
  * Function     : uartTransmitMessage
@@ -185,13 +108,7 @@ bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType
     char *error_msg = "Error";
     bool ret;
 
-
     sentMsg = (char*)msg;
-
-    // This tag is a little bit confusing since it only tag as cell, however, their is also a case
-    //that the transmit message for bpu
-//    ESP_EARLY_LOGI(UART_CELL_TAG, "Transmit message --->>>  %s", sentMsg, ESP_LOG_DEBUG);
-//    ESP_EARLY_LOGI(UART_CELL_TAG, "Transmit message size: %d", size, ESP_LOG_DEBUG);
 
     if ( status == ERROR_TRANSMIT_MSG ){
         sentMsg = error_msg;
@@ -200,13 +117,9 @@ bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType
 
     if ( !uart_write_bytes(uartNum, (uint8_t*)sentMsg, size) ){
         ret = false;
-//        ESP_EARLY_LOGI( UART_CELL_TAG, "uart_write_bytes failed");
     }else{
         ret = true;
     }
-    vTaskDelay( 10 / portTICK_PERIOD_MS );        // IMPORTANT: Adjusting this task delay might cause some stack overflow error.
-                                                   // if need to modify, retest the other functions that calls this method.
-
     return ret;
 }
 

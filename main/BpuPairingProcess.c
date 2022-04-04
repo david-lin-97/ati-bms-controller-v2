@@ -81,14 +81,13 @@ void BpuPairingProcessOp()
 
             if (m_BpuBroadcastPairReqCntr <= CtrlMngrGetNumberCellsPaired() )
             {
-                cellData = CtrlMngrGetCellData(m_BpuBroadcastPairReqCntr-1);
+                cellData = CtrlMngrGetCellData(m_BpuBroadcastPairReqCntr);
                 ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Cell id: %d",cellData.cellid );
                 SendBroadCastPairResp( cellData.cellid );
                 m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
             }else{
                 m_BpuPairingState = BPU_PAIRING_COMPLETED;
             }
-
             break;
         }
         case BPU_PAIRING_COMPLETED:
