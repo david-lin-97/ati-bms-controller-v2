@@ -148,7 +148,7 @@ void CtrlMngrInit(){
 
 
 #ifdef FOR_TESTING
-    m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;    //TODO: can be configurable.
+    m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;
 #elif
     m_device.controlSerialNumber       = ReadControInfo(); //TODO: Implementation when the flash memory is ready
     m_device.maximumAllowedPairedCells = ReadControInfo;    //TODO: can be configurable.

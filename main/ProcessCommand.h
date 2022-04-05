@@ -17,6 +17,7 @@
 typedef enum{
     HLP = 0,
     RST,
+    RTP,
     NFO,
     VER,
     IDT,
@@ -28,11 +29,15 @@ typedef enum{
     PRP,
     BPR,
     BRP,
+    //Engineering commands
+    ECC,
+    ETP,
     UNK
 }CommandTable_e;
 
 static void CommandHelp(void);
 static void CommandReset(void);
+void CommandResetResponse(void);
 static void CommandDeviceInfo(void);
 static void CommandVersionInfo(void);
 static void CommandIdentifyFlash(void);
@@ -44,6 +49,8 @@ static void CommandPairingRequest(void);
 static void CommandPairingResponse(void);
 static void CommandBroadCastPairReq(void);
 static void CommandBroadCastPairResp(void);
+static void CommandChangeCellId(void);
+static void CommandChangeTotalCellsPaired();
 static void CommandUnknown(void);
 static void CommandNull(void);
 

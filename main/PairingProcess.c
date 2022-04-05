@@ -106,24 +106,12 @@ void PairingProcessOp(){
 
     case PAIRING_REQUESTED:
 
-        ESP_LOGI(PAIRING_PROCESS_TAG, "Pairing requested.");
         m_CellPairingReqCntr++;
 
-        if ( m_CellPairingReqCntr < m_BeforeTotalPairedCells )
-        {
-            // No need to reallocate memory because the cell is already existing.
-            ESP_LOGI(PAIRING_PROCESS_TAG, "Existing cell. No need to create a new object");
-
-            cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr);
-            cellDataInfo.cellPaired = true;
-        }
-        else
-        {   // New paired cell module.
-            ESP_LOGI(PAIRING_PROCESS_TAG, "New paired cell module. m_CellPairingReqCntr: %d",m_CellPairingReqCntr);
-            CtrlMngrSetCellid(m_CellPairingReqCntr);
-            cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr);
-            cellDataInfo.cellPaired = true;
-        }
+        ESP_LOGI(PAIRING_PROCESS_TAG, "New paired cell module. m_CellPairingReqCntr: %d",m_CellPairingReqCntr);
+        CtrlMngrSetCellid(m_CellPairingReqCntr);
+        cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr);
+        cellDataInfo.cellPaired = true;
 
         // Send pairing response with cell id to the requesting cell module
         SendPairingResp(cellDataInfo.cellid);

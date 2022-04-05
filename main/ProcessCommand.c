@@ -168,6 +168,20 @@ static bool GetU8ArrayArg(uint8_t *arg, uint8_t *length)
 	return true;
 }
 
+static bool checkPairingStatus()
+{
+    DefPairingStates_e pairState;
+    pairState = GetPairingStatus();
+    if ( pairState == PAIRING_DISABLE || pairState == PAIRING_COMPLETED  )
+    {
+        ESP_LOGD(PROCESS_COMMAND_TAG, "PAIRING state is: %d", pairState);
+        return true;
+    }else{
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Control module is currently in pairing state.");
+        return false;
+    }
+}
+
 
 
 /*
@@ -184,6 +198,7 @@ static void resetParsing(void)
 static const TCommand commandTable[] = {
 	{ "hlp",    CommandHelp,  "none"  },
 	{ "rst",    CommandReset, "Reset" },
+	{ "rtp",    CommandResetResponse, "<none>" },
 	{ "nfo",    CommandDeviceInfo, "Info" },
 	{ "ver",    CommandVersionInfo, "Ver" },
 	{ "idt",    CommandIdentifyFlash, "<id> [count]" },
@@ -195,6 +210,9 @@ static const TCommand commandTable[] = {
 	{ "prp",    CommandPairingResponse, "supply id" },
 	{ "bpr",    CommandBroadCastPairReq, "broadcast pairing request" },
 	{ "brp",    CommandBroadCastPairResp, "<serial id> <cell id>" },
+    // Engineering commands
+	{ "ecc",    CommandChangeCellId, "<target cell id> <new cell id>" },
+	{ "etp",    CommandChangeTotalCellsPaired, "<total cells paired>" },
 	{ "unk",    CommandUnknown,"none"},
 	// Engineering commands
 
@@ -261,12 +279,26 @@ static void CommandReset(void)
     int param[1];
 
     if ( !GetIntArg(&(param[0]) ) ){
-        // No parameter means reset the ESP 32 chip
-        //TODO: Reset MCU
+        esp_restart();
     }else{
-        // TODO: Send a reset command to the corresponding cell module
-        // transmitMessage(commandTable[mCommandTableIndex], size);
-//        char *test = commandTable[mCommandTableIndex].commandCharacter;
+        char xbuffer[CELLBUFFERTRANSMITSIZE];
+        char * rst = commandTable[RST].commandCharacter;
+
+        memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+        snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", rst, param[0]);
+
+        uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    }
+}
+
+void CommandResetResponse(void)
+{
+    int cellid;
+
+    if (!GetIntArg(&(cellid) )){
+        return;
+    }else{
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Cell id %d has been reset", cellid);
     }
 }
 
@@ -306,7 +338,7 @@ static void CommandRequestData(void)
     CellData_t cellData;
 
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Received UPD command from BPU.");
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Received UPD command from BPU.");
 
     if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing");
@@ -333,7 +365,7 @@ static void CommandRequestData(void)
             cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, cellData.shuntStatus, cellData.alarmStatus,
             cellData.sleepStatus );
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "xbuffer: %s",xbuffer);
+    ESP_LOGD(PROCESS_COMMAND_TAG, "xbuffer: %s",xbuffer);
 
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
@@ -350,6 +382,12 @@ static void CommandUpdResponse(void){
     const uint8_t num = 11; //TODO: do not hardcode this...
     int param[num];
     CellData_t cellData;
+
+    if (!checkPairingStatus())
+    {
+        //Ignore this response since the system is in pairing mode.
+        return;
+    }
 
     for (int x =0; x < num; x++){
         if ( !GetIntArg(&(param[x]) ) ){
@@ -439,6 +477,7 @@ static void CommandStartPair(void)
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
 
     SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
+    vTaskDelay(500/portTICK_PERIOD_MS);
     SetPairingStatus( PAIRING_STARTED );                // PST command received from the Radio chip.
     SetBpuPairingState(BPU_PAIRING_STARTED);
 
@@ -498,6 +537,57 @@ static void CommandBroadCastPairReq(void)
 static void CommandBroadCastPairResp(void)
 {
 
+}
+/*
+ * Function     : CommandChangeCellId
+ * Description  : Update cell id.
+ *                IMPORTANT: This command should not be called
+ *                during NORMAL OPERATION
+ * Parameters   :
+ * Returns      :
+ */
+static void CommandChangeCellId(void)
+{
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandChangeCellId");
+    int oldCellId;
+    int newCellId;
+
+
+    if ( !GetIntArg(&(oldCellId) ) || !GetIntArg(&(newCellId)) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
+        return;
+    }
+
+
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *ecc = commandTable[ECC].commandCharacter;
+    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d\n\r", ecc, oldCellId, newCellId);
+
+    uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+
+}
+
+/*
+ * Function     : CommandChangeTotalCellsPaired
+ * Description  : Update the total cells paired in the control module
+ *                IMPORTANT: This command should not be called
+ *                during NORMAL OPERATION
+ * Parameters   :
+ * Returns      :
+ */
+static void CommandChangeTotalCellsPaired()
+{
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandChangeTotalCellsPaired");
+    int newTotalPairedCells;
+
+
+    if ( !GetIntArg(&(newTotalPairedCells)) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
+        return;
+    }
+
+    CtrlMngrSetTotalPairedCells(newTotalPairedCells);
 }
 
 static void CommandUnknown(void)
@@ -614,7 +704,7 @@ void CommandCharacter(uint8_t c)
  * Returns      :
  */
 void ProcessCommandInit(){
-	esp_log_level_set(PROCESS_COMMAND_TAG, ESP_LOG_NONE);
+	esp_log_level_set(PROCESS_COMMAND_TAG, ESP_LOG_INFO);
 	ESP_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandInit()" );
 	mCommandTableIndex =0;
 	mCommandLineIndex = 0;
@@ -623,21 +713,15 @@ void ProcessCommandInit(){
 
 bool ProcessCommandGetCellUpdate(uint8_t cellId)
 {
-    int pairState = GetPairingStatus();
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     mRequestedCellId = 0;
     mRequestedCellId = cellId; // To compare later that the requested cellid is the received data from the rpd.
 
-    if ( pairState == PAIRING_DISABLE || pairState == PAIRING_COMPLETED  )
+    if ( !checkPairingStatus() )
     {
-        ESP_LOGD(PROCESS_COMMAND_TAG, "PAIRING state is: %d", pairState);
-    }
-    else
-    {
-        ESP_LOGD(PROCESS_COMMAND_TAG, "Control module is currently in pairing state. Cannot request cell update");
+        //Do not send any upd command
         return false;
     }
-
     char * upd = commandTable[UPD].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 

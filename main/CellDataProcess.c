@@ -104,8 +104,8 @@ void CellDataProcessLoop()
             m_CellIdCounter = 1; // reset back to cell id 1
         }
 
-        //TODO. Transfer here the saving of the cell data from the processcommand
         m_GetCellDataStatus = GETCELLDATA_UPD;
+
         break;
     default:
         m_CellIdCounter = 1; // reset back to cell id 1
