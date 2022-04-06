@@ -76,7 +76,7 @@ void CellDataProcessLoop()
         break;
 
     case GETCELLDATA_WAITING_REQUEST:
-        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Waiting for cell data of cell id: %d ",m_CellIdCounter);
+        ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Waiting for cell data of cell id: %d ",m_CellIdCounter);
         if ( m_CellDataRequestTimer > CELL_DATA_WAITING_TIMEOUT )
         {
             ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Time-out. rpd not received for cell id %d",m_CellIdCounter);

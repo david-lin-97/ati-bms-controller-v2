@@ -32,6 +32,8 @@ typedef enum{
     //Engineering commands
     ECC,
     ETP,
+    //Engineering commands
+    ACK,
     UNK
 }CommandTable_e;
 
@@ -51,8 +53,9 @@ static void CommandBroadCastPairReq(void);
 static void CommandBroadCastPairResp(void);
 static void CommandChangeCellId(void);
 static void CommandChangeTotalCellsPaired();
+static void CommandAcknowledge(void);
 static void CommandUnknown(void);
-static void CommandNull(void);
+static void CommandNull(char *str);
 
 //void TransmitPairingReq();
 void CommandCharacter(uint8_t c);

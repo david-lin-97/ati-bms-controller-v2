@@ -36,6 +36,7 @@ static unsigned mCommandLineIndex;
 static char *mParsePointer;
 static uint8_t mCommandTableIndex;
 static uint8_t mRequestedCellId;
+//static char m_CommandTempStr[4] = { 0, 0, 0, 0 };
 
 typedef void (*TCommandHandler)(void);
 typedef struct {
@@ -213,6 +214,8 @@ static const TCommand commandTable[] = {
     // Engineering commands
 	{ "ecc",    CommandChangeCellId, "<target cell id> <new cell id>" },
 	{ "etp",    CommandChangeTotalCellsPaired, "<total cells paired>" },
+	// Engineering commands
+	{ "ack",    CommandAcknowledge,"none"},
 	{ "unk",    CommandUnknown,"none"},
 	// Engineering commands
 
@@ -605,32 +608,22 @@ static void CommandChangeTotalCellsPaired()
     CtrlMngrSetTotalPairedCells(newTotalPairedCells);
 }
 
+static void CommandAcknowledge(void)
+{
+    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandAcknowledge");
+}
+
 static void CommandUnknown(void)
 {
-    ESP_LOGW(PROCESS_COMMAND_TAG, "Received unknown command");
+    ESP_LOGW(PROCESS_COMMAND_TAG, "Received UNK command");
     //do not process anything
     return;
 }
 
-static void CommandNull(void)
+static void CommandNull(char *str)
 {
-    ESP_LOGW(PROCESS_COMMAND_TAG, "Received unknown messages");
+    ESP_LOGW(PROCESS_COMMAND_TAG, "Received invalid command  -> %s", str);
     return;
-//    char xbuffer[CELLBUFFERTRANSMITSIZE];
-//
-//    char *nullmsg = "unk\n\r";
-//    uartTransmitMessage((uint8_t*)nullmsg, strlen(nullmsg), OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
-//
-//    char * unk = commandTable[UNK].commandCharacter;
-//    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
-//    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s \n\r",unk);
-//
-//    //TODO: to confirm. The software will just return unk message to cell modules even if the unknown message is from the msp430
-//    if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
-//    {
-//        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to send unk command");
-//    }
-
 }
 
 
@@ -672,7 +665,7 @@ static void ProcessCommandLine(void)
       return;
     }
   }
-  CommandNull();
+  CommandNull(mCommandLine);
 }
 
 /*

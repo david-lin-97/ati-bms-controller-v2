@@ -88,7 +88,7 @@ void PairingProcessOp(){
 
         if ( m_pairingReqTimer > PAIRING_REQ_TIMEOUT )
         {
-            ESP_LOGW(PAIRING_PROCESS_TAG, "Pairing waiting req timeout. Retry...");
+            ESP_LOGW(PAIRING_PROCESS_TAG, "Pairing waiting req timed-out. Retry...");
             ESP_LOGW(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request");
 
             // Assume that their are no cell modules requesting.
