@@ -316,7 +316,22 @@ static void CommandDeviceInfo(void)
 
 static void CommandVersionInfo(void)
 {
-    //printf("version");
+    int cellid;
+    int outstring;
+    char *fwVer;
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char * ver = commandTable[VER].commandCharacter;
+
+    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+
+    if ( !GetIntArg(&(cellid) ) ){
+        fwVer = CtrlMngrGetFwVer();
+        outstring = snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s\n\r", fwVer);
+        uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+   }else{
+       snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", ver, cellid);
+       uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+   }
 }
 
 static void CommandIdentifyFlash(void)
@@ -725,7 +740,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     char * upd = commandTable[UPD].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, 1, 1, cellId);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, cellId, 1, 1 );
     if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to send command to cell id %d", cellId);

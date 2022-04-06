@@ -68,4 +68,6 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2);
 
 void CtrlMngrSetTotalPairedCells(int32_t value);
 
+char *CtrlMngrGetFwVer();
+
 #endif /* MAIN_CONTROLMANAGER_H_ */
