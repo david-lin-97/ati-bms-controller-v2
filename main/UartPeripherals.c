@@ -36,6 +36,9 @@ static const char *UART_CELL_TAG = "UART_CELL_TASK1";
 static const char *UART_BPU_TAG = "UART_BPU_TASK2";
 
 void uartDeviceInit(void) {
+
+    esp_log_level_set(UART_CELL_TAG, ESP_LOG_NONE);
+
     const uart_config_t uart_config = {
         .baud_rate = 115200,
         .data_bits = UART_DATA_8_BITS,
@@ -65,12 +68,13 @@ void UartPeripheralCell()
     const int rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, uartDataCell, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
 
     ptr = uartDataCell;
+    ESP_LOGD(UART_CELL_TAG, "Receive data from the uart peripheral: %c", (int)uartDataCell);
 
     uartDataCell[rxBytes] = 0;
 
     for ( int i = 0; i < rxBytes; i++ )
     {
-        ESP_LOGD(UART_CELL_TAG, "Reading CELL uart read bytes");
+        ESP_LOGI(UART_CELL_TAG, "Reading CELL uart read bytes: *ptr -> %c", *ptr);
         CommandCharacter(*ptr);
         ptr++;
     }
