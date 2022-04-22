@@ -29,7 +29,7 @@
 #include "CellDataProcess.h"
 
 
-#define REGRISTERED_CELLS_MAX                              64 //TODO: By default this should be 64??? TBD
+#define REGRISTERED_CELLS_MAX                              64
 #define REGISTERED_DEFAULT_CELLS                           10
 
 
@@ -65,5 +65,9 @@ uint8_t CtrlMngrGetNumberCellsPaired();
 void CtrlMngrLoop();
 
 bool CtrlMngrUpdateConfigParam (int type, int value1, int value2);
+
+void CtrlMngrSetTotalPairedCells(int32_t value);
+
+char *CtrlMngrGetFwVer();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

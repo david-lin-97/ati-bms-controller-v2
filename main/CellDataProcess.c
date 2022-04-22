@@ -76,10 +76,10 @@ void CellDataProcessLoop()
         break;
 
     case GETCELLDATA_WAITING_REQUEST:
-        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Waiting for cell data of cell id: %d ",m_CellIdCounter);
+        ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Waiting for cell data of cell id: %d ",m_CellIdCounter);
         if ( m_CellDataRequestTimer > CELL_DATA_WAITING_TIMEOUT )
         {
-            ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Time-out. rpd not received for cell id %d",m_CellIdCounter);
+            ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Timed-out. rpd not received for cell id %d",m_CellIdCounter);
             // rpd command not received. just procedd to the next cell module.
             if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
             {
@@ -104,8 +104,8 @@ void CellDataProcessLoop()
             m_CellIdCounter = 1; // reset back to cell id 1
         }
 
-        //TODO. Transfer here the saving of the cell data from the processcommand
         m_GetCellDataStatus = GETCELLDATA_UPD;
+
         break;
     default:
         m_CellIdCounter = 1; // reset back to cell id 1

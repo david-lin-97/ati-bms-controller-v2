@@ -24,7 +24,7 @@ ControllerDeviceInfo_t m_device;
 CellData_t m_CellData[REGRISTERED_CELLS_MAX];
 
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
-//static CellConfigParam_t m_DeviceConfigParam;
+static char *m_firmwareVer = "0.0.0.1";
 
 static int32_t m_NvmData[NVM_TOTAL_KEY];
 
@@ -99,14 +99,11 @@ static bool loadFlashMemory()
 void CtrlMngrInit(){
     esp_log_level_set(CONTROL_MANAGER_TAG, ESP_LOG_INFO);
     ESP_LOGI(CONTROL_MANAGER_TAG,"Start of CtrlMngrInit");
-    int32_t value;
 
-    value = 0;
+    int32_t value = 0;
 
     GpioInit();
-
     FlashInit();
-
     ProcessCommandInit();
     CellDataProcessInit();
     PairingInit();
@@ -148,7 +145,7 @@ void CtrlMngrInit(){
 
 
 #ifdef FOR_TESTING
-    m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;    //TODO: can be configurable.
+    m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;
 #elif
     m_device.controlSerialNumber       = ReadControInfo(); //TODO: Implementation when the flash memory is ready
     m_device.maximumAllowedPairedCells = ReadControInfo;    //TODO: can be configurable.
@@ -350,6 +347,16 @@ void CtrlMngrSetTotalPairedCells(int32_t value)
 {
     m_NvmData[NVM_TOTAL_CELLSPAIRED] = value;
     FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED],m_NvmData[NVM_TOTAL_CELLSPAIRED] );
+}
+
+/*
+ * Function     :
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
+char *CtrlMngrGetFwVer() {
+    return m_firmwareVer;
 }
 
 void CtrlMngrLoop()
