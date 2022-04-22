@@ -49,7 +49,7 @@ static void task4(void *arg)
     while (1)
     {
         CtrlMngrLoop();
-        vTaskDelay(500/portTICK_PERIOD_MS);
+        vTaskDelay(2000/portTICK_PERIOD_MS);
     }
 }
 

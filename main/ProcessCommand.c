@@ -192,10 +192,14 @@ static const TCommand commandTable[] = {
     { "rcd",    CommandRequestCellData, "<id>" },
 	{ "rsp",    CommandRequestParameter, "<id> <flag> <hi> <lo> Set remote params" },
 	{ "pst",    CommandStartPair,  "Start Pair" },
+    { "srn",    CommandSerialNumber,  "<id>" },
+    { "adr",    CommandAddress,  "<id> <id> <id>" },
+    { "chn",    CommandAddress,  "<id> <id> <id>" },
 	{ "prq",    CommandPairingRequest, "Cell module pair request" },
 	{ "prp",    CommandPairingResponse, "supply id" },
 	{ "bpr",    CommandBroadCastPairReq, "broadcast pairing request" },
 	{ "brp",    CommandBroadCastPairResp, "<serial id> <cell id>" },
+//    { '{"s',    CommandResponse, "" },
 	{ "unk",    CommandUnknown,"none"},
 	// Engineering commands
 
@@ -300,6 +304,53 @@ static void CommandDeviceInfo(void)
 
 }
 
+static void CommandSerialNumber(void)
+{
+    int param[1], outstring;
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    //CellData_t cellData;
+    if ( !GetIntArg(&(param[0]) ) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandSerialNumber parameter missing");
+        return;
+    }
+    char *msg = "srn";
+    outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d\n\r",msg, param[0] );
+
+    uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+
+}
+
+static void CommandAddress(void)
+{
+    int param[3], outstring;
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    //CellData_t cellData;
+    if ( !GetIntArg(&(param[0])) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAddress parameter missing");
+        return;
+    }
+    char *msg = "adr";
+    outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d %d %d\n\r",msg, param[0], param[1], param[2] );
+
+    uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+
+}
+
+static void CommandChannel(void)
+{
+    int param[1], outstring;
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    //CellData_t cellData;
+    if ( !GetIntArg(&(param[0])) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandChannel parameter missing");
+        return;
+    }
+    char *msg = "chn";
+    outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d\n\r",msg, param[0] );
+
+    uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+
+}
 static void CommandVersionInfo(void)
 {
     //printf("version");
@@ -583,7 +634,7 @@ static void CommandUnknown(void)
 
 static void CommandNull(void)
 {
-    ESP_LOGW(PROCESS_COMMAND_TAG, "Received unknown messages");
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Received unknown messages");
     return;
 //    char xbuffer[CELLBUFFERTRANSMITSIZE];
 //

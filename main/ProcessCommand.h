@@ -22,8 +22,12 @@ typedef enum{
     IDT,
     UPD,
     RPD,
+    RCD,
     RSP,
     PST,
+    SRN,
+    ADR,
+    CHN,
     PRQ,
     PRP,
     BPR,
@@ -43,6 +47,9 @@ static void CommandRequestCellData(void);
 static void CommandUpdResponse(void);
 static void CommandRequestParameter(void);
 static void CommandStartPair(void);
+static void CommandSerialNumber(void);
+static void CommandAddress(void);
+static void CommandChannel(void);
 static void CommandPairingRequest(void);
 static void CommandPairingResponse(void);
 static void CommandBroadCastPairReq(void);

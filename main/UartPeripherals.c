@@ -21,14 +21,14 @@
 //#define CELL_TXD_PIN       (GPIO_NUM_4)
 //#define CELL_RXD_PIN       (GPIO_NUM_5)
 
-#define CELL_TXD_PIN       (GPIO_NUM_13)
-#define CELL_RXD_PIN       (GPIO_NUM_14)
+#define CELL_TXD_PIN       (GPIO_NUM_43)
+#define CELL_RXD_PIN       (GPIO_NUM_44)
 
-#define DEBUG_TXD_PIN      (GPIO_NUM_43)
-#define DEBUG_RXD_PIN      (GPIO_NUM_44)
+#define DEBUG_TXD_PIN      (GPIO_NUM_3)
+#define DEBUG_RXD_PIN      (GPIO_NUM_2)
 
-#define RADIO_CHIP_TXD_PIN (GPIO_NUM_36)
-#define RADIO_CHIP_RXD_PIN (GPIO_NUM_37)
+#define RADIO_CHIP_TXD_PIN (GPIO_NUM_47)
+#define RADIO_CHIP_RXD_PIN (GPIO_NUM_48)
 
 static const int RX_BUF_SIZE = 1024;
 
@@ -45,8 +45,17 @@ void uartDeviceInit(void) {
         .source_clk = UART_SCLK_APB,
     };
 
+    const uart_config_t uart_cell_config = {
+        .baud_rate = 9600,
+        .data_bits = UART_DATA_8_BITS,
+        .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .source_clk = UART_SCLK_APB,
+    };
+
     ESP_ERROR_CHECK( uart_driver_install(UART_NUM_CELL_MODULES, RX_BUF_SIZE, 0, 0, NULL, 0) );
-    ESP_ERROR_CHECK( uart_param_config(UART_NUM_CELL_MODULES, &uart_config) );
+    ESP_ERROR_CHECK( uart_param_config(UART_NUM_CELL_MODULES, &uart_cell_config) );
     ESP_ERROR_CHECK( uart_set_pin(UART_NUM_CELL_MODULES, CELL_TXD_PIN, CELL_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
 
     ESP_ERROR_CHECK( uart_driver_install(UART_NUM_RADIO_CHIP, RX_BUF_SIZE, 0, 0, NULL, 0) );
