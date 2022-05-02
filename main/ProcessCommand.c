@@ -514,7 +514,7 @@ static void CommandRequestCellData(void)
  */
 static void CommandUpdResponse(void){
 
-    const uint8_t num = 11; //TODO: do not hardcode this...
+    const uint8_t num = 10;
     int param[num];
     CellData_t cellData;
 
@@ -546,11 +546,10 @@ static void CommandUpdResponse(void){
     cellData.ntcRes_B           = param[3]; // temp_b
     cellData.NtcResistanceEXT   = param[4]; // temp_ext
     cellData.NtcResistanceEXT_B = param[5]; // temp_ext_b
-    cellData.current            = param[6]; // current
-    cellData.resistance         = param[7]; // resistance
-    cellData.shuntStatus        = param[8]; // shunt status
-    cellData.alarmStatus        = param[9]; // alarm status
-    cellData.sleepStatus        = param[10]; // power control/sleep status
+    cellData.resistance         = param[6]; // resistance
+    cellData.shuntStatus        = param[7]; // shunt status
+    cellData.alarmStatus        = param[8]; // alarm status
+    cellData.sleepStatus        = param[9]; // power control/sleep status
                                              //TODO: should we include cell paired here???
 
     CtrlMngrSetCellData(cellData);
