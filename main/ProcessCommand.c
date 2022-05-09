@@ -856,7 +856,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     char * upd = commandTable[UPD].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, cellId, 1, 1 );
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, cellId, 0, 0 );
     if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to send command to cell id %d", cellId);

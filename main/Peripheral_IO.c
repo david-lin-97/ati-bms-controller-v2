@@ -13,7 +13,6 @@ void GpioInit()
     gpio_reset_pin(GPIO_PAIR_ACK);
     gpio_reset_pin(GPIO_ESP_GREEN);
     gpio_reset_pin(GPIO_ESP_RED);
-    gpio_reset_pin(GPIO_RADIO_GREEN);
 
 //    gpio_reset_pin(GPIO_ESP_GREEN);
 //    gpio_reset_pin(GPIO_ESP_RED);
@@ -28,11 +27,11 @@ void GpioInit()
     gpio_set_direction(GPIO_PAIR_ACK, GPIO_MODE_OUTPUT);
     gpio_set_direction(GPIO_ESP_GREEN, GPIO_MODE_OUTPUT);
     gpio_set_direction(GPIO_ESP_RED, GPIO_MODE_OUTPUT);
-    gpio_set_direction(GPIO_RADIO_GREEN, GPIO_MODE_OUTPUT);
 
-    gpio_set_level(GPIO_PAIR_ACK, LOW);
-    gpio_set_level(GPIO_ESP_GREEN, LOW);
-    gpio_set_level(GPIO_ESP_RED, LOW);
-    gpio_set_level(GPIO_RADIO_GREEN, LOW);
+
+    gpio_set_level(GPIO_PAIR_ACK, HIGH);
+    gpio_set_level(GPIO_ESP_GREEN, HIGH);
+    gpio_set_level(GPIO_ESP_RED, HIGH);
+
 
 }

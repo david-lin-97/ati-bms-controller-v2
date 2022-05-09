@@ -52,7 +52,6 @@ void PairingProcessOp(){
 
     if ( GetPairingStatus() == PAIRING_STARTED || GetPairingStatus() == PAIRING_WAITING_REQUEST || GetPairingStatus() == PAIRING_REQUESTED  )
     {
-        RADIO_GREEN_TOGGLE();
     }
 
     switch ( GetPairingStatus() )
@@ -131,7 +130,6 @@ void PairingProcessOp(){
         if (!FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], m_CellPairingReqCntr ))
         {
             m_PairingStatus = PAIRING_DISABLE;
-            RADIO_GREEN_LOW();
         }
         else
         {
@@ -142,7 +140,7 @@ void PairingProcessOp(){
         break;
 
     case PAIRING_COMPLETED:
-        RADIO_GREEN_HIGH();
+
         CtrlMngrSetNumberCellsPaired(m_CellPairingReqCntr);
         m_PairingStatus = PAIRING_DISABLE;
         SetCellDataProcessStatus(GETCELLDATA_UPD); // Start the process of sending upd commands to each cell modules

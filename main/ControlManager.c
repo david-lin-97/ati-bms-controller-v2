@@ -122,9 +122,9 @@ void CtrlMngrInit(){
     }
     if ( m_NvmData[NVM_TOTAL_CELLSPAIRED] >= 1 )
     {
-        RADIO_GREEN_HIGH();
+
     }else{
-        RADIO_GREEN_LOW();
+
     }
 
     ESP_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
