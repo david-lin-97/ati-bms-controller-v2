@@ -132,7 +132,7 @@ static esp_err_t post_handler(httpd_req_t *req)
         * extra byte for null termination */
         size_t buf_len;
         char *querybuf;
-        char commandLine[30];
+        char *commandLine;
 
         buf_len = httpd_req_get_url_query_len(req) + 1;
         ESP_LOGI(HTTP_TAG, "Query length => %d", buf_len);
@@ -143,9 +143,9 @@ static esp_err_t post_handler(httpd_req_t *req)
             {
                 ESP_LOGI(HTTP_TAG, "Found URL query => %s", querybuf);
                 char command[4];
-                char param1[2];
-                char param2[2];
-                char param3[2];
+                char param1[5];
+                char param2[5];
+                char param3[5];
                 /* Get value of expected key from query string */
                 if (httpd_query_key_value(querybuf, "command", command, sizeof(command)) == ESP_OK)
                 {
@@ -155,23 +155,24 @@ static esp_err_t post_handler(httpd_req_t *req)
                 {
                     ESP_LOGI(HTTP_TAG, "Found URL query parameter 1 = %s", param1);
                 } else {
-                    param1[0] = "\r\n";
+                    param1[0] = NULL;
                 }
                 if (httpd_query_key_value(querybuf, "param2", param2, sizeof(param2)) == ESP_OK)
                 {
                     ESP_LOGI(HTTP_TAG, "Found URL query parameter 2 = %s", param2);
                 } else {
-                    param2[0] = "\r\n";
+                    param2[0] = NULL;
                 }
                 if (httpd_query_key_value(querybuf, "param3", param3, sizeof(param3)) == ESP_OK)
                 {
                     ESP_LOGI(HTTP_TAG, "Found URL query parameter 3 = %s", param3);
                 } else {
-                    param3[0] = "\r\n";
+                    param3[0] = NULL;
                 }
-                memset(commandLine, NULL, CELLBUFFERTRANSMITSIZE);
-                int count = snprintf(commandLine, CELLBUFFERTRANSMITSIZE, "%s %s %s %s\r\n", command, param1, param2, param3);
+
+                int count = asprintf(&commandLine,"%s %s %s %s\r\n", command, param1, param2, param3);
                 ESP_LOGI(HTTP_TAG, "CommandLine = %s", commandLine);
+                ESP_LOGI(HTTP_TAG, "count = %d", count);
                 ProcessCommandLine(commandLine);
                 ESP_LOGI(HTTP_TAG, "Command Result = %s", m_CommandResult);
                 httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));

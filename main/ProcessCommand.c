@@ -210,7 +210,7 @@ static const TCommand commandTable[] = {
 	{ "pst",    CommandStartPair,  "Start Pair" },
     { "srn",    CommandSerialNumber,  "<id>" },
     { "adr",    CommandAddress,  "<id> <id> <id>" },
-    { "chn",    CommandAddress,  "<id> <id> <id>" },
+    { "chn",    CommandChannel,  "<chn no.>" },
 	{ "prq",    CommandPairingRequest, "Cell module pair request" },
 	{ "prp",    CommandPairingResponse, "supply id" },
 	{ "bpr",    CommandBroadCastPairReq, "broadcast pairing request" },
@@ -573,7 +573,7 @@ static void CommandRequestParameter(void)
     char xbuffer[RPDBUFFERSIZE];
 
     if ( !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestParameter, Invalid parameters");
         return;
     }
 
@@ -593,7 +593,7 @@ static void CommandRequestParameter(void)
     numberOfCells = CtrlMngrGetNumberCellsPaired();
     char *rsp = commandTable[mCommandTableIndex].commandCharacter;
 
-    for ( int i =0; i < numberOfCells; i++ )
+    for ( int i =1; i <= numberOfCells; i++ )
     {
         outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d %d \n\r",rsp, i, configtype, param[0], param[1] );
         uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
@@ -602,7 +602,7 @@ static void CommandRequestParameter(void)
 
 /*
  * Function     : CommandStartPair
- * Description  :
+ * Description  : Receive pst command from the radio chip from the uart
  * Parameters   :
  * Returns      :
  */

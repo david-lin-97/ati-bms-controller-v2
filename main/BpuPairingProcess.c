@@ -54,6 +54,7 @@ void BpuPairingProcessOp()
 
             break;
         }
+        //Waiting for the BPR command from the MSP chip
         case BPU_PAIRING_WAITING_BROADCAST_REQUEST:
         {
 
@@ -66,6 +67,8 @@ void BpuPairingProcessOp()
             }
             break;
         }
+        // BPR command received from the MSP chip.
+        // BPU_PAIRING_BROADCAST_REQUEST_RECEIVED will be set from the process command
         case BPU_PAIRING_BROADCAST_REQUEST_RECEIVED:
         {
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Broadcast Pairing Request received.");

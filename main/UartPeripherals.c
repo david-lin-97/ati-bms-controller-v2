@@ -37,10 +37,10 @@ static const char *UART_BPU_TAG = "UART_BPU_TASK2";
 
 void uartDeviceInit(void) {
 
-    esp_log_level_set(UART_CELL_TAG, ESP_LOG_NONE);
+    esp_log_level_set(UART_CELL_TAG, ESP_LOG_INFO);
 
     const uart_config_t uart_config = {
-        .baud_rate = 115200,
+        .baud_rate = 9600,
         .data_bits = UART_DATA_8_BITS,
         .parity = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
@@ -77,13 +77,13 @@ void UartPeripheralCell()
     const int rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, uartDataCell, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
 
     ptr = uartDataCell;
-    ESP_LOGD(UART_CELL_TAG, "Receive data from the uart peripheral: %c", (int)uartDataCell);
+    ESP_LOGD(UART_CELL_TAG, "Receive data from the STM32 uart peripheral: %c", (int)uartDataCell);
 
     uartDataCell[rxBytes] = 0;
 
     for ( int i = 0; i < rxBytes; i++ )
     {
-        ESP_LOGI(UART_CELL_TAG, "Reading CELL uart read bytes: *ptr -> %c", *ptr);
+        ESP_LOGD(UART_CELL_TAG, "Reading CELL uart read bytes: *ptr -> %c", *ptr);
         CommandCharacter(*ptr);
         ptr++;
     }
@@ -98,6 +98,9 @@ void UartPeripheralBpu()
     const int rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, uartDataBpu, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
 
     ptr = uartDataBpu;
+
+    ESP_LOGD(UART_CELL_TAG, "Receive data from the MSP uart peripheral: %c", (int)uartDataBpu);
+
     uartDataBpu[rxBytes] = 0;
 
     for ( int i = 0; i < rxBytes; i++ )
@@ -130,6 +133,7 @@ bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType
 
     if ( !uart_write_bytes(uartNum, (uint8_t*)sentMsg, size) ){
         ret = false;
+        ESP_LOGE(UART_CELL_TAG, "Failed to send the command in the UART line. Command message: %s",sentMsg);
     }else{
         ret = true;
     }
