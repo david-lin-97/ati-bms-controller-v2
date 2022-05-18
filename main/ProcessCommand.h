@@ -38,14 +38,18 @@ typedef enum{
     ETP,
     //Engineering commands
     ACK,
-    UNK
+    UNK,
+    FLW,
+    FLR,
+    RSM
 }CommandTable_e;
 
 char m_CommandResult[150];
 
 static void CommandHelp(void);
 static void CommandReset(void);
-void CommandResetResponse(void);
+static void CommandResetRadio(void);
+static void CommandResetResponse(void);
 static void CommandDeviceInfo(void);
 static void CommandVersionInfo(void);
 static void CommandIdentifyFlash(void);
@@ -66,6 +70,8 @@ static void CommandChangeTotalCellsPaired();
 static void CommandAcknowledge(void);
 static void CommandUnknown(void);
 static void CommandNull(char *str);
+static void CommandFlashWrite(void);
+static void CommandFlashRead(void);
 
 //void TransmitPairingReq();
 void ProcessCommandLine(char* commandLine);

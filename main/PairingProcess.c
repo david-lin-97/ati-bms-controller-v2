@@ -8,7 +8,7 @@
 #include "esp_log.h"
 #include "PairingProcess.h"
 
-#define PAIRING_REQ_TIMEOUT                      10 //sec
+#define PAIRING_REQ_TIMEOUT                      20 //sec
 
 
 
@@ -81,11 +81,11 @@ void PairingProcessOp(){
 
     case PAIRING_WAITING_REQUEST:
 
-        ESP_LOGD(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer);
+        ESP_LOGI(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer);
         //Set timer for how long should we wait.....
 
 
-        if ( m_pairingReqTimer > PAIRING_REQ_TIMEOUT )
+        if ( m_pairingReqTimer >= PAIRING_REQ_TIMEOUT )
         {
             ESP_LOGW(PAIRING_PROCESS_TAG, "Pairing waiting req timed-out. Retry...");
             ESP_LOGW(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request");

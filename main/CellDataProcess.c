@@ -49,7 +49,7 @@ void CellDataProcessLoop()
     switch(m_GetCellDataStatus)
     {
     case GETCELLDATA_SUSPENDED:
-        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Acquiring cell data suspended. ");
+        ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Acquiring cell data suspended. ");
         m_CellIdCounter = 1;
         m_WaitingCounter = 0;
         break;
@@ -94,7 +94,7 @@ void CellDataProcessLoop()
         break;
 
     case GETCELLDATA_RECEIVED:
-        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Received data of cell id: %d ",m_CellIdCounter);
+        ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Received data of cell id: %d ",m_CellIdCounter);
         ESP_GREEN_TOGGLE();
 
         if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
