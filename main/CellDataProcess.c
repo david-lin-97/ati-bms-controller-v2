@@ -63,6 +63,8 @@ void CellDataProcessLoop()
         {
             ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Failed to send the upd command to cell id: %d",m_CellIdCounter );
             // Do not re-send the upd command, instead just proceed to the next cell modules.
+
+            //Check if the cell id counter is in the last paired cells and reset the counter back to 1.
             if ( m_CellIdCounter == CtrlMngrGetNumberCellsPaired() )
             {
                 m_CellIdCounter = 1;
@@ -80,7 +82,7 @@ void CellDataProcessLoop()
         if ( m_CellDataRequestTimer > CELL_DATA_WAITING_TIMEOUT )
         {
             ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Timed-out. rpd not received for cell id %d",m_CellIdCounter);
-            // rpd command not received. just procedd to the next cell module.
+            // rpd command not received. just proceed to the next cell module.
             if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
             {
                 m_CellIdCounter++;

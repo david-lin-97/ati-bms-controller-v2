@@ -236,6 +236,7 @@ bool SendPairingResp(uint8_t cellid)
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", prp, cellid);
 
+    ESP_LOGI(PROCESS_COMMAND_TAG, "SendPairingResp: %s", xbuffer);
     uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
 
     return true;
@@ -475,8 +476,17 @@ static void CommandRequestData(void)
     char *rpdResp = commandTable[RPD].commandCharacter;
 
     outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
-            rpdResp, cellData.cellid, cellData.volt, cellData.ntcRes, cellData.ntcRes_B, cellData.NtcResistanceEXT,
-            cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, cellData.shuntStatus, cellData.alarmStatus,
+            rpdResp,
+            cellData.cellid,
+            cellData.volt,
+            cellData.resistance,
+            cellData.current,
+            cellData.ntcRes,
+            cellData.NtcResistanceEXT,
+            cellData.ntcRes_B,
+            cellData.NtcResistanceEXT_B,
+            cellData.shuntStatus,
+            cellData.alarmStatus,
             cellData.sleepStatus );
 
     ESP_LOGD(PROCESS_COMMAND_TAG, "xbuffer: %s",xbuffer);
@@ -691,6 +701,7 @@ static void CommandPairingResponse(void)
 static void CommandBroadCastPairReq(void)
 {
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandBroadCastPairReq. BPR command received.");
+    // Check if the controller module is ready to accept bpr command from the bpu.
     if ( GetBpuPairingState() != BPU_PAIRING_WAITING_BROADCAST_REQUEST )
     {
         ESP_LOGE(PROCESS_COMMAND_TAG, "bpr command not acceptable. bpu pairing state: %d",GetBpuPairingState());
@@ -708,7 +719,14 @@ static void CommandBroadCastPairReq(void)
  */
 static void CommandBroadCastPairResp(void)
 {
+    int cellid;
 
+    if ( !GetIntArg(&(cellid)) ) {
+        ESP_LOGE(PROCESS_COMMAND_TAG, "Invalid parameters");
+        return;
+    }
+
+    SendBroadCastPairResp(cellid);
 }
 /*
  * Function     : CommandChangeCellId

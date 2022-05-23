@@ -27,17 +27,18 @@ void BpuPairingProcessOp()
 
     switch(GetBpuPairingState())
     {
-
         case BPU_PAIRING_DISABLE:
         {
             // Do nothing for now.
             m_BpuBroadcastPairReqCntr = 0;
-        }
             break;
+        }
         case BPU_PAIRING_STARTED:
         {
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "BPU Pairing started");
             //BPU Pairing started when PST command is received.
+
+            vTaskDelay(1000/portTICK_PERIOD_MS);
 
             //Check if there is any cells paired already.
             if ( CtrlMngrGetNumberCellsPaired() > 0 )

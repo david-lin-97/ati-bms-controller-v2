@@ -70,7 +70,7 @@ void PairingProcessOp(){
         // Save the previous total paired cells before setting the counter to 0.
         m_BeforeTotalPairedCells = CtrlMngrGetNumberCellsPaired();
 
-//        CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
+        CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
 
         PAIR_ACK_SIGNAL();
         m_PairingStatus = PAIRING_WAITING_REQUEST;
