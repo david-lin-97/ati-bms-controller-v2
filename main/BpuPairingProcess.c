@@ -13,6 +13,12 @@ Def_Bpu_PairingStates_e m_BpuPairingState;
 static uint8_t m_BpuBroadcastPairReqCntr;
 static uint8_t m_BpuBroadcastPairReqTimeout = 20;
 
+/*
+ * Function     : BpuPairingProcessInit
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
 void BpuPairingProcessInit()
 {
     esp_log_level_set(BPU_PAIRING_PROCESS_TAG, ESP_LOG_INFO);
@@ -21,6 +27,13 @@ void BpuPairingProcessInit()
     m_BpuBroadcastPairReqCntr = 0;
 }
 
+
+/*
+ * Function     : BpuPairingProcessOp
+ * Description  : State Machine of the Broadcast pairing process
+ * Parameters   :
+ * Returns      :
+ */
 void BpuPairingProcessOp()
 {
     CellData_t cellData;
@@ -45,13 +58,13 @@ void BpuPairingProcessOp()
             {
                 m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
             }
+
+            // Counter if prq not received by the control module from the cell module.
             if (!m_BpuBroadcastPairReqTimeout--) {
-                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No cell modules paired. Disabling Pairing. ");
+                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No cell modules paired. Disabling BPU Pairing process.");
                 m_BpuPairingState = BPU_PAIRING_COMPLETED;
                 m_BpuBroadcastPairReqTimeout = 20;
             }
-
-            //TODO: Timeout in case prq is not received by the conrtol module
 
             break;
         }
@@ -108,11 +121,23 @@ void BpuPairingProcessOp()
     }
 }
 
+/*
+ * Function     : GetBpuPairingState
+ * Description  : Gets the Broadcast pairing state
+ * Parameters   : None
+ * Returns      : Broadcast pairing state
+ */
 Def_Bpu_PairingStates_e GetBpuPairingState()
 {
     return m_BpuPairingState;
 }
 
+/*
+ * Function     : SetBpuPairingState
+ * Description  : Setting the state Machine of the Broadcast pairing process
+ * Parameters   : Broadcast pairing state
+ * Returns      : None
+ */
 void SetBpuPairingState(Def_Bpu_PairingStates_e state)
 {
     m_BpuPairingState = state;
