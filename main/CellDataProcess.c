@@ -40,11 +40,7 @@ void CellDataProcessInit()
  */
 void CellDataProcessLoop()
 {
-    if ( CtrlMngrGetNumberCellsPaired() == 0)
-    {
-        ESP_LOGE(GET_CELLDATA_PROCESS_TAG, "No cells paired to this controller!!!");
-        return;
-    }
+
 
     switch(m_GetCellDataStatus)
     {
@@ -55,6 +51,12 @@ void CellDataProcessLoop()
         break;
 
     case GETCELLDATA_UPD:
+
+        if ( CtrlMngrGetNumberCellsPaired() == 0)
+        {
+            ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "No cells paired to this controller!!!");
+            return;
+        }
 
         m_CellDataRequestTimer = 0;
         ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Sending upd command to cell id: %d ",m_CellIdCounter);

@@ -7,11 +7,12 @@
 
 #include "BpuPairingProcess.h"
 
+#define BPU_BROADCAST_PAIR_REQ_TIMEOUT           20
 
 static const char *BPU_PAIRING_PROCESS_TAG = "BPU PAIRING PROCESS";
 Def_Bpu_PairingStates_e m_BpuPairingState;
 static uint8_t m_BpuBroadcastPairReqCntr;
-static uint8_t m_BpuBroadcastPairReqTimeout = 20;
+static uint8_t m_BpuBroadcastPairReqTimeout;
 
 /*
  * Function     : BpuPairingProcessInit
@@ -25,6 +26,7 @@ void BpuPairingProcessInit()
     m_BpuPairingState = BPU_PAIRING_DISABLE;
 
     m_BpuBroadcastPairReqCntr = 0;
+    m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
 }
 
 
@@ -61,9 +63,9 @@ void BpuPairingProcessOp()
 
             // Counter if prq not received by the control module from the cell module.
             if (!m_BpuBroadcastPairReqTimeout--) {
-                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No cell modules paired. Disabling BPU Pairing process.");
+                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No pairing request (PRQ) received from the cell modules. Exit BPU pairing process.");
                 m_BpuPairingState = BPU_PAIRING_COMPLETED;
-                m_BpuBroadcastPairReqTimeout = 20;
+                m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
             }
 
             break;
@@ -75,9 +77,10 @@ void BpuPairingProcessOp()
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Waiting for Broadcast Pairing Request");
             //TODO: Make a counter for the waiting in case bpr is not received.
             if (!m_BpuBroadcastPairReqTimeout--) {
-                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No Broadcast Pairing Request received. Disabling Pairing. ");
+                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No Broadcast Pairing Request (BPR) received from the BPU. Exit BPU pairing process.");
                 m_BpuPairingState = BPU_PAIRING_COMPLETED;
-                m_BpuBroadcastPairReqTimeout = 20;
+                // Reset the time-out
+                m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
             }
             break;
         }
@@ -91,16 +94,21 @@ void BpuPairingProcessOp()
             // Check if there is a paired cell modules.
             if (CtrlMngrGetNumberCellsPaired() == 0)
             {
-                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No cell modules paired in this controller");
+                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No cell modules paired in this controller. Exit BPU pairing process");
                 m_BpuPairingState = BPU_PAIRING_COMPLETED;
                 break;
             }
 
+            // send a broadcast pair response if broadcast counter is within the number of paired cell modules
+            // else, considered it as bpu pairing completed.
             if (m_BpuBroadcastPairReqCntr <= CtrlMngrGetNumberCellsPaired() )
             {
                 cellData = CtrlMngrGetCellData(m_BpuBroadcastPairReqCntr);
                 ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Cell id: %d",cellData.cellid );
                 SendBroadCastPairResp( cellData.cellid );
+
+                //Reset the timeout
+                m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
                 m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
             }else{
                 m_BpuPairingState = BPU_PAIRING_COMPLETED;

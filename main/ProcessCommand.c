@@ -570,7 +570,8 @@ static void CommandUpdResponse(void){
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect Parameter");
     }
 
-    if ( param[0] != mRequestedCellId ){ // Ensure that the requested cell data has the correct cell id.
+    // Check that the received data is from the correct requested cell id.
+    if ( param[0] != mRequestedCellId ){
         ESP_LOGE(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id. Expected cell id: %d, Actual cell id: %d",mRequestedCellId, param[0]);
         return;
     }
@@ -589,6 +590,8 @@ static void CommandUpdResponse(void){
                                              //TODO: should we include cell paired here???
 
     CtrlMngrSetCellData(cellData);
+
+    // State transition that we have received data from the cell module
     SetCellDataProcessStatus(GETCELLDATA_RECEIVED);
 
 
@@ -704,7 +707,7 @@ static void CommandBroadCastPairReq(void)
     // Check if the controller module is ready to accept bpr command from the bpu.
     if ( GetBpuPairingState() != BPU_PAIRING_WAITING_BROADCAST_REQUEST )
     {
-        ESP_LOGE(PROCESS_COMMAND_TAG, "bpr command not acceptable. bpu pairing state: %d",GetBpuPairingState());
+        ESP_LOGW(PROCESS_COMMAND_TAG, "bpr command not acceptable. bpu pairing state: %d",GetBpuPairingState());
         return;
     }
     SetBpuPairingState(BPU_PAIRING_BROADCAST_REQUEST_RECEIVED);

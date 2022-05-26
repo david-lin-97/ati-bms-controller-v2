@@ -87,8 +87,7 @@ void PairingProcessOp(){
 
         if ( m_pairingReqTimer >= PAIRING_REQ_TIMEOUT )
         {
-            ESP_LOGW(PAIRING_PROCESS_TAG, "Pairing waiting req timed-out. Retry...");
-            ESP_LOGW(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request");
+            ESP_LOGW(PAIRING_PROCESS_TAG, "No cells / No more cells requesting for pairing request. Exit Cell pairing.");
 
             // Assume that their are no cell modules requesting.
             m_PairingStatus = PAIRING_CELLMODULES_COMPLETED;
@@ -108,6 +107,8 @@ void PairingProcessOp(){
         m_CellPairingReqCntr++;
 
         ESP_LOGI(PAIRING_PROCESS_TAG, "New paired cell module. m_CellPairingReqCntr: %d",m_CellPairingReqCntr);
+
+        //Set the new cell id.
         CtrlMngrSetCellid(m_CellPairingReqCntr);
         cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr);
         cellDataInfo.cellPaired = true;

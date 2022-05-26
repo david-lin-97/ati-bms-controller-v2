@@ -254,7 +254,7 @@ ControllerDeviceInfo_t CtrlMngrGetControlInfo(){
  * Returns      :
  */
 void CtrlMngrSetControlInfo(ControllerDeviceInfo_t info){
-    m_device.controlSerialNumber                 = info.controlSerialNumber;
+    m_device.controlSerialNumber = info.controlSerialNumber;
 }
 
 /*
@@ -265,7 +265,7 @@ void CtrlMngrSetControlInfo(ControllerDeviceInfo_t info){
  */
 void CtrlMngrSetNumberCellsPaired(uint8_t num)
 {
-    m_totalCellsPaired                           = num;
+    m_totalCellsPaired = num;
 }
 
 /*
