@@ -195,7 +195,7 @@ void CtrlMngrUpdateCellObjects(){
  * Returns      :
  */
 CellData_t CtrlMngrGetCellData(uint8_t cellid){
-    ESP_LOGI(CONTROL_MANAGER_TAG,"m_CellData[%d].cellid: %d", cellid, m_CellData[cellid].cellid );
+    ESP_LOGD(CONTROL_MANAGER_TAG,"m_CellData[%d].cellid: %d", cellid, m_CellData[cellid].cellid );
     return m_CellData[cellid];
 }
 

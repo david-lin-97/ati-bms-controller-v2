@@ -59,7 +59,6 @@ void CellDataProcessLoop()
         }
 
         m_CellDataRequestTimer = 0;
-        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Sending upd command to cell id: %d ",m_CellIdCounter);
 
         if ( !ProcessCommandGetCellUpdate(m_CellIdCounter) )
         {

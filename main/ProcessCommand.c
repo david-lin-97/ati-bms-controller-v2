@@ -37,6 +37,10 @@ static char *mParsePointer;
 static uint8_t mCommandTableIndex;
 static uint8_t mRequestedCellId;
 //static char m_CommandTempStr[4] = { 0, 0, 0, 0 };
+static uint8_t m_BpuAlarmStatus;
+static uint8_t m_BpuShuntSatus;
+
+
 
 typedef void (*TCommandHandler)(void);
 typedef struct {
@@ -442,7 +446,7 @@ static void CommandIdentifyFlash(void)
 
 /*
  * Function     : CommandRequestData
- * Description  : To execute the upd command received, requesting for cell data from the bpu
+ * Description  : Upd command received from msp430, requesting for cell data.
  * Parameters   :
  * Returns      :
  */
@@ -453,7 +457,7 @@ static void CommandRequestData(void)
     CellData_t cellData;
 
 
-    ESP_LOGD(PROCESS_COMMAND_TAG, "Received UPD command from BPU.");
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Received UPD command from msp430.");
 
     if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing");
@@ -469,9 +473,11 @@ static void CommandRequestData(void)
 
     cellData = CtrlMngrGetCellData(param[0]);
 
-    //TODO: process the param[1] and param[2]
+    //process the param[1] and param[2]
+    m_BpuAlarmStatus = param[1];
+    m_BpuShuntSatus = param[2];
 
-    //Retrieve the cell data requested and send it back to the requestor.
+    //Retrieve the cell data requested and send it back to the msp430 chip
     outstring = 0;
     char *rpdResp = commandTable[RPD].commandCharacter;
 
@@ -676,7 +682,7 @@ static void CommandStartPair(void)
  */
 static void CommandPairingRequest(void)
 {
-    int pairState = GetPairingStatus();
+    DefPairingStates_e pairState = GetPairingStatus();
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Pairing request received from cell module");
 
@@ -935,6 +941,8 @@ void ProcessCommandInit(){
 	mCommandTableIndex =0;
 	mCommandLineIndex = 0;
 	mParsePointer = NULL;
+	m_BpuAlarmStatus = 0;
+	m_BpuShuntSatus = 0;
 }
 
 /*
@@ -957,7 +965,9 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     char * upd = commandTable[UPD].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, cellId, 0, 0 );
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending upd command. %s %d %d %d",upd, cellId, m_BpuAlarmStatus, m_BpuShuntSatus);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, cellId, m_BpuAlarmStatus, m_BpuShuntSatus );
+
     if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to send command to cell id %d", cellId);

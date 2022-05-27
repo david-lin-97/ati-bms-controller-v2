@@ -16,7 +16,6 @@ static const char *PAIRING_PROCESS_TAG = "PAIRING PROCESS";
 
 static DefPairingStates_e m_PairingStatus;
 uint32_t m_pairingReqTimer;
-static uint8_t m_BeforeTotalPairedCells;
 static uint8_t m_CellPairingReqCntr;
 
 
@@ -33,7 +32,6 @@ void PairingInit(){
     ESP_LOGI(PAIRING_PROCESS_TAG, "Pairing Initialise");
     m_PairingStatus = PAIRING_DISABLE;
     //TODO: Set the PAIR_ACK to LOW
-    m_BeforeTotalPairedCells = 0;
     m_CellPairingReqCntr     = 0;
 
 }
@@ -60,19 +58,16 @@ void PairingProcessOp(){
     case PAIRING_DISABLE:
         //Do nothing....
         m_CellPairingReqCntr = 0;
-        m_BeforeTotalPairedCells = 0; // Ensure that this is always 0 before starting the pairing.
         break;
 
     case PAIRING_STARTED:
     {
         ESP_LOGI(PAIRING_PROCESS_TAG, "Cell Pairing started");
 
-        // Save the previous total paired cells before setting the counter to 0.
-        m_BeforeTotalPairedCells = CtrlMngrGetNumberCellsPaired();
-
         CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
-
+        // Send signal to the cell module
         PAIR_ACK_SIGNAL();
+        // Set the pairing state
         m_PairingStatus = PAIRING_WAITING_REQUEST;
         m_pairingReqTimer = 0;
 
@@ -87,7 +82,7 @@ void PairingProcessOp(){
 
         if ( m_pairingReqTimer >= PAIRING_REQ_TIMEOUT )
         {
-            ESP_LOGW(PAIRING_PROCESS_TAG, "No cells / No more cells requesting for pairing request. Exit Cell pairing.");
+            ESP_LOGW(PAIRING_PROCESS_TAG, "Cell module pairing request timed-out. No cells / No more cells requesting for pairing request. Exit Cell pairing.");
 
             // Assume that their are no cell modules requesting.
             m_PairingStatus = PAIRING_CELLMODULES_COMPLETED;
@@ -95,8 +90,7 @@ void PairingProcessOp(){
         }
         else
         {
-            //TODO: Set an LED indicator that we are waiting....
-            //keep waiting
+            //keep waiting for the prq
         }
 
         m_pairingReqTimer++;
@@ -114,8 +108,9 @@ void PairingProcessOp(){
         cellDataInfo.cellPaired = true;
 
         // Send pairing response with cell id to the requesting cell module
-        SendPairingResp(cellDataInfo.cellid);
+        SendPairingResp(m_CellPairingReqCntr);
 
+        // Set total number of paired cells
         CtrlMngrSetNumberCellsPaired(m_CellPairingReqCntr);
 
         // Set back the pairing state to pairing request for another module.
