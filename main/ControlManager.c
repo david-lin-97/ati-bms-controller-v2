@@ -13,13 +13,7 @@
 
 #include "ControlManager.h"
 
-#define FOR_TESTING                                        1              //TODO: IMPORTANT. Set it to 0 for the real data.
-#define REGISTERED_DEFAULT_CELLS                           10
-
-
-
-
-ControlStatus_t m_deviceControlStatus;
+ControlStatus_t m_ControlStatus;
 ControllerDeviceInfo_t m_device;
 CellData_t m_CellData[REGRISTERED_CELLS_MAX];
 
@@ -32,39 +26,6 @@ static int32_t m_NvmData[NVM_TOTAL_KEY];
 
 
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
-
-#ifdef FOR_TESTING
-static void MAC_TEST_DUMMY_CELL_DATA(){
-
-    CellData_t dummydata;
-
-    for ( int x = 0; x < m_totalCellsPaired; x++)
-    {
-        dummydata.cellid               = x;
-        dummydata.volt                 = 3+x;
-        dummydata.ntcRes               = 400+x;
-        dummydata.ntcRes_B             = 300+x;
-
-        dummydata.NtcResistanceEXT     = 800+x;
-        dummydata.NtcResistanceEXT_B   = 900+x;
-        dummydata.resistance           = 200+x;
-        if (dummydata.cellid == 0){
-            dummydata.current          = 100+x;                      // current will only be  updated for the first cell id. The rest will be 0.
-        }else{
-            dummydata.current          = 0;
-        }
-
-        dummydata.shuntStatus          = true;
-        dummydata.alarmStatus          = false;
-        dummydata.sleepStatus          = false;
-        dummydata.cellPaired           = true;
-        dummydata.bpuPaired            = true;
-
-        CtrlMngrSetCellData(dummydata);
-    }
-    ESP_LOGI(CONTROL_MANAGER_TAG,"Setting the Dummy data completed.");
-}
-#endif
 
 /*
  * Function     :loadFlashMemory
@@ -138,20 +99,10 @@ void CtrlMngrInit(){
     ESP_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %d", m_device.controlSerialNumber);
 
 
-
-
-
-
-
-
-#ifdef FOR_TESTING
     m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;
-#elif
-    m_device.controlSerialNumber       = ReadControInfo(); //TODO: Implementation when the flash memory is ready
-    m_device.maximumAllowedPairedCells = ReadControInfo;    //TODO: can be configurable.
-    m_totalCellsPaired                 = ReadControInfo();           //TODO: Implementation when the flash memory is ready
-    m_deviceControlStatus              = ReadControInfo(); //TODO: Implementation when the flash memory is ready
-#endif
+    m_ControlStatus.control_alarm_status = false;
+    m_ControlStatus.control_shunt_status = false;
+    m_ControlStatus.control_sleep_status = false;
 
     CtrlMngrUpdateCellObjects();
 
@@ -200,17 +151,13 @@ CellData_t CtrlMngrGetCellData(uint8_t cellid){
 }
 
 /*
- * Function     :CtrlMngrSetCellData
- * Description  :Cell data requested from the cell id
- * Parameters   :
- * Returns      :
+ * Function     : CtrlMngrSetCellData
+ * Description  : Cell data requested from the cell id
+ * Parameters   : CellData_t data
+ * Returns      : true / false
  */
 bool CtrlMngrSetCellData(CellData_t data){
 
-    if ( data.cellid > m_totalCellsPaired ){
-        ESP_LOGW(CONTROL_MANAGER_TAG,"Incorrect cellid: %d",data.cellid );
-        return false;
-    }
 
     m_CellData[data.cellid].volt               = data.volt;
     m_CellData[data.cellid].ntcRes             = data.ntcRes;
@@ -227,9 +174,21 @@ bool CtrlMngrSetCellData(CellData_t data){
     m_CellData[data.cellid].shuntStatus        = data.shuntStatus;
     m_CellData[data.cellid].alarmStatus        = data.alarmStatus;
     m_CellData[data.cellid].sleepStatus        = data.sleepStatus;
-    m_CellData[data.cellid].cellPaired         = data.cellPaired;
 
     ESP_EARLY_LOGD(CONTROL_MANAGER_TAG,"Set cell ID successful", ESP_LOG_DEBUG );
+    return true;
+}
+
+/*
+ * Function     : CtrlMngrSetCellData
+ * Description  : Cell data requested from the cell id
+ * Parameters   : CellData_t data
+ * Returns      : true / false
+ */
+bool CtrlMngrSetCellPairStatus(CellData_t data){
+
+    m_CellData[data.cellid].bpuPaired = data.bpuPaired;
+    m_CellData[data.cellid].cellPaired = data.cellPaired;
     return true;
 }
 

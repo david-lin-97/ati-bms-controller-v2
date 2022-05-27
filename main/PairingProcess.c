@@ -106,6 +106,9 @@ void PairingProcessOp(){
         CtrlMngrSetCellid(m_CellPairingReqCntr);
         cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr);
         cellDataInfo.cellPaired = true;
+        cellDataInfo.bpuPaired = false; // force this to false and it will be set in the bpu pairing process
+
+        CtrlMngrSetCellPairStatus(cellDataInfo);
 
         // Send pairing response with cell id to the requesting cell module
         SendPairingResp(m_CellPairingReqCntr);

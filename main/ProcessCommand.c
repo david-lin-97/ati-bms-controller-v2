@@ -593,7 +593,7 @@ static void CommandUpdResponse(void){
     cellData.shuntStatus        = param[7]; // shunt status
     cellData.alarmStatus        = param[8]; // alarm status
     cellData.sleepStatus        = param[9]; // power control/sleep status
-                                             //TODO: should we include cell paired here???
+
 
     CtrlMngrSetCellData(cellData);
 
