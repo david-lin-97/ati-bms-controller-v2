@@ -218,7 +218,8 @@ static const TCommand commandTable[] = {
 	{ "prq",    CommandPairingRequest, "Cell module pair request" },
 	{ "prp",    CommandPairingResponse, "supply id" },
 	{ "bpr",    CommandBroadCastPairReq, "broadcast pairing request" },
-	{ "brp",    CommandBroadCastPairResp, "<serial id> <cell id>" },
+	{ "brp",    CommandBroadCastPairResp, "<cell id>" },
+	{ "bpp",    CommandBroadCastPairingPaired, "None" },
     // Engineering commands
 	{ "ecc",    CommandChangeCellId, "<target cell id> <new cell id>" },
 	{ "etp",    CommandChangeTotalCellsPaired, "<total cells paired>" },
@@ -726,7 +727,7 @@ static void CommandBroadCastPairReq(void)
  * Parameters   :
  * Returns      :
  */
-static void CommandBroadCastPairResp(void)
+static void CommandBroadCastPairResp(void) //TODO: We don't need to to receive and process brp <cell id>, since we should be the one to send it.
 {
     int cellid;
 
@@ -737,6 +738,27 @@ static void CommandBroadCastPairResp(void)
 
     SendBroadCastPairResp(cellid);
 }
+
+/*
+ * Function     : CommandBroadCastPairingPaired
+ * Description  : Handles the return message from the broadcast pairing response
+ * Parameters   : None
+ * Returns      : None
+ */
+static void CommandBroadCastPairingPaired(void)
+{
+    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandBroadCastPairingPaired. BPP command received.");
+    // Check if the controller module is ready to accept bpr command from the bpu.
+    if ( GetBpuPairingState() != BPU_PAIRING_BROADCAST_WAITING_PAIRING_PAIRED )
+    {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "bpr command not acceptable. bpu pairing state: %d",GetBpuPairingState());
+        return;
+    }
+
+    SetBpuPairingState(BPU_PAIRING_BROADCAST_PAIRING_PAIRED);
+
+}
+
 /*
  * Function     : CommandChangeCellId
  * Description  : Update cell id.

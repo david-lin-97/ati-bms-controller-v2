@@ -33,6 +33,7 @@ typedef enum{
     PRP,
     BPR,
     BRP,
+    BPP,
     //Engineering commands
     ECC,
     ETP,
@@ -65,6 +66,7 @@ static void CommandPairingRequest(void);
 static void CommandPairingResponse(void);
 static void CommandBroadCastPairReq(void);
 static void CommandBroadCastPairResp(void);
+static void CommandBroadCastPairingPaired(void);
 static void CommandChangeCellId(void);
 static void CommandChangeTotalCellsPaired();
 static void CommandAcknowledge(void);
