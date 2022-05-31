@@ -82,4 +82,5 @@ void ProcessCommandInit();
 bool SendBroadCastPairResp(uint8_t cellid);
 bool SendPairingResp(uint8_t cellid);
 bool ProcessCommandGetCellUpdate(uint8_t cellId);
+bool SendBroadCastStartPair(void);
 #endif /* MAIN_PROCESSCOMMAND_H_ */

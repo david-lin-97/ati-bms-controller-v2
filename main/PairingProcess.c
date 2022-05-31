@@ -100,6 +100,9 @@ void PairingProcessOp(){
 
         m_CellPairingReqCntr++;
 
+        // Set total number of paired cells
+        CtrlMngrSetNumberCellsPaired(m_CellPairingReqCntr);
+
         ESP_LOGI(PAIRING_PROCESS_TAG, "New paired cell module. m_CellPairingReqCntr: %d",m_CellPairingReqCntr);
 
         //Set the new cell id.
@@ -112,9 +115,6 @@ void PairingProcessOp(){
 
         // Send pairing response with cell id to the requesting cell module
         SendPairingResp(m_CellPairingReqCntr);
-
-        // Set total number of paired cells
-        CtrlMngrSetNumberCellsPaired(m_CellPairingReqCntr);
 
         // Set back the pairing state to pairing request for another module.
         m_PairingStatus = PAIRING_WAITING_REQUEST;
@@ -146,7 +146,6 @@ void PairingProcessOp(){
         break;
     default:
         m_PairingStatus = PAIRING_DISABLE;
-        //TODO: Set a warning LED indicator to flash to the user
         break;
     }
 }

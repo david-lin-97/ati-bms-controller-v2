@@ -250,14 +250,14 @@ bool SendPairingResp(uint8_t cellid)
 
 /*
  * Function     : SendBroadCastPairResp
- * Description  : Sends the brp response back to bpu controller
+ * Description  : Sends the brp response back to the msp430 radio chip
  * Parameters   :
  * Returns      :
  */
 bool SendBroadCastPairResp(uint8_t cellid)
 {
     int outString;
-    char xbuffer[HELPSIZE];
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
 
     memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
     char *brp = "brp";
@@ -269,6 +269,26 @@ bool SendBroadCastPairResp(uint8_t cellid)
         return false;
     }
 
+    return true;
+}
+
+/*
+ * Function     : SendBroadcastStartPair
+ * Description  : Sends pst command to the msp430 radio chip
+ * Parameters   : None
+ * Returns      : None
+ */
+bool SendBroadCastStartPair(void)
+{
+    int outString;
+    char *xbuffer;
+
+    outString = asprintf(&xbuffer,"pst\n\r");
+    ESP_LOGI(PROCESS_COMMAND_TAG, "SendBroadcastStartPair: pst");
+    if ( !uartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) )
+    {
+        return false;
+    }
     return true;
 }
 
@@ -650,8 +670,10 @@ static void CommandRequestParameter(void)
 /*
  * Function     : CommandStartPair
  * Description  : Receive pst command from the radio chip from the uart
- * Parameters   :
- * Returns      :
+ *              : This will only be called once to initiate the pairing process.
+ *              : The next pst command should be called by SendBroadCastStartPair()
+ * Parameters   : None
+ * Returns      : None
  */
 static void CommandStartPair(void)
 {
@@ -659,7 +681,7 @@ static void CommandStartPair(void)
     char xbuffer[RPDBUFFERSIZE];
     char *pst = "pst";
     outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s\n\r",pst);
-    uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP); //TODO: Delete?? because pst will be triggered by button pressing from the msp430 chip?
 
     memset(m_CommandResult, NULL, 150);
     char *msg = "Pairing Started\r\n";
