@@ -680,14 +680,18 @@ static void CommandStartPair(void)
     uint16_t outstring;
     char xbuffer[RPDBUFFERSIZE];
     char *pst = "pst";
-    outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s\n\r",pst);
-    uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP); //TODO: Delete?? because pst will be triggered by button pressing from the msp430 chip?
+    int param[1];
+
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
+
+    if ( GetIntArg(&(param[0]))){
+        outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s\n\r",pst);
+        uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP); //TODO: Delete?? because pst will be triggered by button pressing from the msp430 chip?
+    }
 
     memset(m_CommandResult, NULL, 150);
     char *msg = "Pairing Started\r\n";
     snprintf(m_CommandResult, RPDBUFFERSIZE,"%s\n\r",msg);
-
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
 
     SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
     //vTaskDelay(500/portTICK_PERIOD_MS);
