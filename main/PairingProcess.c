@@ -8,7 +8,7 @@
 #include "esp_log.h"
 #include "PairingProcess.h"
 
-#define PAIRING_REQ_TIMEOUT                      10 //sec
+#define PAIRING_REQ_TIMEOUT                      20 //sec
 
 
 
@@ -16,7 +16,6 @@ static const char *PAIRING_PROCESS_TAG = "PAIRING PROCESS";
 
 static DefPairingStates_e m_PairingStatus;
 uint32_t m_pairingReqTimer;
-static uint8_t m_BeforeTotalPairedCells;
 static uint8_t m_CellPairingReqCntr;
 
 
@@ -33,7 +32,6 @@ void PairingInit(){
     ESP_LOGI(PAIRING_PROCESS_TAG, "Pairing Initialise");
     m_PairingStatus = PAIRING_DISABLE;
     //TODO: Set the PAIR_ACK to LOW
-    m_BeforeTotalPairedCells = 0;
     m_CellPairingReqCntr     = 0;
 
 }
@@ -52,7 +50,6 @@ void PairingProcessOp(){
 
     if ( GetPairingStatus() == PAIRING_STARTED || GetPairingStatus() == PAIRING_WAITING_REQUEST || GetPairingStatus() == PAIRING_REQUESTED  )
     {
-        RADIO_GREEN_TOGGLE();
     }
 
     switch ( GetPairingStatus() )
@@ -61,19 +58,16 @@ void PairingProcessOp(){
     case PAIRING_DISABLE:
         //Do nothing....
         m_CellPairingReqCntr = 0;
-        m_BeforeTotalPairedCells = 0; // Ensure that this is always 0 before starting the pairing.
         break;
 
     case PAIRING_STARTED:
     {
         ESP_LOGI(PAIRING_PROCESS_TAG, "Cell Pairing started");
 
-        // Save the previous total paired cells before setting the counter to 0.
-        m_BeforeTotalPairedCells = CtrlMngrGetNumberCellsPaired();
-
-//        CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
-
+        CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
+        // Send signal to the cell module
         PAIR_ACK_SIGNAL();
+        // Set the pairing state
         m_PairingStatus = PAIRING_WAITING_REQUEST;
         m_pairingReqTimer = 0;
 
@@ -82,14 +76,13 @@ void PairingProcessOp(){
 
     case PAIRING_WAITING_REQUEST:
 
-        ESP_LOGD(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer);
+        ESP_LOGI(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer);
         //Set timer for how long should we wait.....
 
 
-        if ( m_pairingReqTimer > PAIRING_REQ_TIMEOUT )
+        if ( m_pairingReqTimer >= PAIRING_REQ_TIMEOUT )
         {
-            ESP_LOGW(PAIRING_PROCESS_TAG, "Pairing waiting req timed-out. Retry...");
-            ESP_LOGW(PAIRING_PROCESS_TAG, "No more cells requesting for pairing request");
+            ESP_LOGW(PAIRING_PROCESS_TAG, "Cell module pairing request timed-out. No cells / No more cells requesting for pairing request. Exit Cell pairing.");
 
             // Assume that their are no cell modules requesting.
             m_PairingStatus = PAIRING_CELLMODULES_COMPLETED;
@@ -97,8 +90,7 @@ void PairingProcessOp(){
         }
         else
         {
-            //TODO: Set an LED indicator that we are waiting....
-            //keep waiting
+            //keep waiting for the prq
         }
 
         m_pairingReqTimer++;
@@ -108,15 +100,21 @@ void PairingProcessOp(){
 
         m_CellPairingReqCntr++;
 
+        // Set total number of paired cells
+        CtrlMngrSetNumberCellsPaired(m_CellPairingReqCntr);
+
         ESP_LOGI(PAIRING_PROCESS_TAG, "New paired cell module. m_CellPairingReqCntr: %d",m_CellPairingReqCntr);
+
+        //Set the new cell id.
         CtrlMngrSetCellid(m_CellPairingReqCntr);
         cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr);
         cellDataInfo.cellPaired = true;
+        cellDataInfo.bpuPaired = false; // force this to false and it will be set in the bpu pairing process
+
+        CtrlMngrSetCellPairStatus(cellDataInfo);
 
         // Send pairing response with cell id to the requesting cell module
-        SendPairingResp(cellDataInfo.cellid);
-
-        CtrlMngrSetNumberCellsPaired(m_CellPairingReqCntr);
+        SendPairingResp(m_CellPairingReqCntr);
 
         // Set back the pairing state to pairing request for another module.
         m_PairingStatus = PAIRING_WAITING_REQUEST;
@@ -131,7 +129,6 @@ void PairingProcessOp(){
         if (!FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], m_CellPairingReqCntr ))
         {
             m_PairingStatus = PAIRING_DISABLE;
-            RADIO_GREEN_LOW();
         }
         else
         {
@@ -142,14 +139,13 @@ void PairingProcessOp(){
         break;
 
     case PAIRING_COMPLETED:
-        RADIO_GREEN_HIGH();
+
         CtrlMngrSetNumberCellsPaired(m_CellPairingReqCntr);
         m_PairingStatus = PAIRING_DISABLE;
         SetCellDataProcessStatus(GETCELLDATA_UPD); // Start the process of sending upd commands to each cell modules
         break;
     default:
         m_PairingStatus = PAIRING_DISABLE;
-        //TODO: Set a warning LED indicator to flash to the user
         break;
     }
 }

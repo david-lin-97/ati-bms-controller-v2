@@ -7,78 +7,157 @@
 
 #include "BpuPairingProcess.h"
 
+#define BPU_BROADCAST_PAIR_REQ_TIMEOUT           30
 
 static const char *BPU_PAIRING_PROCESS_TAG = "BPU PAIRING PROCESS";
 Def_Bpu_PairingStates_e m_BpuPairingState;
-static uint8_t m_BpuBroadcastPairReqCntr;
+static uint8_t m_BpuBroadcastPairedCntr;
+static uint8_t m_BpuBroadcastPairReqTimeout;
 
+/*
+ * Function     : BpuPairingProcessInit
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
 void BpuPairingProcessInit()
 {
     esp_log_level_set(BPU_PAIRING_PROCESS_TAG, ESP_LOG_INFO);
     m_BpuPairingState = BPU_PAIRING_DISABLE;
 
-    m_BpuBroadcastPairReqCntr = 0;
+    m_BpuBroadcastPairedCntr = 0;
+    m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
 }
 
+
+/*
+ * Function     : BpuPairingProcessOp
+ * Description  : State Machine of the Broadcast pairing process
+ * Parameters   :
+ * Returns      :
+ */
 void BpuPairingProcessOp()
 {
     CellData_t cellData;
 
     switch(GetBpuPairingState())
     {
-
         case BPU_PAIRING_DISABLE:
         {
             // Do nothing for now.
-            m_BpuBroadcastPairReqCntr = 0;
-        }
+            m_BpuBroadcastPairedCntr = 0;
+            m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
             break;
+        }
         case BPU_PAIRING_STARTED:
         {
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "BPU Pairing started");
             //BPU Pairing started when PST command is received.
 
-            //Check if there is any cells paired already.
+            vTaskDelay(1000/portTICK_PERIOD_MS);
+
+            //Check if there is any cells paired already during the cell module pairing process
             if ( CtrlMngrGetNumberCellsPaired() > 0 )
             {
+                m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
                 m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
             }
 
-            //TODO: Timeout in case prq is not received by the conrtol module
+            // Counter if prq not received by the control module from the cell module.
+            if (!m_BpuBroadcastPairReqTimeout--) {
+                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No pairing request (PRQ) received from the cell modules. Exit BPU pairing process.");
+                m_BpuPairingState = BPU_PAIRING_COMPLETED;
+            }
 
             break;
         }
+        //Waiting for the BPR command from the MSP chip
         case BPU_PAIRING_WAITING_BROADCAST_REQUEST:
         {
 
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Waiting for Broadcast Pairing Request");
-            //TODO: Make a counter for the waiting in case bpr is not received.
+
+            if (!m_BpuBroadcastPairReqTimeout--) {
+                ESP_LOGW(BPU_PAIRING_PROCESS_TAG, "Broadcast Pairing Request (BPR) timed-out. Exit BPU pairing process.");
+                m_BpuPairingState = BPU_PAIRING_COMPLETED;
+            }
             break;
         }
+        // BPR command received from the MSP chip.
+        // BPU_PAIRING_BROADCAST_REQUEST_RECEIVED will be set from the process command
         case BPU_PAIRING_BROADCAST_REQUEST_RECEIVED:
         {
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Broadcast Pairing Request received.");
-            m_BpuBroadcastPairReqCntr++;
 
-            // Check if there is a paired cell modules.
+
+            // Check if there is no paired cell module, exit bpu pairing process.
             if (CtrlMngrGetNumberCellsPaired() == 0)
             {
-                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No cell modules paired in this controller");
+                ESP_LOGE(BPU_PAIRING_PROCESS_TAG, "No cell modules paired in this controller. Exit BPU pairing process");
                 m_BpuPairingState = BPU_PAIRING_COMPLETED;
                 break;
             }
 
-            if (m_BpuBroadcastPairReqCntr <= CtrlMngrGetNumberCellsPaired() )
+            // Loop and check which cell id has not been paired with the bpu.
+            for (int x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++)
             {
-                cellData = CtrlMngrGetCellData(m_BpuBroadcastPairReqCntr);
-                ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Cell id: %d",cellData.cellid );
-                SendBroadCastPairResp( cellData.cellid );
-                m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
-            }else{
+                cellData = CtrlMngrGetCellData(x);
+                ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "cell id -> %d, bpuPaired -> %d",cellData.cellid,cellData.bpuPaired);
+
+                if ( cellData.bpuPaired == false )
+                {
+                    // Send brp <cell id> back to the msp430 chip
+                    SendBroadCastPairResp( cellData.cellid );
+
+                    m_BpuBroadcastPairedCntr++;
+                    // Tag it that the cellid in process has been paired.
+                    cellData.bpuPaired = true;
+                    CtrlMngrSetCellPairStatus(cellData);
+
+                    m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
+                    m_BpuPairingState = BPU_PAIRING_BROADCAST_WAITING_PAIRING_PAIRED;
+                    return;
+                }
+            }
+
+            // When CtrlMngrGetNumberCellsPaired() lags than the broadcast pairing.
+            // It could be that the controller module received the broadcast pairing request earlier than completing the prp.
+            // Check if controller module is still pairing with the cell modules.
+            m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
+            m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
+            break;
+        }
+
+        //
+        case BPU_PAIRING_BROADCAST_WAITING_PAIRING_PAIRED:
+        {
+            ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Waiting for the response from the brp command");
+
+            if (!m_BpuBroadcastPairReqTimeout--) {
+                ESP_LOGW(BPU_PAIRING_PROCESS_TAG, "Broadcast waiting for pairig paired (BPP) has timed-out. Exit BPU pairing process.");
                 m_BpuPairingState = BPU_PAIRING_COMPLETED;
             }
             break;
         }
+
+        // This will be set from the processCommand when we received bpp from the msp430 chip
+        case BPU_PAIRING_BROADCAST_PAIRING_PAIRED:
+        {
+            ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Broadcast pairing paired received, (BPP).");
+
+            m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
+
+            if ( m_BpuBroadcastPairedCntr < CtrlMngrGetNumberCellsPaired() ){
+                m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
+                //Send pst to the msp430 chip
+                SendBroadCastStartPair();
+            }else{
+                m_BpuPairingState = BPU_PAIRING_COMPLETED;
+            }
+
+            break;
+        }
+
         case BPU_PAIRING_COMPLETED:
         {
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Broadcast Pairing Completed");
@@ -93,11 +172,23 @@ void BpuPairingProcessOp()
     }
 }
 
+/*
+ * Function     : GetBpuPairingState
+ * Description  : Gets the Broadcast pairing state
+ * Parameters   : None
+ * Returns      : Broadcast pairing state
+ */
 Def_Bpu_PairingStates_e GetBpuPairingState()
 {
     return m_BpuPairingState;
 }
 
+/*
+ * Function     : SetBpuPairingState
+ * Description  : Setting the state Machine of the Broadcast pairing process
+ * Parameters   : Broadcast pairing state
+ * Returns      : None
+ */
 void SetBpuPairingState(Def_Bpu_PairingStates_e state)
 {
     m_BpuPairingState = state;

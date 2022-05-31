@@ -30,7 +30,7 @@
 
 
 #define REGRISTERED_CELLS_MAX                              64
-#define REGISTERED_DEFAULT_CELLS                           10
+#define REGISTERED_DEFAULT_CELLS                           4
 
 
 typedef struct{
@@ -50,6 +50,8 @@ void CtrlMngrInit();
 
 CellData_t CtrlMngrGetCellData( uint8_t cellid );
 bool CtrlMngrSetCellData( CellData_t data );
+
+bool CtrlMngrSetCellPairStatus(CellData_t data);
 
 void CtrlMngrUpdateCellObjects();
 void CtrlMngrUpdateEachCellObject(uint8_t cellid);

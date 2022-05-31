@@ -40,29 +40,32 @@ void CellDataProcessInit()
  */
 void CellDataProcessLoop()
 {
-    if ( CtrlMngrGetNumberCellsPaired() == 0)
-    {
-        ESP_LOGE(GET_CELLDATA_PROCESS_TAG, "No cells paired to this controller!!!");
-        return;
-    }
+
 
     switch(m_GetCellDataStatus)
     {
     case GETCELLDATA_SUSPENDED:
-        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Acquiring cell data suspended. ");
+        ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Acquiring cell data suspended. ");
         m_CellIdCounter = 1;
         m_WaitingCounter = 0;
         break;
 
     case GETCELLDATA_UPD:
 
+        if ( CtrlMngrGetNumberCellsPaired() == 0)
+        {
+            ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "No cells paired to this controller!!!");
+            return;
+        }
+
         m_CellDataRequestTimer = 0;
-        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Sending upd command to cell id: %d ",m_CellIdCounter);
 
         if ( !ProcessCommandGetCellUpdate(m_CellIdCounter) )
         {
             ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Failed to send the upd command to cell id: %d",m_CellIdCounter );
             // Do not re-send the upd command, instead just proceed to the next cell modules.
+
+            //Check if the cell id counter is in the last paired cells and reset the counter back to 1.
             if ( m_CellIdCounter == CtrlMngrGetNumberCellsPaired() )
             {
                 m_CellIdCounter = 1;
@@ -80,7 +83,7 @@ void CellDataProcessLoop()
         if ( m_CellDataRequestTimer > CELL_DATA_WAITING_TIMEOUT )
         {
             ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Timed-out. rpd not received for cell id %d",m_CellIdCounter);
-            // rpd command not received. just procedd to the next cell module.
+            // rpd command not received. just proceed to the next cell module.
             if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
             {
                 m_CellIdCounter++;
@@ -94,7 +97,7 @@ void CellDataProcessLoop()
         break;
 
     case GETCELLDATA_RECEIVED:
-        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Received data of cell id: %d ",m_CellIdCounter);
+        ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Received data of cell id: %d ",m_CellIdCounter);
         ESP_GREEN_TOGGLE();
 
         if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
