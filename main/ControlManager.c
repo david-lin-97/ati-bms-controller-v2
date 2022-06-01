@@ -171,9 +171,9 @@ bool CtrlMngrSetCellData(CellData_t data){
         m_CellData[data.cellid].current            = 0;
     }
 
-    m_CellData[data.cellid].shuntStatus        = data.shuntStatus;
-    m_CellData[data.cellid].alarmStatus        = data.alarmStatus;
-    m_CellData[data.cellid].sleepStatus        = data.sleepStatus;
+    m_CellData[data.cellid].cellShuntStatus        = data.cellShuntStatus;
+    m_CellData[data.cellid].cellAlarmStatus        = data.cellAlarmStatus;
+    m_CellData[data.cellid].cellSleepStatus        = data.cellSleepStatus;
 
     ESP_EARLY_LOGD(CONTROL_MANAGER_TAG,"Set cell ID successful", ESP_LOG_DEBUG );
     return true;
@@ -190,6 +190,18 @@ bool CtrlMngrSetCellPairStatus(CellData_t data){
     m_CellData[data.cellid].bpuPaired = data.bpuPaired;
     m_CellData[data.cellid].cellPaired = data.cellPaired;
     return true;
+}
+
+/*
+ * Function     : CtrlMngrSetControlStatus
+ * Description  : Set the shunt and the alarm status
+ * Parameters   : CellData_t data
+ * Returns      : None
+ */
+void CtrlMngrSetControlStatus(CellData_t data){
+
+    m_CellData[data.cellid].controlAlarmStatus = data.controlAlarmStatus;
+    m_CellData[data.cellid].controlShuntStatus = data.controlShuntStatus;
 }
 
 void CtrlMngrSetCellid(int cellid){

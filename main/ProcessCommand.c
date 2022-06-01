@@ -37,8 +37,6 @@ static char *mParsePointer;
 static uint8_t mCommandTableIndex;
 static uint8_t mRequestedCellId;
 //static char m_CommandTempStr[4] = { 0, 0, 0, 0 };
-static uint8_t m_BpuAlarmStatus;
-static uint8_t m_BpuShuntSatus;
 
 
 
@@ -495,8 +493,9 @@ static void CommandRequestData(void)
     cellData = CtrlMngrGetCellData(param[0]);
 
     //process the param[1] and param[2]
-    m_BpuAlarmStatus = param[1];
-    m_BpuShuntSatus = param[2];
+    cellData.controlAlarmStatus = param[1]; // TODO: Make this as a pointer.
+    cellData.controlShuntStatus = param[2];
+    CtrlMngrSetControlStatus(cellData);
 
     //Retrieve the cell data requested and send it back to the msp430 chip
     outstring = 0;
@@ -512,9 +511,9 @@ static void CommandRequestData(void)
             cellData.NtcResistanceEXT,
             cellData.ntcRes_B,
             cellData.NtcResistanceEXT_B,
-            cellData.shuntStatus,
-            cellData.alarmStatus,
-            cellData.sleepStatus );
+            cellData.cellShuntStatus,
+            cellData.cellAlarmStatus,
+            cellData.cellSleepStatus );
 
     ESP_LOGD(PROCESS_COMMAND_TAG, "xbuffer: %s",xbuffer);
 
@@ -560,8 +559,8 @@ static void CommandRequestCellData(void)
 
     outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
             command, cellData.cellid, cellData.volt, cellData.ntcRes, cellData.ntcRes_B, cellData.NtcResistanceEXT,
-            cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, cellData.shuntStatus, cellData.alarmStatus,
-            cellData.sleepStatus );
+            cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, cellData.cellShuntStatus, cellData.cellAlarmStatus,
+            cellData.cellSleepStatus );
     ESP_LOGI(PROCESS_COMMAND_TAG, "xbuffer: %s", xbuffer);
     memset(m_CommandResult, NULL, 150);
     snprintf(m_CommandResult, RPDBUFFERSIZE+1, "%s", xbuffer);
@@ -611,9 +610,9 @@ static void CommandUpdResponse(void){
     cellData.NtcResistanceEXT   = param[4]; // temp_ext
     cellData.NtcResistanceEXT_B = param[5]; // temp_ext_b
     cellData.resistance         = param[6]; // resistance
-    cellData.shuntStatus        = param[7]; // shunt status
-    cellData.alarmStatus        = param[8]; // alarm status
-    cellData.sleepStatus        = param[9]; // power control/sleep status
+    cellData.cellShuntStatus    = param[7]; // shunt status
+    cellData.cellAlarmStatus    = param[8]; // alarm status
+    cellData.cellSleepStatus    = param[9]; // power control/sleep status
 
 
     CtrlMngrSetCellData(cellData);
@@ -796,11 +795,11 @@ static void CommandBroadCastPairingPaired(void)
 static void CommandChangeCellId(void)
 {
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandChangeCellId");
-    int oldCellId;
+    int currentCellId;
     int newCellId;
 
 
-    if ( !GetIntArg(&(oldCellId) ) || !GetIntArg(&(newCellId)) ) {
+    if ( !GetIntArg(&(currentCellId) ) || !GetIntArg(&(newCellId)) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
         return;
     }
@@ -809,7 +808,7 @@ static void CommandChangeCellId(void)
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     char *ecc = commandTable[ECC].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d\n\r", ecc, oldCellId, newCellId);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d\n\r", ecc, currentCellId, newCellId);
 
     uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
 
@@ -989,8 +988,6 @@ void ProcessCommandInit(){
 	mCommandTableIndex =0;
 	mCommandLineIndex = 0;
 	mParsePointer = NULL;
-	m_BpuAlarmStatus = 0;
-	m_BpuShuntSatus = 0;
 }
 
 /*
@@ -1010,11 +1007,12 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
         //Do not send any upd command
         return false;
     }
+    CellData_t cellData = CtrlMngrGetCellData(cellId);
     char * upd = commandTable[UPD].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending upd command. %s %d %d %d",upd, cellId, m_BpuAlarmStatus, m_BpuShuntSatus);
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, cellId, m_BpuAlarmStatus, m_BpuShuntSatus );
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending upd command. %s %d %d %d",upd, cellData.cellid, cellData.controlAlarmStatus, cellData.controlShuntStatus);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, cellData.cellid, cellData.controlAlarmStatus, cellData.controlShuntStatus );
 
     if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
     {
