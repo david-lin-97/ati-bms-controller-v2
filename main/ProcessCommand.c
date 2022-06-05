@@ -227,6 +227,7 @@ static const TCommand commandTable[] = {
     { "flw",    CommandFlashWrite, "" },
     { "flr",    CommandFlashRead, "" },
     { "rsm",    CommandResetRadio, "" },
+    { "lsd",    CommandListPeers, "" },
 	{ 0,      CommandNull,  ""  } // Must be last
 };
 
@@ -255,12 +256,10 @@ bool SendPairingResp(uint8_t cellid)
 bool SendBroadCastPairResp(uint8_t cellid)
 {
     int outString;
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
-
-    memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
+    char *xbuffer;
     char *brp = "brp";
 
-    outString = snprintf(xbuffer, HELPSIZE,"%s %d\n\r",brp, cellid );
+    outString = asprintf(&xbuffer,"%s %d\n\r",brp, cellid );
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandSendPairResponse: %s", xbuffer);
     if ( !uartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) )
     {
@@ -298,16 +297,16 @@ static void CommandHelp(void)
     for (int i = 0; commandTable[i].commandCharacter != 0; i++)
     {
         outString = 0;
-        char xbuffer[HELPSIZE];
+        char xbuffer[CELLBUFFERTRANSMITSIZE];
         char *ptrStyle = " -> ";
 
         memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
-        outString = snprintf(xbuffer, HELPSIZE,"%s %s %s \n\r",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
+        outString = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %s %s \n\r",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
 
-        uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+        uartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+
         char *msg = "Requested hlp\n\r";
-        memset(m_CommandResult, NULL, 150);
-        outString = snprintf(m_CommandResult, strlen(m_CommandResult),"%s",msg );
+        asprintf(&m_CommandResult,"%s",msg );
     }
 }
 
@@ -315,22 +314,28 @@ static void CommandHelp(void)
 static void CommandReset(void)
 {
     int param[1];
-    int outString;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
 
-    if ( GetIntArg(&(param[0]) ) == NULL ){
+    if ( !GetIntArg(&(param[0]) )){
         // No parameter means reset the ESP 32 chip
-        ESP_LOGI(PROCESS_COMMAND_TAG, "CommandReset");
+        SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
+        for ( int x = 5; x > 0;x-- )
+        {
+            ESP_LOGI(PROCESS_COMMAND_TAG, "ESP to reset in %d",x);
+            vTaskDelay(1000/portTICK_PERIOD_MS);
+        }
+
+        disconnect(); // disconnecting to wifi
         esp_restart();
     } else {
-        // transmitMessage(commandTable[mCommandTableIndex], size);
-//        char *test = commandTable[mCommandTableIndex].commandCharacter;
+
         ESP_LOGI(PROCESS_COMMAND_TAG, "CommandReset cellid %d", param[0]);
+
         char *msg = "Requested reset of cellid";
-        memset(m_CommandResult, NULL, 150);
-        outString = snprintf(m_CommandResult, RPDBUFFERSIZE, "%s %d\n\r", msg, param[0] );
+        asprintf(&m_CommandResult, "%s %d\n\r", msg, param[0] );
+
         char *command = "rst";
-        outString = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d\n\r",command, param[0] );
+        snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d\n\r",command, param[0] );
         uartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
     }
 }
@@ -338,14 +343,30 @@ static void CommandReset(void)
 static void CommandResetRadio(void)
 {
     int outString;
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *xbuffer;
 
     char *msg = "Requested reset of MSP430";
-    memset(m_CommandResult, NULL, 150);
-    outString = snprintf(m_CommandResult, RPDBUFFERSIZE, "%s \n\r", msg );
+//    memset(m_CommandResult, NULL, 150);
+    outString = asprintf(&m_CommandResult,"%s \n\r", msg );
+
     char *command = "rst";
-    outString = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s\n\r",command );
-    uartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+
+    outString = asprintf(&xbuffer,"%s\n\r",command);
+    uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+}
+
+static void CommandListPeers(void)
+{
+    int outString;
+    char *xbuffer;
+
+    char *msg = "Requested list peers";
+    outString = asprintf(&m_CommandResult,"%s \n\r", msg );
+
+    char *command = "lsd";
+
+    outString = asprintf(&xbuffer,"%s\n\r",command);
+    uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
 void CommandResetResponse(void)
@@ -368,9 +389,9 @@ void CommandResetResponse(void)
 static void CommandDeviceInfo(void)
 {
     //printf("info");
-    memset(m_CommandResult, NULL, 150);
+//    memset(m_CommandResult, NULL, 150);
     char *msg = "ESP32 device\r\n";
-    snprintf(m_CommandResult, RPDBUFFERSIZE,"%s\n\r",msg);
+    asprintf(&m_CommandResult, "%s\n\r",msg);
 
     char *nfo = "nfo\r\n";
     uartTransmitMessage((uint8_t*)nfo, 5, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
@@ -395,26 +416,27 @@ static void CommandVersionInfo(void)
        snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", ver, cellid);
        uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
    }
+
    char *msg = "Version\r\n";
-   memset(m_CommandResult, NULL, 150);
-   snprintf(m_CommandResult, xbuffer,"%s",msg);
+//   memset(m_CommandResult, NULL, 150);
+   asprintf(&m_CommandResult,"%s",msg);
 }
 
 static void CommandSerialNumber(void)
 {
     int param[1], outstring;
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *xbuffer;
     //CellData_t cellData;
 
     char *msg = "srn";
 
     if ( !GetIntArg(&(param[0]) ) ) {
 //        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandSerialNumber parameter missing");
-        outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s\n\r",msg );
+        outstring = asprintf(&xbuffer,"%s\n\r",msg );
         uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 
     }else{
-        outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d\n\r",msg, param[0] );
+        outstring = asprintf(&xbuffer,"%s %d\n\r",msg, param[0] );
 
         uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
     }
@@ -426,29 +448,39 @@ static void CommandSerialNumber(void)
 static void CommandAddress(void)
 {
     int param[3], outstring;
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *xbuffer;
     //CellData_t cellData;
     if ( !GetIntArg(&(param[0])) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAddress parameter missing");
         return;
     }
     char *msg = "adr";
-    outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d %d %d\n\r",msg, param[0], param[1], param[2] );
+    outstring = asprintf(&xbuffer, "%s %d %d %d\n\r",msg, param[0], param[1], param[2] );
 
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 
 }
 
+/*
+ * Function     : CommandChannel
+ * Description  :
+ * Parameters   : None: Get the channel
+ *                param1: Setting the channel
+ * Returns      :
+ */
 static void CommandChannel(void)
 {
     int param[1], outstring;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     //CellData_t cellData;
+    char *msg = "chn";
     if ( !GetIntArg(&(param[0])) ) {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandChannel parameter missing");
+        outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s\n\r",msg );
+
+        uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
         return;
     }
-    char *msg = "chn";
+
     outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d\n\r",msg, param[0] );
 
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
@@ -459,8 +491,8 @@ static void CommandIdentifyFlash(void)
 {
     //printf("Identify");
     char *msg = "Identify\r\n";
-    memset(m_CommandResult, NULL, 150);
-    snprintf(m_CommandResult, RPDBUFFERSIZE,"%s\n\r",msg);
+//    memset(m_CommandResult, NULL, 150);
+    asprintf(&m_CommandResult,"%s\n\r",msg);
 }
 
 /*
@@ -472,7 +504,7 @@ static void CommandIdentifyFlash(void)
 static void CommandRequestData(void)
 {
     int param[3], outstring;
-    char xbuffer[RPDBUFFERSIZE];
+    char *xbuffer;
     CellData_t cellData;
 
 
@@ -501,7 +533,7 @@ static void CommandRequestData(void)
     outstring = 0;
     char *rpdResp = commandTable[RPD].commandCharacter;
 
-    outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
+    outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
             rpdResp,
             cellData.cellid,
             cellData.volt,
@@ -528,15 +560,8 @@ static void CommandRequestData(void)
  */
 static void CommandRequestCellData(void)
 {
-    int param[1], outstring;
-    char xbuffer[RPDBUFFERSIZE+1];
-    //char xbuffer[RPDBUFFERSIZE];
-//    uint16_t deviceSerial;
-
+    int param[1];
     CellData_t cellData;
-
-    // Get the control module serial number
-//    deviceSerial = CtrlMngrGetControlInfo().controlSerialNumber;
 
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Requesting Cell Data.");
@@ -554,16 +579,15 @@ static void CommandRequestCellData(void)
     cellData = CtrlMngrGetCellData(param[0]);
 
     //Retrieve the cell data requested and send it back to the requestor.
-    outstring = 0;
+
     char *command = commandTable[mCommandTableIndex].commandCharacter;
 
-    outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
+    asprintf(&m_CommandResult,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
             command, cellData.cellid, cellData.volt, cellData.ntcRes, cellData.ntcRes_B, cellData.NtcResistanceEXT,
             cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, cellData.cellShuntStatus, cellData.cellAlarmStatus,
             cellData.cellSleepStatus );
-    ESP_LOGI(PROCESS_COMMAND_TAG, "xbuffer: %s", xbuffer);
-    memset(m_CommandResult, NULL, 150);
-    snprintf(m_CommandResult, RPDBUFFERSIZE+1, "%s", xbuffer);
+
+//    asprintf(&m_CommandResult, "%s", xbuffer);
 }
 
 
@@ -614,6 +638,17 @@ static void CommandUpdResponse(void){
     cellData.cellAlarmStatus    = param[8]; // alarm status
     cellData.cellSleepStatus    = param[9]; // power control/sleep status
 
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d",
+        cellData.cellid,
+        cellData.volt,
+        cellData.ntcRes,
+        cellData.ntcRes_B,
+        cellData.NtcResistanceEXT,
+        cellData.NtcResistanceEXT_B,
+        cellData.resistance,
+        cellData.cellShuntStatus,
+        cellData.cellAlarmStatus,
+        cellData.cellSleepStatus );
 
     CtrlMngrSetCellData(cellData);
 
@@ -636,7 +671,7 @@ static void CommandRequestParameter(void)
     int param[2];
     int numberOfCells;
     uint16_t outstring;
-    char xbuffer[RPDBUFFERSIZE];
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
 
     if ( !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestParameter, Invalid parameters");
@@ -661,8 +696,8 @@ static void CommandRequestParameter(void)
 
     for ( int i =1; i <= numberOfCells; i++ )
     {
-        outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s %d %d %d %d \n\r",rsp, i, configtype, param[0], param[1] );
-        uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+        outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d %d %d %d \n\r",rsp, i, configtype, param[0], param[1] );
+        uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
     }
 }
 
@@ -677,26 +712,24 @@ static void CommandRequestParameter(void)
 static void CommandStartPair(void)
 {
     uint16_t outstring;
-    char xbuffer[RPDBUFFERSIZE];
+    char *xbuffer;
     char *pst = "pst";
     int param[1];
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
 
     if ( GetIntArg(&(param[0]))){
-        outstring = snprintf(xbuffer, RPDBUFFERSIZE,"%s\n\r",pst);
+        outstring = asprintf(&xbuffer,"%s\n\r",pst);
         uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP); //TODO: Delete?? because pst will be triggered by button pressing from the msp430 chip?
     }
 
-    memset(m_CommandResult, NULL, 150);
     char *msg = "Pairing Started\r\n";
-    snprintf(m_CommandResult, RPDBUFFERSIZE,"%s\n\r",msg);
+    asprintf(&m_CommandResult, "%s\n\r",msg);
 
     SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
     //vTaskDelay(500/portTICK_PERIOD_MS);
-    SetPairingStatus( PAIRING_STARTED );                // PST command received from the Radio chip.
+    SetPairingStatus( PAIRING_STARTED );
     SetBpuPairingState(BPU_PAIRING_STARTED);
-
 
 }
 
@@ -851,9 +884,9 @@ static void CommandUnknown(void)
 static void CommandNull(char *str)
 {
     ESP_LOGW(PROCESS_COMMAND_TAG, "Received invalid command  -> %s", str);
-    memset(m_CommandResult, NULL, 150);
+//    memset(m_CommandResult, NULL, 150);
     char *msg = "Unknown command\r\n";
-    snprintf(m_CommandResult, RPDBUFFERSIZE,"%s\n\r",msg);
+    asprintf(&m_CommandResult,"%s\n\r",msg);
     return;
 }
 
@@ -875,9 +908,10 @@ static void CommandFlashWrite(void)
 
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRadioDebug: %s",xbuffer);
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
-    memset(m_CommandResult, NULL, 150);
+
+//    memset(m_CommandResult, NULL, 150);
     char *response = "Read Write\r\n";
-    snprintf(m_CommandResult, RPDBUFFERSIZE,"%s\n\r",response);
+    asprintf(&m_CommandResult, "%s\n\r",response);
 }
 
 static void CommandFlashRead(void)
@@ -885,18 +919,19 @@ static void CommandFlashRead(void)
     char *msg = "flr";
     char *address;
     int outstring;
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *xbuffer;
     if ( !GetArg(&(address)) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAddress parameter missing");
         return;
     }
-    outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %s\n\r", msg, address );
+    outstring = asprintf(&xbuffer,"%s %s\n\r", msg, address );
 
-    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRadioDebug: %s",xbuffer);
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandFlashRead: %s",xbuffer);
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
-    memset(m_CommandResult, NULL, 150);
+
+//    memset(m_CommandResult, NULL, 150);
     char *response = "Read Flash\r\n";
-    snprintf(m_CommandResult, RPDBUFFERSIZE,"%s\n\r",response);
+    asprintf(&m_CommandResult, "%s\n\r",response);
 }
 
 
@@ -1008,11 +1043,24 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
         return false;
     }
     CellData_t cellData = CtrlMngrGetCellData(cellId);
-    char * upd = commandTable[UPD].commandCharacter;
+    char *upd = commandTable[UPD].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending upd command. %s %d %d %d",upd, cellData.cellid, cellData.controlAlarmStatus, cellData.controlShuntStatus);
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r", upd, cellData.cellid, cellData.controlAlarmStatus, cellData.controlShuntStatus );
+
+
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r",
+            upd,
+            cellData.cellid,
+            cellData.controlAlarmStatus,
+            cellData.controlShuntStatus );
+
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending upd command to cell module: %s", xbuffer);
+
+//    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending upd command to cell module: %s %d %d %d",
+//            upd,
+//            cellData.cellid,
+//            cellData.controlAlarmStatus,
+//            cellData.controlShuntStatus);
 
     if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
     {

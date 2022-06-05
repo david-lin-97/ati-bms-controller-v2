@@ -42,10 +42,11 @@ typedef enum{
     UNK,
     FLW,
     FLR,
-    RSM
+    RSM,
+    LSD
 }CommandTable_e;
 
-char m_CommandResult[150];
+char *m_CommandResult;
 
 static void CommandHelp(void);
 static void CommandReset(void);
@@ -74,6 +75,7 @@ static void CommandUnknown(void);
 static void CommandNull(char *str);
 static void CommandFlashWrite(void);
 static void CommandFlashRead(void);
+static void CommandListPeers(void);
 
 //void TransmitPairingReq();
 void ProcessCommandLine(char* commandLine);
