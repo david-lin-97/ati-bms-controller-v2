@@ -667,38 +667,40 @@ static void CommandUpdResponse(void){
  */
 static void CommandRequestParameter(void)
 {
+    int cellId;
     int configtype;
     int param[2];
-    int numberOfCells;
-    uint16_t outstring;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
 
-    if ( !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
+    if ( !GetIntArg(&(cellId) ) || !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestParameter, Invalid parameters");
         return;
     }
 
-    if ((configtype > BMS_CTRL_CFG_LINK_IDLE) || (configtype < CELL_CFG_BALANCE_THRESHOLD) )
+    if ((configtype > BMS_CTRL_CFG_LINK_IDLE) || (configtype < BMS_CTRL_CFG_CELL_VOLT) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid configtype, %d",configtype);
         return;
     }
 
-    //TODO: Needs to clarify if we really need to store the config file to the control module?
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Updating configuration parameter.");
+
+    // Suspend retrieving data from the cell module when updating config param
+    SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
+
+
     if ( !CtrlMngrUpdateConfigParam(configtype, param[0], param[1]) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to update config parameter");
         return;
     }
 
-    numberOfCells = CtrlMngrGetNumberCellsPaired();
     char *rsp = commandTable[mCommandTableIndex].commandCharacter;
+    snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d %d %d %d \n\r",rsp, cellId, configtype, param[0], param[1] );
+    uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
 
-    for ( int i =1; i <= numberOfCells; i++ )
-    {
-        outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d %d %d %d \n\r",rsp, i, configtype, param[0], param[1] );
-        uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
-    }
+    // Resume retrieving data after setting the config param
+    SetCellDataProcessStatus(GETCELLDATA_UPD);
 }
 
 /*

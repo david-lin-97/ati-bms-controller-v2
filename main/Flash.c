@@ -83,11 +83,11 @@ bool FlashWrite(char* key, int32_t value)
         err = nvs_commit(m_flashHandler);
         if ( err != ESP_OK )
         {
-            ESP_EARLY_LOGW(FLASH_TAG,"Failed to commit changes to flash memory \n",ESP_LOG_WARN);
+            ESP_EARLY_LOGE(FLASH_TAG,"Failed to commit changes to flash memory \n",ESP_LOG_WARN);
             status = false;
         }
     }else{
-        ESP_EARLY_LOGW(FLASH_TAG,"Failed to write to flash memory \n",ESP_LOG_WARN);
+        ESP_EARLY_LOGE(FLASH_TAG,"Failed to write to flash memory \n",ESP_LOG_WARN);
         status = false;
     }
 
