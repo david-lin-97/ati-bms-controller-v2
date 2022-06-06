@@ -30,8 +30,6 @@ void PairingProcessOp();
 void PairingProcess();
 DefPairingStates_e GetPairingStatus();
 void SetPairingStatus(DefPairingStates_e pairstatus);
-void PairingResponse ();
-void PairingProcessCompleted();
 
 void CtrlMngrCreateCellObject();
 

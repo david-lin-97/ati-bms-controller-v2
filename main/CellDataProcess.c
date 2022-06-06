@@ -82,7 +82,11 @@ void CellDataProcessLoop()
         ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Waiting for cell data of cell id: %d ",m_CellIdCounter);
         if ( m_CellDataRequestTimer > CELL_DATA_WAITING_TIMEOUT )
         {
-            ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Timed-out. rpd not received for cell id %d",m_CellIdCounter);
+            ++CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr;
+            ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Timed-out. rpd not received for cell id %d, with failed counter: %d",
+                    m_CellIdCounter,
+                    CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr);
+
             // rpd command not received. just proceed to the next cell module.
             if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
             {
@@ -100,6 +104,9 @@ void CellDataProcessLoop()
         ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Received data of cell id: %d ",m_CellIdCounter);
         ESP_GREEN_TOGGLE();
 
+        // Resets the failure counter when control module receives data from the cell module being requested.
+        CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr = 0;
+
         if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
         {
             m_CellIdCounter++;
@@ -107,6 +114,7 @@ void CellDataProcessLoop()
             m_CellIdCounter = 1; // reset back to cell id 1
         }
 
+        // Set to continue requesting cell data
         m_GetCellDataStatus = GETCELLDATA_UPD;
 
         break;

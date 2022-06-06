@@ -46,7 +46,7 @@ void PairingInit(){
 void PairingProcessOp(){
 
 
-    CellData_t cellDataInfo;
+    CellData_t *cellDataInfo;
 
     if ( GetPairingStatus() == PAIRING_STARTED || GetPairingStatus() == PAIRING_WAITING_REQUEST || GetPairingStatus() == PAIRING_REQUESTED  )
     {
@@ -107,11 +107,9 @@ void PairingProcessOp(){
 
         //Set the new cell id.
         CtrlMngrSetCellid(m_CellPairingReqCntr);
-        cellDataInfo = CtrlMngrGetCellData(m_CellPairingReqCntr);
-        cellDataInfo.cellPaired = true;
-        cellDataInfo.bpuPaired = false; // force this to false and it will be set in the bpu pairing process
-
-        CtrlMngrSetCellPairStatus(cellDataInfo);
+        cellDataInfo = CtrlMngrGetCellData2(m_CellPairingReqCntr);
+        cellDataInfo->cellPaired = true;
+        cellDataInfo->bpuPaired = false; // force this to false and it will be set in the bpu pairing process
 
         // Send pairing response with cell id to the requesting cell module
         SendPairingResp(m_CellPairingReqCntr);
@@ -168,10 +166,5 @@ DefPairingStates_e GetPairingStatus(){
  */
 void SetPairingStatus(DefPairingStates_e pairstatus){
     m_PairingStatus = pairstatus;
-}
-
-void PairingProcessCompleted(){
-
-    //TODO: Store the number of paired cells to the flash memory.
 }
 

@@ -20,6 +20,7 @@ typedef struct{
         uint16_t NtcResistanceEXT;
         uint16_t NtcResistanceEXT_B;
         uint16_t current;                        // NOTE: This will only have a value for first cell id, otherwise current value is 0.
+        uint16_t cellActiveFailureCntr;          // Counter for failure to get the cell data from the cell module.
         bool cellAlarmStatus;
         bool cellShuntStatus;
         bool cellSleepStatus;

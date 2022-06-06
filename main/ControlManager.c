@@ -149,6 +149,10 @@ CellData_t CtrlMngrGetCellData(uint8_t cellid){
     return m_CellData[cellid];
 }
 
+CellData_t *CtrlMngrGetCellData2(uint8_t cellid){
+    return &m_CellData[cellid];
+}
+
 /*
  * Function     : CtrlMngrSetCellData
  * Description  : Cell data requested from the cell id
@@ -184,24 +188,23 @@ bool CtrlMngrSetCellData(CellData_t data){
  * Parameters   : CellData_t data
  * Returns      : true / false
  */
-bool CtrlMngrSetCellPairStatus(CellData_t data){
+//bool CtrlMngrSetCellPairStatus(CellData_t data){
+//
+//    m_CellData[data.cellid].bpuPaired = data.bpuPaired;
+//    m_CellData[data.cellid].cellPaired = data.cellPaired;
+//    return true;
 
-    m_CellData[data.cellid].bpuPaired = data.bpuPaired;
-    m_CellData[data.cellid].cellPaired = data.cellPaired;
-    return true;
-}
-
-/*
- * Function     : CtrlMngrSetControlStatus
- * Description  : Set the shunt and the alarm status
- * Parameters   : CellData_t data
- * Returns      : None
- */
-void CtrlMngrSetControlStatus(CellData_t data){
-
-    m_CellData[data.cellid].controlAlarmStatus = data.controlAlarmStatus;
-    m_CellData[data.cellid].controlShuntStatus = data.controlShuntStatus;
-}
+///*
+// * Function     : CtrlMngrSetControlStatus
+// * Description  : Set the shunt and the alarm status
+// * Parameters   : CellData_t data
+// * Returns      : None
+// */
+//void CtrlMngrSetControlStatus(CellData_t data){
+//
+//    m_CellData[data.cellid].controlAlarmStatus = data.controlAlarmStatus;
+//    m_CellData[data.cellid].controlShuntStatus = data.controlShuntStatus;
+//}
 
 void CtrlMngrSetCellid(int cellid){
     m_CellData[cellid].cellid = cellid;

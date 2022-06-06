@@ -25,6 +25,8 @@
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
 
+#define MAX_FAILURE_COUNT                        5
+
 //#define FOR_TESTING                              0
 
 
@@ -505,7 +507,7 @@ static void CommandRequestData(void)
 {
     int param[3], outstring;
     char *xbuffer;
-    CellData_t cellData;
+    CellData_t *cellData;
 
 
     ESP_LOGD(PROCESS_COMMAND_TAG, "Received UPD command from msp430.");
@@ -522,30 +524,35 @@ static void CommandRequestData(void)
         return;
     }
 
-    cellData = CtrlMngrGetCellData(param[0]);
+    cellData = CtrlMngrGetCellData2(param[0]);
 
-    //process the param[1] and param[2]
-    cellData.controlAlarmStatus = param[1]; // TODO: Make this as a pointer.
-    cellData.controlShuntStatus = param[2];
-    CtrlMngrSetControlStatus(cellData);
-
-    //Retrieve the cell data requested and send it back to the msp430 chip
     outstring = 0;
     char *rpdResp = commandTable[RPD].commandCharacter;
 
-    outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
-            rpdResp,
-            cellData.cellid,
-            cellData.volt,
-            cellData.resistance,
-            cellData.current,
-            cellData.ntcRes,
-            cellData.NtcResistanceEXT,
-            cellData.ntcRes_B,
-            cellData.NtcResistanceEXT_B,
-            cellData.cellShuntStatus,
-            cellData.cellAlarmStatus,
-            cellData.cellSleepStatus );
+    if (cellData->cellActiveFailureCntr > MAX_FAILURE_COUNT)
+    {
+        ESP_LOGE(PROCESS_COMMAND_TAG,"Cell id: %d not responding for some time now.", cellData->cellid);
+        outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
+                rpdResp, cellData->cellid, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 );
+    }else{
+
+        cellData->controlAlarmStatus = param[1];
+        cellData->controlShuntStatus = param[2];
+
+        outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
+                rpdResp,
+                cellData->cellid,
+                cellData->volt,
+                cellData->resistance,
+                cellData->current,
+                cellData->ntcRes,
+                cellData->NtcResistanceEXT,
+                cellData->ntcRes_B,
+                cellData->NtcResistanceEXT_B,
+                cellData->cellShuntStatus,
+                cellData->cellAlarmStatus,
+                cellData->cellSleepStatus );
+    }
 
     ESP_LOGD(PROCESS_COMMAND_TAG, "xbuffer: %s",xbuffer);
 
@@ -561,7 +568,7 @@ static void CommandRequestData(void)
 static void CommandRequestCellData(void)
 {
     int param[1];
-    CellData_t cellData;
+    CellData_t *cellData;
 
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Requesting Cell Data.");
@@ -576,18 +583,31 @@ static void CommandRequestCellData(void)
                 CtrlMngrGetNumberCellsPaired());
     }
 
-    cellData = CtrlMngrGetCellData(param[0]);
-
-    //Retrieve the cell data requested and send it back to the requestor.
+    cellData = CtrlMngrGetCellData2(param[0]);
 
     char *command = commandTable[mCommandTableIndex].commandCharacter;
 
-    asprintf(&m_CommandResult,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
-            command, cellData.cellid, cellData.volt, cellData.ntcRes, cellData.ntcRes_B, cellData.NtcResistanceEXT,
-            cellData.NtcResistanceEXT_B, cellData.current, cellData.resistance, cellData.cellShuntStatus, cellData.cellAlarmStatus,
-            cellData.cellSleepStatus );
+    if (cellData->cellActiveFailureCntr > MAX_FAILURE_COUNT)
+    {
+        ESP_LOGE(PROCESS_COMMAND_TAG,"Cell id: %d not responding for some time now.", cellData->cellid);
+        asprintf(&m_CommandResult,"Cell id: %d not responding for some time now.", cellData->cellid);
 
-//    asprintf(&m_CommandResult, "%s", xbuffer);
+    }else{
+        asprintf(&m_CommandResult,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
+                command,
+                cellData->cellid,
+                cellData->volt,
+                cellData->resistance,
+                cellData->current,
+                cellData->ntcRes,
+                cellData->NtcResistanceEXT,
+                cellData->ntcRes_B,
+                cellData->NtcResistanceEXT_B,
+                cellData->cellShuntStatus,
+                cellData->cellAlarmStatus,
+                cellData->cellSleepStatus );
+    }
+
 }
 
 
