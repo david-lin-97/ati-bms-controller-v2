@@ -118,13 +118,13 @@ bool FlashRead(char* key, int32_t *value)
         }
         case ESP_ERR_NVS_NOT_FOUND:
         {
-            ESP_EARLY_LOGW( FLASH_TAG,"Value cannot be found in the flash memory. Try to initialize first the key: %s. \n\r",key, ESP_LOG_WARN );
+            ESP_EARLY_LOGW( FLASH_TAG,"Value not be found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_WARN );
             status = false;
             break;
         }
         default:{
             status = false;
-            ESP_EARLY_LOGW( FLASH_TAG,"Failed to read from the flash memory with key: %s. \n\r",key,ESP_LOG_WARN );
+            ESP_EARLY_LOGW( FLASH_TAG,"Failed to read from flash memory with key: %s. \n\r",key,ESP_LOG_WARN );
         }
     }
 

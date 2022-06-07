@@ -29,6 +29,8 @@
 
 uint8_t mac[6];
 char device_info[55] = "Socius Technology BCM V4 - Serial number: ";
+char *m_DeviceSerialNumber;
+char m_Serial[13];
 
 static const char *HTTP_TAG = "HTTP";
 
@@ -433,10 +435,11 @@ void http_init(void)
     ESP_ERROR_CHECK(esp_efuse_mac_get_default(mac));
     ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_WIFI_STA ));
     //ESP_LOGI(HTTP_TAG, "Mac Address: %02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-    char serial[13];
-    snprintf(serial, 13,"%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5] );
-    strcat(device_info, serial);
-    ESP_LOGI(HTTP_TAG, "Mac Address: %s", serial);
+
+    snprintf(m_Serial, 13,"%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5] );
+    m_DeviceSerialNumber = m_Serial;
+    strcat(device_info, m_Serial);
+    ESP_LOGI(HTTP_TAG, "Mac Address: %s", m_Serial);
 
     /* This helper function configures Wi-Fi or Ethernet, as selected in menuconfig.
      * Read "Establishing Wi-Fi or Ethernet Connection" section in
@@ -458,6 +461,11 @@ void http_init(void)
 
     /* Start the server for the first time */
     server = start_webserver();
+}
+
+char *GetDeviceSerialNumber()
+{
+    return m_DeviceSerialNumber;
 }
 
 

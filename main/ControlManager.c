@@ -12,6 +12,7 @@
 #include "esp_log.h"
 
 #include "ControlManager.h"
+#include "Http.h"
 
 ControlStatus_t m_ControlStatus;
 ControllerDeviceInfo_t m_device;
@@ -89,13 +90,13 @@ void CtrlMngrInit(){
 
     ESP_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
 
-    m_device.controlSerialNumber = 8888; //TODO: Retrieve from the device
-    if ( FlashRead( m_NVM_KeyString[NVM_DEVICE_SERIAL_NUMBER], &value ) == true )
-    {
-        m_NvmData[NVM_DEVICE_SERIAL_NUMBER] = value;
-        m_device.controlSerialNumber = m_NvmData[NVM_DEVICE_SERIAL_NUMBER];
-    }
-    ESP_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %d", m_device.controlSerialNumber);
+//    if ( FlashRead( m_NVM_KeyString[NVM_DEVICE_SERIAL_NUMBER], &value ) == true )
+//    {
+//        m_NvmData[NVM_DEVICE_SERIAL_NUMBER] = value;
+////        m_device.controlSerialNumber = m_NvmData[NVM_DEVICE_SERIAL_NUMBER];
+//    }
+
+//    ESP_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %s", m_device.controlSerialNumber);
 
 
     m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;
@@ -105,6 +106,11 @@ void CtrlMngrInit(){
 
     CtrlMngrUpdateCellObjects();
 
+}
+
+void CtrlMngrGetDeviceSrn(){
+    m_device.controlSerialNumber = GetDeviceSerialNumber();
+    ESP_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %s", m_device.controlSerialNumber);
 }
 
 /*
@@ -216,19 +222,19 @@ void CtrlMngrSetCellid(int cellid){
  * Parameters   :
  * Returns      :
  */
-ControllerDeviceInfo_t CtrlMngrGetControlInfo(){
-    return m_device;
-}
-
-/*
- * Function     :CtrlMngrSetControlInfo
- * Description  :
- * Parameters   :
- * Returns      :
- */
-void CtrlMngrSetControlInfo(ControllerDeviceInfo_t info){
-    m_device.controlSerialNumber = info.controlSerialNumber;
-}
+//ControllerDeviceInfo_t *CtrlMngrGetControlInfo(){
+//    return &m_device;
+//}
+//
+///*
+// * Function     :CtrlMngrSetControlInfo
+// * Description  :
+// * Parameters   :
+// * Returns      :
+// */
+//void CtrlMngrSetControlInfo(ControllerDeviceInfo_t info){
+//    m_device.controlSerialNumber = info.controlSerialNumber;
+//}
 
 /*
  * Function     :

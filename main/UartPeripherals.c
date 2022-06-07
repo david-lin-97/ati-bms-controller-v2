@@ -33,7 +33,7 @@
 static const int RX_BUF_SIZE = 1024;
 
 static const char *UART_CELL_TAG = "UART_CELL_TASK1";
-static const char *UART_BPU_TAG = "UART_BPU_TASK2";
+//static const char *UART_BPU_TAG = "UART_BPU_TASK2";
 
 void uartDeviceInit(void) {
 

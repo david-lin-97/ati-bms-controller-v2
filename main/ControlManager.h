@@ -34,7 +34,7 @@
 
 
 typedef struct{
-        uint16_t controlSerialNumber;            // bms control serial number
+        char     *controlSerialNumber;
         uint8_t  maximumAllowedPairedCells;
 }ControllerDeviceInfo_t;
 
@@ -48,6 +48,8 @@ typedef struct{
 
 void CtrlMngrInit();
 
+void CtrlMngrGetDeviceSrn();
+
 CellData_t CtrlMngrGetCellData( uint8_t cellid );
 CellData_t *CtrlMngrGetCellData2(uint8_t cellid);
 bool CtrlMngrSetCellData( CellData_t data );
@@ -55,8 +57,8 @@ bool CtrlMngrSetCellData( CellData_t data );
 void CtrlMngrUpdateCellObjects();
 void CtrlMngrUpdateEachCellObject(uint8_t cellid);
 
-ControllerDeviceInfo_t CtrlMngrGetControlInfo();
-void CtrlMngrSetControlInfo( ControllerDeviceInfo_t info );
+//ControllerDeviceInfo_t *CtrlMngrGetControlInfo();
+//void CtrlMngrSetControlInfo( ControllerDeviceInfo_t info );
 
 void CtrlMngrSetCellid( int cellid );
 

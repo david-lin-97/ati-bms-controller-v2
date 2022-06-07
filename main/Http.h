@@ -11,6 +11,7 @@
 #include "Connect.h"
 
 void http_init(void);
+char *GetDeviceSerialNumber();
 
 
 #endif /* MAIN_HTTP_H_ */
