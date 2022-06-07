@@ -36,11 +36,39 @@ static const char *PROCESS_COMMAND_TAG = "PROCESS COMMAND";
 static char mCommandLine[COMMAND_LENGTH+1];
 static unsigned mCommandLineIndex;
 static char *mParsePointer;
-static uint8_t mCommandTableIndex;
+//static uint8_t mCommandTableIndex;
 static uint8_t mRequestedCellId;
 //static char m_CommandTempStr[4] = { 0, 0, 0, 0 };
 
 
+static void CommandHelp(void);
+static void CommandReset(void);
+static void CommandResetRadio(void);
+static void CommandResetResponse(void);
+static void CommandDeviceInfo(void);
+static void CommandVersionInfo(void);
+static void CommandIdentifyFlash(void);
+static void CommandRequestData(void);
+static void CommandRequestCellData(void);
+static void CommandUpdResponse(void);
+static void CommandRequestParameter(void);
+static void CommandStartPair(void);
+static void CommandSerialNumber(void);
+static void CommandAddress(void);
+static void CommandChannel(void);
+static void CommandPairingRequest(void);
+static void CommandPairingResponse(void);
+static void CommandBroadCastPairReq(void);
+static void CommandBroadCastPairResp(void);
+static void CommandBroadCastPairingPaired(void);
+static void CommandChangeCellId(void);
+static void CommandChangeTotalCellsPaired();
+static void CommandAcknowledge(void);
+static void CommandUnknown(void);
+static void CommandNull(char *str);
+static void CommandFlashWrite(void);
+static void CommandFlashRead(void);
+static void CommandListPeers(void);
 
 typedef void (*TCommandHandler)(void);
 typedef struct {
@@ -236,11 +264,9 @@ static const TCommand commandTable[] = {
 
 bool SendPairingResp(uint8_t cellid)
 {
-
     char xbuffer[CELLBUFFERTRANSMITSIZE];
-    char * prp = commandTable[PRP].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", prp, cellid);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "prp %d\n\r", cellid);
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "SendPairingResp: %s", xbuffer);
     uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
@@ -259,9 +285,8 @@ bool SendBroadCastPairResp(uint8_t cellid)
 {
     int outString;
     char *xbuffer;
-    char *brp = "brp";
 
-    outString = asprintf(&xbuffer,"%s %d\n\r",brp, cellid );
+    outString = asprintf(&xbuffer,"brp %d\n\r", cellid );
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandSendPairResponse: %s", xbuffer);
     if ( !uartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) )
     {
@@ -294,16 +319,14 @@ bool SendBroadCastStartPair(void)
 static void CommandHelp(void)
 {
     ESP_LOGD(PROCESS_COMMAND_TAG, "Help command"); //just a print to indicate we have entered help
-    int outString;
 
     for (int i = 0; commandTable[i].commandCharacter != 0; i++)
     {
-        outString = 0;
         char xbuffer[CELLBUFFERTRANSMITSIZE];
         char *ptrStyle = " -> ";
 
         memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
-        outString = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %s %s \n\r",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
+        snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %s %s \n\r",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
 
         uartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
 
@@ -336,8 +359,7 @@ static void CommandReset(void)
         char *msg = "Requested reset of cellid";
         asprintf(&m_CommandResult, "%s %d\n\r", msg, param[0] );
 
-        char *command = "rst";
-        snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d\n\r",command, param[0] );
+        snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", param[0] );
         uartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
     }
 }
@@ -400,51 +422,38 @@ static void CommandDeviceInfo(void)
 
 }
 
+//TODO: Do we need to return the version via webservice?
+      //Are we returninig all version of all connected cell id?
 static void CommandVersionInfo(void)
 {
     int cellid;
-    int outstring;
     char *fwVer;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
-    char * ver = commandTable[VER].commandCharacter;
 
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
     if ( !GetIntArg(&(cellid) ) ){
         fwVer = CtrlMngrGetFwVer();
-        outstring = snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s\n\r", fwVer);
-        uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+        asprintf(&m_CommandResult,"ati-bms-control-module version: %s \n\r",fwVer);
    }else{
-       snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", ver, cellid);
+       snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "ver %d\n\r", cellid);
        uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
    }
 
-   char *msg = "Version\r\n";
-//   memset(m_CommandResult, NULL, 150);
-   asprintf(&m_CommandResult,"%s",msg);
 }
 
 static void CommandSerialNumber(void)
 {
     int param[1], outstring;
     char *xbuffer;
-    //CellData_t cellData;
-
-    char *msg = "srn";
 
     if ( !GetIntArg(&(param[0]) ) ) {
-//        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandSerialNumber parameter missing");
-        outstring = asprintf(&xbuffer,"%s\n\r",msg );
+        outstring = asprintf(&xbuffer,"srn\n\r");
         uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
-
     }else{
-        outstring = asprintf(&xbuffer,"%s %d\n\r",msg, param[0] );
-
+        outstring = asprintf(&xbuffer,"srn %d\n\r", param[0] );
         uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
     }
-
-
-
 }
 
 static void CommandAddress(void)
@@ -527,7 +536,7 @@ static void CommandRequestData(void)
     cellData = CtrlMngrGetCellData2(param[0]);
 
     outstring = 0;
-    char *rpdResp = commandTable[RPD].commandCharacter;
+    char *rpdResp = "rpd";
 
     if (cellData->cellActiveFailureCntr > MAX_FAILURE_COUNT)
     {
@@ -585,7 +594,7 @@ static void CommandRequestCellData(void)
 
     cellData = CtrlMngrGetCellData2(param[0]);
 
-    char *command = commandTable[mCommandTableIndex].commandCharacter;
+    char *command = "rpd";
 
     if (cellData->cellActiveFailureCntr > MAX_FAILURE_COUNT)
     {
@@ -715,8 +724,7 @@ static void CommandRequestParameter(void)
         return;
     }
 
-    char *rsp = commandTable[mCommandTableIndex].commandCharacter;
-    snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %d %d %d %d \n\r",rsp, cellId, configtype, param[0], param[1] );
+    snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", cellId, configtype, param[0], param[1] );
     uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
 
     // Resume retrieving data after setting the config param
@@ -852,18 +860,15 @@ static void CommandChangeCellId(void)
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandChangeCellId");
     int currentCellId;
     int newCellId;
-
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
 
     if ( !GetIntArg(&(currentCellId) ) || !GetIntArg(&(newCellId)) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
         return;
     }
 
-
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
-    char *ecc = commandTable[ECC].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d\n\r", ecc, currentCellId, newCellId);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "ecc %d %d\n\r", currentCellId, newCellId);
 
     uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
 
@@ -906,9 +911,7 @@ static void CommandUnknown(void)
 static void CommandNull(char *str)
 {
     ESP_LOGW(PROCESS_COMMAND_TAG, "Received invalid command  -> %s", str);
-//    memset(m_CommandResult, NULL, 150);
-    char *msg = "Unknown command\r\n";
-    asprintf(&m_CommandResult,"%s\n\r",msg);
+    asprintf(&m_CommandResult,"Unknown command\n\r");
     return;
 }
 
@@ -988,7 +991,7 @@ void ProcessCommandLine(char* commandLine)
     {
       resetParsing(commandLine);
       SkipField();  // Skip over command
-      mCommandTableIndex = i;
+//      mCommandTableIndex = i;
       (commandTable[i].handler)();
       return;
     }
@@ -1042,7 +1045,7 @@ void CommandCharacter(uint8_t c)
 void ProcessCommandInit(){
 	esp_log_level_set(PROCESS_COMMAND_TAG, ESP_LOG_INFO);
 	ESP_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandInit()" );
-	mCommandTableIndex =0;
+//	mCommandTableIndex =0;
 	mCommandLineIndex = 0;
 	mParsePointer = NULL;
 }
@@ -1065,24 +1068,15 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
         return false;
     }
     CellData_t cellData = CtrlMngrGetCellData(cellId);
-    char *upd = commandTable[UPD].commandCharacter;
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
-
-
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d %d %d\n\r",
-            upd,
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "upd %d %d %d\n\r",
             cellData.cellid,
             cellData.controlAlarmStatus,
             cellData.controlShuntStatus );
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Sending upd command to cell module: %s", xbuffer);
 
-//    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending upd command to cell module: %s %d %d %d",
-//            upd,
-//            cellData.cellid,
-//            cellData.controlAlarmStatus,
-//            cellData.controlShuntStatus);
 
     if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
     {
