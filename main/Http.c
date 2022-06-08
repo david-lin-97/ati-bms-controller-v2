@@ -27,10 +27,10 @@
 
 #define CELLBUFFERTRANSMITSIZE                   30
 
-uint8_t mac[6];
-char device_info[55] = "Socius Technology BCM V4 - Serial number: ";
-char *m_DeviceSerialNumber;
-char m_Serial[13];
+//uint8_t mac[6];
+char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
+//char *m_DeviceSerialNumber;
+//char m_Serial[13];
 
 static const char *HTTP_TAG = "HTTP";
 
@@ -200,7 +200,7 @@ static httpd_uri_t api = {
 static esp_err_t get_device_handler(httpd_req_t *req)
 {
     if (checkAuthentication(req) == ESP_OK) {
-        httpd_resp_send(req, device_info, strlen(device_info));
+        httpd_resp_send(req, m_DeviceInfo, strlen(m_DeviceInfo));
         return ESP_OK;
 
     } else {
@@ -384,6 +384,7 @@ static httpd_handle_t start_webserver(void)
 
     // Start the httpd server
     ESP_LOGI(HTTP_TAG, "Starting server on port: '%d'", config.server_port);
+    ESP_LOGI(HTTP_TAG, "MAC address: %s",CtrlMngrGetDeviceSrn() );
     if (httpd_start(&server, &config) == ESP_OK) {
         // Set URI handlers
         ESP_LOGI(HTTP_TAG, "Registering URI handler");
@@ -429,17 +430,12 @@ static void connect_handler(void* arg, esp_event_base_t event_base,
 void http_init(void)
 {
     static httpd_handle_t server = NULL;
+    char *pSerial = CtrlMngrGetDeviceSrn();
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
-    ESP_ERROR_CHECK(esp_efuse_mac_get_default(mac));
-    ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_WIFI_STA ));
-    //ESP_LOGI(HTTP_TAG, "Mac Address: %02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-    snprintf(m_Serial, 13,"%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5] );
-    m_DeviceSerialNumber = m_Serial;
-    strcat(device_info, m_Serial);
-    ESP_LOGI(HTTP_TAG, "Mac Address: %s", m_Serial);
+    strcat(m_DeviceInfo, pSerial);
 
     /* This helper function configures Wi-Fi or Ethernet, as selected in menuconfig.
      * Read "Establishing Wi-Fi or Ethernet Connection" section in
@@ -461,11 +457,6 @@ void http_init(void)
 
     /* Start the server for the first time */
     server = start_webserver();
-}
-
-char *GetDeviceSerialNumber()
-{
-    return m_DeviceSerialNumber;
 }
 
 

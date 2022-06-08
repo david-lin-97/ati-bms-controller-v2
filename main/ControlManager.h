@@ -48,7 +48,7 @@ typedef struct{
 
 void CtrlMngrInit();
 
-void CtrlMngrGetDeviceSrn();
+char *CtrlMngrGetDeviceSrn();
 
 CellData_t CtrlMngrGetCellData( uint8_t cellid );
 CellData_t *CtrlMngrGetCellData2(uint8_t cellid);

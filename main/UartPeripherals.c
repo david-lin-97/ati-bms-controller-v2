@@ -32,12 +32,12 @@
 
 static const int RX_BUF_SIZE = 1024;
 
-static const char *UART_CELL_TAG = "UART_CELL_TASK1";
+static const char *UART_TAG = "UART_TAG";
 //static const char *UART_BPU_TAG = "UART_BPU_TASK2";
 
 void uartDeviceInit(void) {
 
-    esp_log_level_set(UART_CELL_TAG, ESP_LOG_INFO);
+    esp_log_level_set(UART_TAG, ESP_LOG_INFO);
 
     const uart_config_t uart_config = {
         .baud_rate = 115200,
@@ -78,31 +78,31 @@ void UartPeripheralCell()
     const int rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, uartDataCell, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
 
     ptr = uartDataCell;
-    ESP_LOGD(UART_CELL_TAG, "Receive data from the STM32 uart peripheral: %c", (int)uartDataCell);
+    ESP_LOGD(UART_TAG, "Receive data from the STM32 uart peripheral: %c", (int)uartDataCell);
 
     uartDataCell[rxBytes] = 0;
 
     for ( int i = 0; i < rxBytes; i++ )
     {
-        ESP_LOGD(UART_CELL_TAG, "Reading CELL uart read bytes: *ptr -> %c", *ptr);
+        ESP_LOGD(UART_TAG, "Reading CELL uart read bytes: *ptr -> %c", *ptr);
         CommandCharacter(*ptr);
         ptr++;
     }
     uart_flush(UART_NUM_CELL_MODULES);
 }
 
-void UartPeripheralBpu()
+void UartPeripheralRadio()
 {
-    uint8_t uartDataBpu[RX_BUF_SIZE+1];
+    uint8_t uartDataRadio[RX_BUF_SIZE+1];
     uint8_t *ptr;
 
-    const int rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, uartDataBpu, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
+    const int rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, uartDataRadio, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
 
-    ptr = uartDataBpu;
+    ptr = uartDataRadio;
 
-    ESP_LOGD(UART_CELL_TAG, "Receive data from the MSP uart peripheral: %c", (int)uartDataBpu);
+    ESP_LOGD(UART_TAG, "Receive data from the MSP uart peripheral: %c", (int)uartDataRadio);
 
-    uartDataBpu[rxBytes] = 0;
+    uartDataRadio[rxBytes] = 0;
 
     for ( int i = 0; i < rxBytes; i++ )
     {
@@ -134,7 +134,7 @@ bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType
 
     if ( !uart_write_bytes(uartNum, (uint8_t*)sentMsg, size) ){
         ret = false;
-        ESP_LOGE(UART_CELL_TAG, "Failed to send the command in the UART line. Command message: %s",sentMsg);
+        ESP_LOGE(UART_TAG, "Failed to send the command in the UART line. Command message: %s",sentMsg);
     }else{
         ret = true;
     }

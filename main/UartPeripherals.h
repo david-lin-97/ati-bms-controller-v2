@@ -23,12 +23,10 @@ typedef enum{
 
 void uartDeviceInit();
 
-void UartPeripheralBpu();
+void UartPeripheralRadio();
 void UartPeripheralCell();
-
-void UartPeripheralDebugInit();
 void UartPeripheralDebug();
-void UartPeripheralDebugFree();
+
 
 bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType_t uartNum);
 

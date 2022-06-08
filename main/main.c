@@ -26,21 +26,21 @@ static void task2(void *arg)
 
     while (1)
     {
-        UartPeripheralBpu();
+        UartPeripheralRadio();
         vTaskDelay(300/portTICK_PERIOD_MS);
     }
 }
 
 static void task3(void *arg)
 {
-    UartPeripheralDebugInit();
+//    UartPeripheralDebugInit();
 
     while (1)
     {
-        UartPeripheralDebug();
+//        UartPeripheralDebug();
         vTaskDelay(portTICK_PERIOD_MS);
     }
-    UartPeripheralDebugFree();
+//    UartPeripheralDebugFree();
 
 }
 
@@ -53,16 +53,23 @@ static void task4(void *arg)
     }
 }
 
+static void task5(void *arg)
+{
+    http_init();
+    while (1)
+    {
+        vTaskDelay(500/portTICK_PERIOD_MS);
+    }
+}
+
 void app_main(void)
 {
     uartDeviceInit();
     CtrlMngrInit();
-    http_init();
-
-    CtrlMngrGetDeviceSrn();
 
     xTaskCreate(task1, "uart_cell", 1024*4, NULL, configMAX_PRIORITIES-2, NULL);
-    xTaskCreate(task2, "uart_bpu", 1024*4, NULL, configMAX_PRIORITIES-1, NULL);
-//    xTaskCreate(task3, "uart_debug", 1024*4, NULL, configMAX_PRIORITIES-3, NULL);
+    xTaskCreate(task2, "uart_radio", 1024*4, NULL, configMAX_PRIORITIES-1, NULL);
+    xTaskCreate(task3, "uart_bpu", 1024*4, NULL, configMAX_PRIORITIES-3, NULL);
     xTaskCreate(task4, "control_manager", 1024*4, NULL, configMAX_PRIORITIES, NULL);
+    xTaskCreate(task5, "http_manager", 1024*4, NULL, configMAX_PRIORITIES-4, NULL);
 }

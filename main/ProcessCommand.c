@@ -26,7 +26,7 @@
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
 
-#define MAX_FAILURE_COUNT                        5
+#define MAX_FAILURE_COUNT                        3
 
 //#define FOR_TESTING                              0
 
@@ -454,7 +454,7 @@ static void CommandRadioSetRfidAddress(void)
     int outstring;
     char *xbuffer;
 
-    outstring = asprintf(&xbuffer, "srn %s\n\r", GetDeviceSerialNumber());
+    outstring = asprintf(&xbuffer, "srn %s\n\r", CtrlMngrGetDeviceSrn());
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
@@ -545,29 +545,28 @@ static void CommandRequestData(void)
     if (cellData->cellActiveFailureCntr > MAX_FAILURE_COUNT)
     {
         ESP_LOGE(PROCESS_COMMAND_TAG,"Cell id: %d not responding for some time now.", cellData->cellid);
-        outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
-                rpdResp, cellData->cellid, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 );
-    }else{
-
-        cellData->controlAlarmStatus = param[1];
-        cellData->controlShuntStatus = param[2];
-
-        outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
-                rpdResp,
-                cellData->cellid,
-                cellData->volt,
-                cellData->resistance,
-                cellData->current,
-                cellData->ntcRes,
-                cellData->NtcResistanceEXT,
-                cellData->ntcRes_B,
-                cellData->NtcResistanceEXT_B,
-                cellData->cellShuntStatus,
-                cellData->cellAlarmStatus,
-                cellData->cellSleepStatus );
+        return;
     }
 
-    ESP_LOGD(PROCESS_COMMAND_TAG, "Sending: %s",xbuffer);
+    cellData->controlAlarmStatus = param[1];
+    cellData->controlShuntStatus = param[2];
+
+    outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
+            rpdResp,
+            cellData->cellid,
+            cellData->volt,
+            cellData->resistance,
+            cellData->current,
+            cellData->ntcRes,
+            cellData->NtcResistanceEXT,
+            cellData->ntcRes_B,
+            cellData->NtcResistanceEXT_B,
+            cellData->cellShuntStatus,
+            cellData->cellAlarmStatus,
+            cellData->cellSleepStatus );
+
+
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
@@ -670,7 +669,13 @@ static void CommandUpdResponse(void){
     cellData.cellAlarmStatus    = param[8]; // alarm status
     cellData.cellSleepStatus    = param[9]; // power control/sleep status
 
-    ESP_LOGD(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d",
+    if (cellData.cellid == 1){
+        //TODO: Get current measurement
+    }else{
+        cellData.current = -999;
+    }
+
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d %d",
         cellData.cellid,
         cellData.volt,
         cellData.ntcRes,
@@ -678,6 +683,7 @@ static void CommandUpdResponse(void){
         cellData.NtcResistanceEXT,
         cellData.NtcResistanceEXT_B,
         cellData.resistance,
+        cellData.current,
         cellData.cellShuntStatus,
         cellData.cellAlarmStatus,
         cellData.cellSleepStatus );

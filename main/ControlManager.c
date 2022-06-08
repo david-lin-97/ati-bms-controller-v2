@@ -22,6 +22,7 @@ static uint32_t m_totalCellsPaired;              // The total number or paired c
 static char *m_firmwareVer = "0.0.0.1";
 
 static int32_t m_NvmData[NVM_TOTAL_KEY];
+//static char *m_pMacAddress;
 
 
 
@@ -47,6 +48,25 @@ static bool loadFlashMemory()
     return true;
 
 }
+/*
+ * Function     : getMacAddress
+ * Description  : Gets the device mac address and store it to pMacAddress
+ * Parameters   : None
+ * Returns      : None
+ */
+static void getMacAddress()
+{
+    uint8_t mac[6];
+    char *pMacAddress;
+
+    ESP_ERROR_CHECK(esp_efuse_mac_get_default(mac));
+    ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_WIFI_STA ));
+
+    asprintf(&pMacAddress,"%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5] );
+    ESP_LOGI(CONTROL_MANAGER_TAG, "Mac Address: %s", pMacAddress);
+    m_device.controlSerialNumber = pMacAddress;
+
+}
 
 
 
@@ -70,8 +90,9 @@ void CtrlMngrInit(){
     CellDataProcessInit();
     PairingInit();
     BpuPairingProcessInit();
-
     loadFlashMemory();
+    getMacAddress();
+
 
     m_totalCellsPaired = REGISTERED_DEFAULT_CELLS;
 
@@ -81,12 +102,6 @@ void CtrlMngrInit(){
         m_NvmData[NVM_TOTAL_CELLSPAIRED] = value;
         m_totalCellsPaired = m_NvmData[NVM_TOTAL_CELLSPAIRED];
     }
-//    if ( m_NvmData[NVM_TOTAL_CELLSPAIRED] >= 1 )
-//    {
-//
-//    }else{
-//
-//    }
 
     ESP_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
 
@@ -108,9 +123,9 @@ void CtrlMngrInit(){
 
 }
 
-void CtrlMngrGetDeviceSrn(){
-    m_device.controlSerialNumber = GetDeviceSerialNumber();
-    ESP_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %s", m_device.controlSerialNumber);
+char *CtrlMngrGetDeviceSrn(){
+//    return m_pMacAddress;
+    return m_device.controlSerialNumber;
 }
 
 /*
