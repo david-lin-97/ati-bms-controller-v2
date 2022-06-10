@@ -27,6 +27,7 @@
 #define COMMAND_LENGTH                           80
 
 #define MAX_FAILURE_COUNT                        3
+#define MAX_FAILURE_COUNT_RESET                  6
 
 //#define FOR_TESTING                              0
 
@@ -54,8 +55,9 @@ static void CommandRequestCellData(void);
 static void CommandUpdResponse(void);
 static void CommandRequestParameter(void);
 static void CommandStartPair(void);
-static void CommandRadioSetRfidAddress(void);
-static void CommandRadioConfigureAddress(void);
+static void CommandRadioRfidAdrResp(void);
+//static void CommandRadioConfigAdr(void);
+static void CommandRadioConfigAdrRsp(void);
 static void CommandChannel(void);
 static void CommandPairingRequest(void);
 static void CommandPairingResponse(void);
@@ -63,7 +65,8 @@ static void CommandBroadCastPairReq(void);
 static void CommandBroadCastPairResp(void);
 static void CommandBroadCastPairingPaired(void);
 static void CommandChangeCellId(void);
-static void CommandChangeTotalCellsPaired();
+static void CommandChangeTotalCellsPaired(void);
+static void CommandReadFlash(void);
 static void CommandAcknowledge(void);
 static void CommandUnknown(void);
 static void CommandNull(char *str);
@@ -79,6 +82,10 @@ typedef struct {
 } TCommand;
 
 //static TCommandHandler autoCommandHandler = NULL;
+
+
+
+
 
 /*
  * Function     : GetArg
@@ -202,7 +209,39 @@ static bool GetU8ArrayArg(uint8_t *arg, uint8_t *length)
 	return true;
 }
 
-static bool checkPairingStatus()
+static void reorderEndianness(uint8_t *dest, uint8_t *src, int len)
+{
+    uint8_t *p;
+  p = dest;
+  for (int i = len-1; i >=0; i--) {
+    *p = src[i];
+    p++;
+  }
+}
+
+/*
+ * Function     : parseDeviceIdSet
+ * Description  : This is parsing the device Id without any cell id appended on it.
+ * Parameters   : deviceId
+ * Returns      : Bool
+ */
+static bool parseDeviceIdSet(uint64_t *deviceId)
+{
+    uint8_t buff[8];
+    uint8_t length = 0;
+
+    memset(deviceId, 0 ,8);
+    if (!GetU8ArrayArg(buff, &length) || (length == 0)) {
+        ESP_LOGE(PROCESS_COMMAND_TAG, "parseDeviceIdSet incorrect parameters" );
+        return false;
+    }
+
+    reorderEndianness((uint8_t *)deviceId, buff, length);
+    return true;
+}
+
+
+static bool isPairingDisabled()
 {
     DefPairingStates_e pairState;
     pairState = GetPairingStatus();
@@ -241,8 +280,10 @@ static const TCommand commandTable[] = {
     { "rcd",    CommandRequestCellData, "<id>" },
 	{ "rsp",    CommandRequestParameter, "<id> <flag> <hi> <lo> Set remote params" },
 	{ "pst",    CommandStartPair,  "Start Pair" },
-    { "srn",    CommandRadioSetRfidAddress,  "<id>" },
-    { "adr",    CommandRadioConfigureAddress,  "<id> <id> <id>" },
+    { "srn",    CommandRadioSetRfidAdr,  "<id>" },
+    { "rrn",    CommandRadioRfidAdrResp,  "1 or 0" },
+    { "adr",    CommandRadioConfigAdr,  "<id> <id> <id>" },
+    { "rad",    CommandRadioConfigAdrRsp,  "<id> <id> <id>" },
     { "chn",    CommandChannel,  "<chn no.>" },
 	{ "prq",    CommandPairingRequest, "Cell module pair request" },
 	{ "prp",    CommandPairingResponse, "supply id" },
@@ -252,6 +293,7 @@ static const TCommand commandTable[] = {
     // Engineering commands
 	{ "ecc",    CommandChangeCellId, "<target cell id> <new cell id>" },
 	{ "etp",    CommandChangeTotalCellsPaired, "<total cells paired>" },
+	{ "erf",    CommandReadFlash, "" },
 	// Engineering commands
 	{ "ack",    CommandAcknowledge,"none"},
 	{ "unk",    CommandUnknown,"none"},
@@ -444,27 +486,64 @@ static void CommandVersionInfo(void)
 }
 
 /*
- * Function     : CommandRadioSetRfidAddress
- * Description  : Gets the MAC address and write it to the msp430 chip as RFID address
+ * Function     : CommandRadioSetRfidAdr
+ * Description  : Sets the RFID Address to msp430
+ *              : srn command
  * Parameters   : None
  * Returns      : None
  */
-static void CommandRadioSetRfidAddress(void)
+void CommandRadioSetRfidAdr(void)
 {
     int outstring;
     char *xbuffer;
+    uint64_t deviceid;
 
-    outstring = asprintf(&xbuffer, "srn %s\n\r", CtrlMngrGetDeviceSrn());
-    uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    if(!parseDeviceIdSet(&deviceid)) {
+
+//        outstring = asprintf(&xbuffer, "srn %s\n\r", CtrlMngrGetDeviceSrn());
+        outstring = asprintf(&xbuffer, "srn 0000000000000009\n\r");
+
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Setting command %s to msp430.", xbuffer);
+
+        uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+
+        m_CommandResult = xbuffer;
+    }else{
+//        outstring = asprintf(&xbuffer, "srn %x\n\r", deviceid);
+    }
+}
+/*
+ * Function     : CommandRadioRfidAdrResp
+ * Description  : A response from the msp430 chip after setting the rfid address
+ *              : rrn command
+ * Parameters   : None
+ * Returns      : None
+ */
+static void CommandRadioRfidAdrResp(void)
+{
+    int result;
+
+    if (!GetIntArg(&result))
+    {
+        ESP_LOGE(PROCESS_COMMAND_TAG,"CommandRadioRfidAdrResp, invalid parameter");
+        return;
+    }
+
+    if ( result == 1 ){
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Setting of RFID Address completed.");
+        CtrlMngrWriteToFlash(NVM_DEVICE_SERIAL_NUMBER, 1);
+    }else{
+        ESP_LOGE(PROCESS_COMMAND_TAG,"Setting of RFID Address not correct. Try resending srn command again.");
+    }
 }
 
 /*
- * Function     : CommandRadioConfigureAddress
+ * Function     : ProcessCommandConfigureAddress
  * Description  : Configure the msp430 chips address by sending this command
  * Parameters   : None
  * Returns      : None
  */
-static void CommandRadioConfigureAddress(void)
+void CommandRadioConfigAdr(void)
 {
     int conveyor = 0;
     int position = 0;
@@ -474,12 +553,31 @@ static void CommandRadioConfigureAddress(void)
 
     if (!GetIntArg(&conveyor) || !GetIntArg(&position) || !GetIntArg(&frame)){
         // Retrieving the current radio rf address
-        outstring = asprintf(&xbuffer, "adr\n\r");
+        outstring = asprintf(&xbuffer, "adr %d %d %d\n\r",1, 0, 0 );
     }else{
         // Setting radio rf address
         outstring = asprintf(&xbuffer, "adr %d %d %d\n\r",conveyor, position, frame );
     }
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+}
+
+static void CommandRadioConfigAdrRsp(void)
+{
+    int result;
+
+    if (!GetIntArg(&result))
+    {
+        ESP_LOGE(PROCESS_COMMAND_TAG,"CommandRadioConfigAdrRsp, invalid parameter");
+        return;
+    }
+
+    if ( result == 1 ){
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Setting of config Address completed.");
+//        CtrlMngrWriteToFlash(NVM_DEVICE_SERIAL_NUMBER, 1);
+    }else{
+        ESP_LOGE(PROCESS_COMMAND_TAG,"Setting of config Address not correct. Try resending adr command again.");
+    }
+
 }
 
 /*
@@ -539,12 +637,21 @@ static void CommandRequestData(void)
 
     cellData = CtrlMngrGetCellData2(param[0]);
 
+    char xbuffer2[CELLBUFFERTRANSMITSIZE];
     outstring = 0;
     char *rpdResp = "rpd";
 
     if (cellData->cellActiveFailureCntr > MAX_FAILURE_COUNT)
     {
-        ESP_LOGE(PROCESS_COMMAND_TAG,"Cell id: %d not responding for some time now.", cellData->cellid);
+        ESP_LOGE(PROCESS_COMMAND_TAG,"Cell id: %d not responding on upd command for some time now.", cellData->cellid);
+
+        if (cellData->cellActiveFailureCntr == MAX_FAILURE_COUNT_RESET )
+        {
+            ESP_LOGW(PROCESS_COMMAND_TAG,"Resetting Cell id: %d.", cellData->cellid);
+            snprintf(xbuffer2,CELLBUFFERTRANSMITSIZE,"rst %d\n\r", cellData->cellid );
+            uartTransmitMessage((uint8_t *)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+        }
+
         return;
     }
 
@@ -566,7 +673,7 @@ static void CommandRequestData(void)
             cellData->cellSleepStatus );
 
 
-    ESP_LOGD(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
@@ -635,7 +742,8 @@ static void CommandUpdResponse(void){
     int param[num];
     CellData_t cellData;
 
-    if (!checkPairingStatus())
+    // return true if pairing status is disabled or complete
+    if (!isPairingDisabled())
     {
         //Ignore this response since the system is in pairing mode.
         return;
@@ -902,7 +1010,37 @@ static void CommandChangeTotalCellsPaired()
         return;
     }
 
-    CtrlMngrSetTotalPairedCells(newTotalPairedCells);
+//    CtrlMngrSetTotalPairedCells(newTotalPairedCells); //TODO: Can be deleted.
+    CtrlMngrWriteToFlash(NVM_TOTAL_CELLSPAIRED, newTotalPairedCells );
+}
+
+/*
+ * Function     : CommandReadFlash
+ * Description  : Reads the flash memory
+ * Parameters   : None
+ * Returns      : None
+ */
+static void CommandReadFlash(void)
+{
+    int32_t *nvm;
+    char *xbuffer;
+    char *temp = "Current value in flash memory. \n\r";
+
+    SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
+
+    LoadFlashMemory();
+    nvm = CtrlMangrGetNvmData();
+
+    for (int i = 0; i < NVM_TOTAL_KEY; i++)
+    {
+        asprintf(&xbuffer,"%s -> %d \r",m_NVM_KeyString[i],nvm[i]);
+        strcat(temp,xbuffer);
+    }
+
+    asprintf(&m_CommandResult, "%s",temp);
+
+    SetCellDataProcessStatus(GETCELLDATA_UPD);
+
 }
 
 static void CommandAcknowledge(void)
@@ -1071,7 +1209,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     mRequestedCellId = 0;
     mRequestedCellId = cellId; // To compare later that the requested cellid is the received data from the rpd.
 
-    if ( !checkPairingStatus() )
+    if ( !isPairingDisabled() )
     {
         //Do not send any upd command
         return false;
@@ -1096,6 +1234,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
 
     return true;
 }
+
 
 
 

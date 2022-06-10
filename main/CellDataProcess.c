@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include "CellDataProcess.h"
 
-#define CELL_DATA_WAITING_TIMEOUT                3
+#define CELL_DATA_WAITING_TIMEOUT                10
 
 DefGetCellDataStates_e m_GetCellDataStatus;
 uint8_t m_CellIdCounter;

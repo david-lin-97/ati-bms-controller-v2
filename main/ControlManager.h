@@ -69,8 +69,12 @@ void CtrlMngrLoop();
 
 bool CtrlMngrUpdateConfigParam (int type, int value1, int value2);
 
-void CtrlMngrSetTotalPairedCells(int32_t value);
+void CtrlMngrSetTotalPairedCells(int32_t value); //TODO: Can be deleted.
+void CtrlMngrWriteToFlash(NVM_KeyString_Index index, int32_t val );
 
 char *CtrlMngrGetFwVer();
+
+bool LoadFlashMemory();
+int32_t *CtrlMangrGetNvmData();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

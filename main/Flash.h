@@ -15,7 +15,7 @@ bool FlashRead(char* key, int32_t *value);
 
 
 
-enum NVM_KeyString_Index {
+typedef enum {
     // Key strings for Device Information
     NVM_TOTAL_CELLSPAIRED = 0,
     NVM_DEVICE_SERIAL_NUMBER,
@@ -30,21 +30,21 @@ enum NVM_KeyString_Index {
     NVM_CELL_SLEEP_VOLTAGE_THRESH,
     NVM_TOTAL_KEY
 
-};
+}NVM_KeyString_Index;
 
 static char* m_NVM_KeyString[] = {
 
     // Key strings for Device Information
-    "TtlCellPaired",
-    "DeviceSN",
+    "TtlCellPaired",                       // 0
+    "DeviceSN",                            // 1
     // Key string for Cell Configuration
-    "CellVoltMax",
-    "CellVoltMin",
-    "BalanceThresh",
-    "HighResistance",
-    "VoltHyst",
-    "NtcResHyst",
-    "SleepVoltThresh",
+    "CellVoltMax",                         // 2
+    "CellVoltMin",                         // 3
+    "BalanceThresh",                       // 4
+    "HighResistance",                      // 5
+    "VoltHyst",                            // 6
+    "NtcResHyst",                          // 7
+    "SleepVoltThresh",                     // 8
 };
 
 

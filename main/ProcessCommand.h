@@ -24,4 +24,10 @@ bool SendBroadCastPairResp(uint8_t cellid);
 bool SendPairingResp(uint8_t cellid);
 bool ProcessCommandGetCellUpdate(uint8_t cellId);
 bool SendBroadCastStartPair(void);
+
+//void ProcessCommandSetRfidAddress(char *rfidAddress);
+void CommandRadioSetRfidAdr(void);
+void CommandRadioConfigAdr(void);
+
+
 #endif /* MAIN_PROCESSCOMMAND_H_ */

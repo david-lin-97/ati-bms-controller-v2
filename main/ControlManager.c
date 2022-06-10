@@ -22,7 +22,7 @@ static uint32_t m_totalCellsPaired;              // The total number or paired c
 static char *m_firmwareVer = "0.0.0.1";
 
 static int32_t m_NvmData[NVM_TOTAL_KEY];
-//static char *m_pMacAddress;
+
 
 
 
@@ -35,19 +35,36 @@ static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
  * Parameters   :
  * Returns      :
  */
-static bool loadFlashMemory()
+bool LoadFlashMemory()
 {
     int32_t value;
 
     for (int i = 0; i < NVM_TOTAL_KEY; i++)
     {
-        FlashRead(m_NVM_KeyString[i], &value);
+        if (!FlashRead(m_NVM_KeyString[i], &value))
+        {
+            return false;
+        }
         m_NvmData[i] = value;
     }
 
     return true;
 
 }
+
+/*
+ * Function     :CtrlMangrGetNvmData
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
+int32_t *CtrlMangrGetNvmData()
+{
+    return m_NvmData;
+}
+
+
+
 /*
  * Function     : getMacAddress
  * Description  : Gets the device mac address and store it to pMacAddress
@@ -90,9 +107,8 @@ void CtrlMngrInit(){
     CellDataProcessInit();
     PairingInit();
     BpuPairingProcessInit();
-    loadFlashMemory();
+    LoadFlashMemory();
     getMacAddress();
-
 
     m_totalCellsPaired = REGISTERED_DEFAULT_CELLS;
 
@@ -105,15 +121,7 @@ void CtrlMngrInit(){
 
     ESP_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
 
-//    if ( FlashRead( m_NVM_KeyString[NVM_DEVICE_SERIAL_NUMBER], &value ) == true )
-//    {
-//        m_NvmData[NVM_DEVICE_SERIAL_NUMBER] = value;
-////        m_device.controlSerialNumber = m_NvmData[NVM_DEVICE_SERIAL_NUMBER];
-//    }
-
 //    ESP_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %s", m_device.controlSerialNumber);
-
-
     m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;
     m_ControlStatus.control_alarm_status = false;
     m_ControlStatus.control_shunt_status = false;
@@ -121,6 +129,14 @@ void CtrlMngrInit(){
 
     CtrlMngrUpdateCellObjects();
 
+//#ifdef test
+    if ( m_NvmData[NVM_DEVICE_SERIAL_NUMBER] == 0 )
+    {
+        ESP_LOGW(CONTROL_MANAGER_TAG, "Setting RFID Address to: %s", m_device.controlSerialNumber);
+        //Send srn command to msp430 chip to set the
+        CommandRadioSetRfidAdr();
+    }
+//#endif
 }
 
 char *CtrlMngrGetDeviceSrn(){
@@ -345,10 +361,17 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
 
 }
 
-void CtrlMngrSetTotalPairedCells(int32_t value)
+void CtrlMngrSetTotalPairedCells(int32_t value) //TODO: Can be deleted.
 {
     m_NvmData[NVM_TOTAL_CELLSPAIRED] = value;
     FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED],m_NvmData[NVM_TOTAL_CELLSPAIRED] );
+}
+
+void CtrlMngrWriteToFlash(NVM_KeyString_Index index, int32_t val )
+{
+    m_NvmData[index] = val;
+    ESP_LOGI(CONTROL_MANAGER_TAG,"flash key string: %s, %d\n\r",m_NVM_KeyString[index],m_NvmData[index] );
+    FlashWrite( m_NVM_KeyString[index],m_NvmData[index] );
 }
 
 /*
