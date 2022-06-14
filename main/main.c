@@ -17,7 +17,7 @@ static void task1(void *arg)
     while (1)
     {
         UartPeripheralCell();
-        vTaskDelay(300/portTICK_PERIOD_MS);
+        vTaskDelay(50/portTICK_PERIOD_MS);
     }
 }
 
@@ -27,7 +27,7 @@ static void task2(void *arg)
     while (1)
     {
         UartPeripheralRadio();
-        vTaskDelay(300/portTICK_PERIOD_MS);
+        vTaskDelay(50/portTICK_PERIOD_MS);
     }
 }
 
@@ -38,7 +38,7 @@ static void task3(void *arg)
     while (1)
     {
 //        UartPeripheralDebug();
-        vTaskDelay(portTICK_PERIOD_MS);
+        vTaskDelay(50/portTICK_PERIOD_MS);
     }
 //    UartPeripheralDebugFree();
 
@@ -49,7 +49,7 @@ static void task4(void *arg)
     while (1)
     {
         CtrlMngrLoop();
-        vTaskDelay(500/portTICK_PERIOD_MS);
+        vTaskDelay(100/portTICK_PERIOD_MS);
     }
 }
 
@@ -58,7 +58,7 @@ static void task5(void *arg)
     http_init();
     while (1)
     {
-        vTaskDelay(500/portTICK_PERIOD_MS);
+        vTaskDelay(100/portTICK_PERIOD_MS);
     }
 }
 

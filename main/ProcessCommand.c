@@ -16,6 +16,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <inttypes.h>
 
 #include "mscanf.h"
 #include "ProcessCommand.h"
@@ -232,7 +233,7 @@ static bool parseDeviceIdSet(uint64_t *deviceId)
 
     memset(deviceId, 0 ,8);
     if (!GetU8ArrayArg(buff, &length) || (length == 0)) {
-        ESP_LOGE(PROCESS_COMMAND_TAG, "parseDeviceIdSet incorrect parameters" );
+        ESP_LOGW(PROCESS_COMMAND_TAG, "srn no parameter. Get the mac address from the esp32" );
         return false;
     }
 
@@ -488,7 +489,8 @@ static void CommandVersionInfo(void)
 /*
  * Function     : CommandRadioSetRfidAdr
  * Description  : Sets the RFID Address to msp430
- *              : srn command
+ *              : srn command.
+ *              : Wait for the rrn response from the msp430 chip to complete the settings.
  * Parameters   : None
  * Returns      : None
  */
@@ -500,17 +502,19 @@ void CommandRadioSetRfidAdr(void)
 
     if(!parseDeviceIdSet(&deviceid)) {
 
-//        outstring = asprintf(&xbuffer, "srn %s\n\r", CtrlMngrGetDeviceSrn());
-        outstring = asprintf(&xbuffer, "srn 0000000000000009\n\r");
+        outstring = asprintf(&xbuffer, "srn %s\n\r", CtrlMngrGetDeviceSrn());
+//        outstring = asprintf(&xbuffer, "srn 0000000000000009\n\r");
 
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Setting command %s to msp430.", xbuffer);
-
-        uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
-
-        m_CommandResult = xbuffer;
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Setting mac address as the rf id.");
+//        uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+//        m_CommandResult = xbuffer;
     }else{
-//        outstring = asprintf(&xbuffer, "srn %x\n\r", deviceid);
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Setting rfid address.");
+        outstring = asprintf(&xbuffer,"srn %"PRId64"\n\r",deviceid);
     }
+
+    uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    m_CommandResult = xbuffer;
 }
 /*
  * Function     : CommandRadioRfidAdrResp
