@@ -7,7 +7,7 @@
 
 #include "BpuPairingProcess.h"
 
-#define BPU_BROADCAST_PAIR_REQ_TIMEOUT           30
+#define BPU_BROADCAST_PAIR_REQ_TIMEOUT           120
 
 static const char *BPU_PAIRING_PROCESS_TAG = "BPU PAIRING PROCESS";
 Def_Bpu_PairingStates_e m_BpuPairingState;

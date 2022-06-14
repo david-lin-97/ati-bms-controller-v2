@@ -8,7 +8,7 @@
 #include "esp_log.h"
 #include "PairingProcess.h"
 
-#define PAIRING_REQ_TIMEOUT                      20 //sec
+#define PAIRING_REQ_TIMEOUT                      80
 
 
 
