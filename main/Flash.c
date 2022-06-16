@@ -70,7 +70,7 @@ bool FlashWrite(char* key, int32_t value)
     bool status = true;
 
     if ( !checkKeyLength(key) ){
-        ESP_EARLY_LOGW(FLASH_TAG,"Key string length is invalid.\n",ESP_LOG_WARN);
+        ESP_EARLY_LOGE(FLASH_TAG,"Key string length is invalid.\n",ESP_LOG_WARN);
         return false;
     }
 

@@ -14,9 +14,10 @@
 #include "ControlManager.h"
 #include "Http.h"
 
-ControlStatus_t m_ControlStatus;
-ControllerDeviceInfo_t m_device;
-CellData_t m_CellData[REGRISTERED_CELLS_MAX];
+static ControlStatus_t m_ControlStatus; //TODO: Do we need it still????
+static ControllerDeviceInfo_t m_device;
+static CellData_t m_CellData[REGRISTERED_CELLS_MAX];
+static CellConfigParam_t m_configParam;
 
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static char *m_firmwareVer = "0.0.0.1";
@@ -85,8 +86,13 @@ static void getMacAddress()
 
 }
 
-
-
+static uint16_t getCurrentMeasurement()
+{
+    uint16_t val;
+    //TODO: Compute for the current measurement
+    val = 0;
+    return val;
+}
 
 
 /*
@@ -205,11 +211,9 @@ bool CtrlMngrSetCellData(CellData_t data){
     m_CellData[data.cellid].resistance         = data.resistance;
     m_CellData[data.cellid].NtcResistanceEXT   = data.NtcResistanceEXT;
     m_CellData[data.cellid].NtcResistanceEXT_B = data.NtcResistanceEXT_B;
-    if ( data.cellid == 0 ){
-        m_CellData[data.cellid].current            = data.current;           // Current value will only be appended at the first cell module.
-    }else{
-        m_CellData[data.cellid].current            = 0;
-    }
+
+    // Current value will only be appended at the first cell module.
+    m_CellData[data.cellid].current = m_CellData[data.cellid].cellid == 1 ? getCurrentMeasurement() : -999;
 
     m_CellData[data.cellid].cellShuntStatus        = data.cellShuntStatus;
     m_CellData[data.cellid].cellAlarmStatus        = data.cellAlarmStatus;
@@ -219,59 +223,22 @@ bool CtrlMngrSetCellData(CellData_t data){
     return true;
 }
 
+
 /*
- * Function     : CtrlMngrSetCellData
- * Description  : Cell data requested from the cell id
- * Parameters   : CellData_t data
- * Returns      : true / false
+ * Function     : CtrlMngrSetCellid
+ * Description  : sets the cell id for the m_CellData array
+ * Parameters   : cellid
+ * Returns      : None
  */
-//bool CtrlMngrSetCellPairStatus(CellData_t data){
-//
-//    m_CellData[data.cellid].bpuPaired = data.bpuPaired;
-//    m_CellData[data.cellid].cellPaired = data.cellPaired;
-//    return true;
-
-///*
-// * Function     : CtrlMngrSetControlStatus
-// * Description  : Set the shunt and the alarm status
-// * Parameters   : CellData_t data
-// * Returns      : None
-// */
-//void CtrlMngrSetControlStatus(CellData_t data){
-//
-//    m_CellData[data.cellid].controlAlarmStatus = data.controlAlarmStatus;
-//    m_CellData[data.cellid].controlShuntStatus = data.controlShuntStatus;
-//}
-
 void CtrlMngrSetCellid(int cellid){
     m_CellData[cellid].cellid = cellid;
 }
 
 /*
- * Function     :CtrlMngrGetControlInfo
- * Description  :
- * Parameters   :
- * Returns      :
- */
-//ControllerDeviceInfo_t *CtrlMngrGetControlInfo(){
-//    return &m_device;
-//}
-//
-///*
-// * Function     :CtrlMngrSetControlInfo
-// * Description  :
-// * Parameters   :
-// * Returns      :
-// */
-//void CtrlMngrSetControlInfo(ControllerDeviceInfo_t info){
-//    m_device.controlSerialNumber = info.controlSerialNumber;
-//}
-
-/*
- * Function     :
- * Description  :
- * Parameters   :
- * Returns      :
+ * Function     : CtrlMngrSetNumberCellsPaired
+ * Description  : stores the total number of cells paired in the controller
+ * Parameters   : number of cells paired
+ * Returns      : None
  */
 void CtrlMngrSetNumberCellsPaired(uint8_t num)
 {
@@ -279,10 +246,10 @@ void CtrlMngrSetNumberCellsPaired(uint8_t num)
 }
 
 /*
- * Function     :
- * Description  :
- * Parameters   :
- * Returns      :
+ * Function     : CtrlMngrGetNumberCellsPaired
+ * Description  : Retrieves the number of cell paired in the controller
+ * Parameters   : None
+ * Returns      : Number of cells paired in the controller
  */
 uint8_t CtrlMngrGetNumberCellsPaired(){
     return m_totalCellsPaired;
@@ -296,21 +263,22 @@ uint8_t CtrlMngrGetNumberCellsPaired(){
  */
 bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
 {
+    bool ret = true;
 
     switch(type)
     {
 //    case CELL_CFG_BALANCE_THRESHOLD:
     case BMS_CTRL_CFG_CELL_VOLT:
         m_NvmData[NVM_CELL_BALANCE_THRESHOLD] = value1;
-        FlashWrite( m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD], m_NvmData[NVM_CELL_BALANCE_THRESHOLD] );
+        ret = FlashWrite( m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD], m_NvmData[NVM_CELL_BALANCE_THRESHOLD] );
         break;
 
 //    case CELL_CFG_VOLT_MIN_MAX:
     case BMS_CTRL_CFG_CRTL_VOLT:
         m_NvmData[NVM_CELL_VOLT_MAX] = value1;
         m_NvmData[NVM_CELL_VOLT_MIN] = value2;
-        FlashWrite( m_NVM_KeyString[NVM_CELL_VOLT_MAX], m_NvmData[NVM_CELL_VOLT_MAX] );
-        FlashWrite( m_NVM_KeyString[NVM_CELL_VOLT_MIN], m_NvmData[NVM_CELL_VOLT_MIN] );
+        ret = FlashWrite( m_NVM_KeyString[NVM_CELL_VOLT_MAX], m_NvmData[NVM_CELL_VOLT_MAX] );
+        ret = FlashWrite( m_NVM_KeyString[NVM_CELL_VOLT_MIN], m_NvmData[NVM_CELL_VOLT_MIN] );
         break;
 
 //    case CELL_CFG_SHUNT_MANAGE:
@@ -326,38 +294,37 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
 //    case CELL_CFG_HIGH_RESISTANCE:
     case BMS_CTRL_CFG_CELL_RES:
         m_NvmData[NVM_CELL_HIGH_RESISTANCE] = value1;
-        FlashWrite( m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE], m_NvmData[NVM_CELL_HIGH_RESISTANCE] );
+        ret = FlashWrite( m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE], m_NvmData[NVM_CELL_HIGH_RESISTANCE] );
         break;
 
 //    case CELL_CFG_VOLT_HYST:
     case BMS_CTRL_CFG_VOLT_HYST:
         m_NvmData[NVM_CELL_VOLT_HYST] = value1;
-        FlashWrite( m_NVM_KeyString[NVM_CELL_VOLT_HYST], m_NvmData[NVM_CELL_VOLT_HYST] );
+        ret = FlashWrite( m_NVM_KeyString[NVM_CELL_VOLT_HYST], m_NvmData[NVM_CELL_VOLT_HYST] );
         break;
 
 //    case CELL_CFG_NTC_HYST:
     case BMS_CTRL_CFG_NTC_HYST:
         m_NvmData[NVM_CELL_RESISTANCE_HYST] = value1;
-        FlashWrite( m_NVM_KeyString[NVM_CELL_RESISTANCE_HYST], m_NvmData[NVM_CELL_RESISTANCE_HYST] );
+        ret = FlashWrite( m_NVM_KeyString[NVM_CELL_RESISTANCE_HYST], m_NvmData[NVM_CELL_RESISTANCE_HYST] );
         break;
 
 //    case CELL_CFG_SLEEP_VOLTAGE_THRESH:
     case BMS_CTRL_CFG_LOW_BATT:
         m_NvmData[NVM_CELL_SLEEP_VOLTAGE_THRESH] = value1;
-        FlashWrite( m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH], m_NvmData[NVM_CELL_SLEEP_VOLTAGE_THRESH] );
+        ret = FlashWrite( m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH], m_NvmData[NVM_CELL_SLEEP_VOLTAGE_THRESH] );
         break;
 
     case BMS_CTRL_CFG_LINK_IDLE:
         //TODO
         break;
     default:
-        ESP_LOGW(CONTROL_MANAGER_TAG, "Invalid config type, %d ",type );
-        return false;
+        ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid config type, %d ",type );
+        ret = false;
     break;
     }
 
-    ESP_LOGI(CONTROL_MANAGER_TAG,"Device configuration update done" );
-    return true;
+    return ret;
 
 }
 

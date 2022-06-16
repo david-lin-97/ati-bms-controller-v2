@@ -102,7 +102,6 @@ void CellDataProcessLoop()
 
     case GETCELLDATA_RECEIVED:
         ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Received data of cell id: %d ",m_CellIdCounter);
-        ESP_GREEN_TOGGLE();
 
         // Resets the failure counter when control module receives data from the cell module being requested.
         CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr = 0;

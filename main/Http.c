@@ -148,6 +148,7 @@ static esp_err_t post_handler(httpd_req_t *req)
                 char param1[5];
                 char param2[5];
                 char param3[5];
+                char param4[5];
                 /* Get value of expected key from query string */
                 if (httpd_query_key_value(querybuf, "command", command, sizeof(command)) == ESP_OK)
                 {
@@ -171,8 +172,14 @@ static esp_err_t post_handler(httpd_req_t *req)
                 } else {
                     param3[0] = NULL;
                 }
+                if (httpd_query_key_value(querybuf, "param4", param4, sizeof(param4)) == ESP_OK)
+                {
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 4 = %s", param4);
+                } else {
+                    param4[0] = NULL;
+                }
 
-                int count = asprintf(&commandLine,"%s %s %s %s\r\n", command, param1, param2, param3);
+                int count = asprintf(&commandLine,"%s %s %s %s %s \r\n", command, param1, param2, param3, param4);
                 ESP_LOGI(HTTP_TAG, "CommandLine = %s", commandLine);
                 ESP_LOGI(HTTP_TAG, "count = %d", count);
                 ProcessCommandLine(commandLine);

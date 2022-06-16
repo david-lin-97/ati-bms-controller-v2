@@ -11,6 +11,15 @@
 #include <stdio.h>
 #include <stdbool.h>
 
+typedef enum
+{
+    BPU_STATE_DISCHARGING = 0,
+    BPU_STATE_CHARGING,
+    BPU_STATE_CHARGED,
+    BPU_STATE_DISCONNECTED,
+    BPU_STATE_TOTAL
+}BpuState_e;
+
 typedef struct{
         uint8_t cellid;
         uint16_t volt;
@@ -24,9 +33,10 @@ typedef struct{
         bool cellAlarmStatus;
         bool cellShuntStatus;
         bool cellSleepStatus;
-        bool controlAlarmStatus;
-        bool controlShuntStatus;
-        bool controlSleepStatus;
+        BpuState_e bpuStatus;
+//        bool controlAlarmStatus;
+        bool shuntStatus;
+        bool sleepStatus;
         bool cellPaired;
         bool bpuPaired;
 }CellData_t;

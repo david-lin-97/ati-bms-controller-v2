@@ -565,6 +565,12 @@ void CommandRadioConfigAdr(void)
     uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
+/*
+ * Function     : CommandRadioConfigAdrRsp
+ * Description  : rad command. a response command from adr
+ * Parameters   : None
+ * Returns      : None
+ */
 static void CommandRadioConfigAdrRsp(void)
 {
     int result;
@@ -639,6 +645,12 @@ static void CommandRequestData(void)
         return;
     }
 
+    if ( (uint8_t)param[1] >= BPU_STATE_TOTAL )
+    {
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Invalid BPU STATE received. actual bpu state: %d. Expected val: 0 to 3", param[1]);
+        return;
+    }
+
     cellData = CtrlMngrGetCellData2(param[0]);
 
     char xbuffer2[CELLBUFFERTRANSMITSIZE];
@@ -659,8 +671,8 @@ static void CommandRequestData(void)
         return;
     }
 
-    cellData->controlAlarmStatus = param[1];
-    cellData->controlShuntStatus = param[2];
+    cellData->bpuStatus = param[1];
+    cellData->shuntStatus = param[2];
 
     outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d \n\r",
             rpdResp,
@@ -781,13 +793,9 @@ static void CommandUpdResponse(void){
     cellData.cellAlarmStatus    = param[8]; // alarm status
     cellData.cellSleepStatus    = param[9]; // power control/sleep status
 
-    if (cellData.cellid == 1){
-        //TODO: Get current measurement
-    }else{
-        cellData.current = -999;
-    }
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d %d",
+
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d",
         cellData.cellid,
         cellData.volt,
         cellData.ntcRes,
@@ -795,7 +803,6 @@ static void CommandUpdResponse(void){
         cellData.NtcResistanceEXT,
         cellData.NtcResistanceEXT_B,
         cellData.resistance,
-        cellData.current,
         cellData.cellShuntStatus,
         cellData.cellAlarmStatus,
         cellData.cellSleepStatus );
@@ -841,13 +848,15 @@ static void CommandRequestParameter(void)
 
     if ( !CtrlMngrUpdateConfigParam(configtype, param[0], param[1]) )
     {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to update config parameter");
-        return;
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory for cell id: %d ",configtype, cellId);
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Will still proceed to update the cell modules");
+//        return;
     }
 
     snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", cellId, configtype, param[0], param[1] );
     uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
 
+    asprintf(&m_CommandResult,"%s",xbuffer);
     // Resume retrieving data after setting the config param
     SetCellDataProcessStatus(GETCELLDATA_UPD);
 }
@@ -1014,7 +1023,6 @@ static void CommandChangeTotalCellsPaired()
         return;
     }
 
-//    CtrlMngrSetTotalPairedCells(newTotalPairedCells); //TODO: Can be deleted.
     CtrlMngrWriteToFlash(NVM_TOTAL_CELLSPAIRED, newTotalPairedCells );
 }
 
@@ -1223,13 +1231,13 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
 
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "upd %d %d %d\n\r",
             cellData.cellid,
-            cellData.controlAlarmStatus,
-            cellData.controlShuntStatus );
+            cellData.bpuStatus,
+            cellData.shuntStatus );
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Send upd to cell module: upd %d %d %d",
             cellData.cellid,
-            cellData.controlAlarmStatus,
-            cellData.controlShuntStatus);
+            cellData.bpuStatus,
+            cellData.shuntStatus);
 
     if ( !uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
     {

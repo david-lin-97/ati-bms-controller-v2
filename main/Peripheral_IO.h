@@ -28,10 +28,11 @@
 
 #define ESP_GREEN_LOW()                          gpio_set_level(GPIO_ESP_GREEN, LOW)
 #define ESP_GREEN_HIGH()                         gpio_set_level(GPIO_ESP_GREEN, HIGH)
-#define ESP_GREEN_TOGGLE()                       do { (gpio_set_level(GPIO_ESP_GREEN, HIGH)); (vTaskDelay(100/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_GREEN, LOW)); } while (0)
+#define ESP_GREEN_TOGGLE()                       do { (gpio_set_level(GPIO_ESP_GREEN, HIGH)); (vTaskDelay(1000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_GREEN, LOW)); } while (0)
 
 #define ESP_RED_LOW()                            gpio_set_level(GPIO_ESP_RED, LOW)
 #define ESP_RED_HIGH()                           gpio_set_level(GPIO_ESP_RED, HIGH)
+#define ESP_RED_TOGGLE()                         do { (gpio_set_level(GPIO_ESP_RED, HIGH)); (vTaskDelay(2000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_RED, LOW)); } while (0)
 
 
 void GpioInit();
