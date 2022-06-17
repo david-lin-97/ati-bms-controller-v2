@@ -22,7 +22,7 @@
 #include "ProcessCommand.h"
 #include "Http.h"
 
-#define CELLBUFFERTRANSMITSIZE                   30
+#define CELLBUFFERTRANSMITSIZE                   35 // DON'T CHANGE THIS!!! Changing this needs to change in STM32 as well. under main.h line 134
 #define HELPSIZE                                 200
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
@@ -828,6 +828,7 @@ static void CommandRequestParameter(void)
     int configtype;
     int param[2];
     char xbuffer[CELLBUFFERTRANSMITSIZE];
+    CellConfigParam_t configParam;
 
     if ( !GetIntArg(&(cellId) ) || !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestParameter, Invalid parameters");
@@ -840,23 +841,72 @@ static void CommandRequestParameter(void)
         return;
     }
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Updating configuration parameter.");
+    if (cellId != 1){
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Ignoring command");
+        return;
+    }
+
+
 
     // Suspend retrieving data from the cell module when updating config param
     SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
-
 
     if ( !CtrlMngrUpdateConfigParam(configtype, param[0], param[1]) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory for cell id: %d ",configtype, cellId);
         ESP_LOGW(PROCESS_COMMAND_TAG, "Will still proceed to update the cell modules");
-//        return;
+        return;
     }
 
-    snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", cellId, configtype, param[0], param[1] );
-    uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    if (cellId == 1 && configtype == BMS_CTRL_CFG_LINK_IDLE)
+    {
+        configParam = CtrlMngrGetConfigParam();
 
-    asprintf(&m_CommandResult,"%s",xbuffer);
+        for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
+        {
+            ESP_LOGI(PROCESS_COMMAND_TAG, "Updating configuration parameter.");
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d\n\r", y, BMS_CTRL_CFG_CELL_VOLT, configParam.maxCellVoltage, configParam.minCellVoltage );
+            uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(10/portTICK_PERIOD_MS);
+
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CTRL_CFG_CRTL_VOLT, configParam.cellBalanceThreshold, 0 );
+            uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(10/portTICK_PERIOD_MS);
+
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CTRL_CFG_NTC_RES, configParam.maxNtcRes, configParam.minNtcRes );
+            uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(10/portTICK_PERIOD_MS);
+
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CTRL_CFG_SHNT_RTC, configParam.shuntTemperatureHighVoltage, 0 );
+            uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(10/portTICK_PERIOD_MS);
+
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CTRL_CFG_CELL_RES, configParam.highCellRes, 0 );
+            uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(10/portTICK_PERIOD_MS);
+
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CTRL_CFG_VOLT_HYST, configParam.cellVoltHyst, configParam.cellVoltHyst );
+            uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(10/portTICK_PERIOD_MS);
+
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CTRL_CFG_NTC_HYST, configParam.NtcResHyst, configParam.NtcResHyst );
+            uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(10/portTICK_PERIOD_MS);
+
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CTRL_CFG_LOW_BATT, configParam.sleepVoltageThreshold, 0 );
+            uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(10/portTICK_PERIOD_MS);
+        }
+    }
+
     // Resume retrieving data after setting the config param
     SetCellDataProcessStatus(GETCELLDATA_UPD);
 }

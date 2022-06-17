@@ -64,6 +64,7 @@ void CtrlMngrSetCellid( int cellid );
 
 void CtrlMngrSetNumberCellsPaired(uint8_t num);
 uint8_t CtrlMngrGetNumberCellsPaired();
+CellConfigParam_t CtrlMngrGetConfigParam();
 
 void CtrlMngrLoop();
 
