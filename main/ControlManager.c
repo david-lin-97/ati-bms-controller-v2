@@ -151,9 +151,9 @@ char *CtrlMngrGetDeviceSrn(){
 }
 
 
-CellConfigParam_t CtrlMngrGetConfigParam()
+CellConfigParam_t *CtrlMngrGetConfigParam()
 {
-    return m_configParam;
+    return &m_configParam;
 }
 
 /*
@@ -282,6 +282,8 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
     }
     case BMS_CTRL_CFG_CRTL_VOLT:
 
+        m_configParam.maxCellBalanceThreshold = value1;
+        m_configParam.minCellBalanceThreshold = value2;
         break;
 
     case BMS_CTRL_CFG_NTC_RES:
@@ -290,13 +292,14 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
         break;
 
     case BMS_CTRL_CFG_SHNT_RTC:
-        m_configParam.shuntTemperatureHighVoltage = value1;
+        m_configParam.maxShuntNtc = value1;
+        m_configParam.minShuntNtc = value2;
 
         //TODO
         break;
 
     case BMS_CTRL_CFG_CELL_RES:
-        m_configParam.highCellRes = value1;
+        m_configParam.maxCellRes = value1;
         break;
 
     case BMS_CTRL_CFG_VOLT_HYST:

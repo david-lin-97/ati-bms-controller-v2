@@ -72,15 +72,19 @@ typedef struct __attribute__((__packed__))
 {
    uint16_t maxCellVoltage;
    uint16_t minCellVoltage;
-   uint16_t sleepVoltageThreshold;
-   uint16_t cellBalanceThreshold;
+   uint16_t maxCellBalanceThreshold;
+   uint16_t minCellBalanceThreshold;
    uint16_t maxNtcRes;
    uint16_t minNtcRes;
-   uint16_t shuntTemperatureHighVoltage;
-   uint16_t NtcResHyst;
+   uint16_t maxShuntNtc;                           //20
+   uint16_t minShuntNtc;                           //20
    uint16_t cellVoltHyst;
+   uint16_t NtcResHyst;
+   uint16_t sleepVoltageThreshold;
+
+   uint16_t maxShuntVoltage;
    uint16_t NtcResOffset;
-   uint16_t highCellRes;
+   uint16_t maxCellRes;
    uint16_t reserved1;
    uint16_t reserved2;
    uint16_t reserved3;
