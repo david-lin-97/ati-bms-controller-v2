@@ -52,7 +52,7 @@ char *CtrlMngrGetDeviceSrn();
 
 CellData_t CtrlMngrGetCellData( uint8_t cellid );
 CellData_t *CtrlMngrGetCellData2(uint8_t cellid);
-bool CtrlMngrSetCellData( CellData_t data );
+//bool CtrlMngrSetCellData( CellData_t data );
 
 void CtrlMngrUpdateCellObjects();
 void CtrlMngrUpdateEachCellObject(uint8_t cellid);

@@ -13,6 +13,7 @@
 
 #include "ControlManager.h"
 #include "Http.h"
+#include "Adc.h"
 
 static ControlStatus_t m_ControlStatus; //TODO: Do we need it still????
 static ControllerDeviceInfo_t m_device;
@@ -85,15 +86,6 @@ static void getMacAddress()
     m_device.controlSerialNumber = pMacAddress;
 
 }
-
-static uint16_t getCurrentMeasurement()
-{
-    uint16_t val;
-    //TODO: Compute for the current measurement
-    val = 0;
-    return val;
-}
-
 
 /*
  * Function     :CtrlMngrInit
@@ -202,33 +194,6 @@ CellData_t *CtrlMngrGetCellData2(uint8_t cellid){
     return &m_CellData[cellid];
 }
 
-/*
- * Function     : CtrlMngrSetCellData
- * Description  : Cell data requested from the cell id
- * Parameters   : CellData_t data
- * Returns      : true / false
- */
-bool CtrlMngrSetCellData(CellData_t data){
-
-
-    m_CellData[data.cellid].volt               = data.volt;
-    m_CellData[data.cellid].ntcRes             = data.ntcRes;
-    m_CellData[data.cellid].ntcRes_B           = data.ntcRes_B;
-    m_CellData[data.cellid].resistance         = data.resistance;
-    m_CellData[data.cellid].NtcResistanceEXT   = data.NtcResistanceEXT;
-    m_CellData[data.cellid].NtcResistanceEXT_B = data.NtcResistanceEXT_B;
-
-    // Current value will only be appended at the first cell module.
-    m_CellData[data.cellid].current = m_CellData[data.cellid].cellid == 1 ? getCurrentMeasurement() : -999;
-
-    m_CellData[data.cellid].cellShuntStatus        = data.cellShuntStatus;
-    m_CellData[data.cellid].cellAlarmStatus        = data.cellAlarmStatus;
-    m_CellData[data.cellid].cellSleepStatus        = data.cellSleepStatus;
-
-    ESP_EARLY_LOGD(CONTROL_MANAGER_TAG,"Set cell ID successful", ESP_LOG_DEBUG );
-    return true;
-}
-
 
 /*
  * Function     : CtrlMngrSetCellid
@@ -281,39 +246,43 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
         break;
     }
     case BMS_CTRL_CFG_CRTL_VOLT:
-
+    {
         m_configParam.maxCellBalanceThreshold = value1;
         m_configParam.minCellBalanceThreshold = value2;
         break;
-
+    }
     case BMS_CTRL_CFG_NTC_RES:
+    {
         m_configParam.maxNtcRes = value1;
         m_configParam.minNtcRes = value2;
         break;
-
+    }
     case BMS_CTRL_CFG_SHNT_RTC:
+    {
         m_configParam.maxShuntNtc = value1;
         m_configParam.minShuntNtc = value2;
-
-        //TODO
         break;
-
+    }
     case BMS_CTRL_CFG_CELL_RES:
+    {
         m_configParam.maxCellRes = value1;
         break;
-
+    }
     case BMS_CTRL_CFG_VOLT_HYST:
+    {
         m_configParam.cellVoltHyst = value1;
         break;
-
+    }
     case BMS_CTRL_CFG_NTC_HYST:
+    {
         m_configParam.NtcResHyst = value1;
         break;
-
+    }
     case BMS_CTRL_CFG_LOW_BATT:
+    {
         m_configParam.sleepVoltageThreshold = value1;
         break;
-
+    }
     case BMS_CTRL_CFG_LINK_IDLE:
         // nothing to do.... this is radio related stuff.
         break;

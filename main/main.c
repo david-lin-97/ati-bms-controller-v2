@@ -10,6 +10,7 @@
 #include "UartPeripherals.h"
 #include "ControlManager.h"
 #include "Http.h"
+#include "Adc.h"
 
 
 static void task1(void *arg)
@@ -62,9 +63,20 @@ static void task5(void *arg)
     }
 }
 
+static void task6(void *arg)
+{
+
+    while (1)
+    {
+        AdcMeasureCurrent();
+        vTaskDelay(1000/portTICK_PERIOD_MS);
+    }
+}
+
 void app_main(void)
 {
     uartDeviceInit();
+    AdcCalibrationInit();
     CtrlMngrInit();
 
     xTaskCreate(task1, "uart_cell", 1024*4, NULL, configMAX_PRIORITIES-2, NULL);
@@ -72,4 +84,5 @@ void app_main(void)
     xTaskCreate(task3, "uart_bpu", 1024*4, NULL, configMAX_PRIORITIES-3, NULL);
     xTaskCreate(task4, "control_manager", 1024*4, NULL, configMAX_PRIORITIES, NULL);
     xTaskCreate(task5, "http_manager", 1024*4, NULL, configMAX_PRIORITIES-4, NULL);
+    xTaskCreate(task6, "adc", 1024*2, NULL, configMAX_PRIORITIES-5, NULL);
 }

@@ -21,14 +21,15 @@
 #include "mscanf.h"
 #include "ProcessCommand.h"
 #include "Http.h"
+#include "Adc.h"
 
 #define CELLBUFFERTRANSMITSIZE                   35 // DON'T CHANGE THIS!!! Changing this needs to change in STM32 as well. under main.h line 134
 #define HELPSIZE                                 200
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
 
-#define MAX_FAILURE_COUNT                        3
-#define MAX_FAILURE_COUNT_RESET                  6
+#define MAX_FAILURE_COUNT                        6
+#define MAX_FAILURE_COUNT_RESET                  12
 
 //#define FOR_TESTING                              0
 
@@ -663,7 +664,7 @@ static void CommandRequestData(void)
 
         if (cellData->cellActiveFailureCntr == MAX_FAILURE_COUNT_RESET )
         {
-            ESP_LOGW(PROCESS_COMMAND_TAG,"Resetting Cell id: %d.", cellData->cellid);
+            ESP_LOGW(PROCESS_COMMAND_TAG,"Due to cell module not responding, try to reset to recover Cell id: %d.", cellData->cellid);
             snprintf(xbuffer2,CELLBUFFERTRANSMITSIZE,"rst %d\n\r", cellData->cellid );
             uartTransmitMessage((uint8_t *)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
         }
@@ -756,11 +757,11 @@ static void CommandUpdResponse(void){
 
     const uint8_t num = 10;
     int param[num];
-    CellData_t cellData;
+    CellData_t *cellData;
+
 
     // return true if pairing status is disabled or complete
-    if (!isPairingDisabled())
-    {
+    if (!isPairingDisabled()){
         //Ignore this response since the system is in pairing mode.
         return;
     }
@@ -780,39 +781,46 @@ static void CommandUpdResponse(void){
         ESP_LOGE(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id. Expected cell id: %d, Actual cell id: %d",mRequestedCellId, param[0]);
         return;
     }
+
     ESP_LOGD(PROCESS_COMMAND_TAG, "CommandUpdResponse from cell id: %d", param[0]);
+    cellData = CtrlMngrGetCellData2(param[0]);
 
-    cellData.cellid             = param[0]; // id
-    cellData.volt               = param[1]; // volt
-    cellData.ntcRes             = param[2]; // temp
-    cellData.ntcRes_B           = param[3]; // temp_b
-    cellData.NtcResistanceEXT   = param[4]; // temp_ext
-    cellData.NtcResistanceEXT_B = param[5]; // temp_ext_b
-    cellData.resistance         = param[6]; // resistance
-    cellData.cellShuntStatus    = param[7]; // shunt status
-    cellData.cellAlarmStatus    = param[8]; // alarm status
-    cellData.cellSleepStatus    = param[9]; // power control/sleep status
+    if (cellData == NULL){
+        ESP_LOGE(PROCESS_COMMAND_TAG, "Non existing cell data");
+        return;
+    }
 
+//    cellData.cellid             = param[0]; // id
+    cellData->volt               = param[1]; // volt
+    cellData->ntcRes             = param[2]; // temp
+    cellData->ntcRes_B           = param[3]; // temp_b
+    cellData->NtcResistanceEXT   = param[4]; // temp_ext
+    cellData->NtcResistanceEXT_B = param[5]; // temp_ext_b
+    cellData->resistance         = param[6]; // resistance
+    cellData->cellShuntStatus    = param[7]; // shunt status
+    cellData->cellAlarmStatus    = param[8]; // alarm status
+    cellData->cellSleepStatus    = param[9]; // power control/sleep status
 
+    // Control module will store the measurd current only in cell id 1.
+    cellData->current = param[0] == 1 ? AdcGetCurrentData() : -999;
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d",
-        cellData.cellid,
-        cellData.volt,
-        cellData.ntcRes,
-        cellData.ntcRes_B,
-        cellData.NtcResistanceEXT,
-        cellData.NtcResistanceEXT_B,
-        cellData.resistance,
-        cellData.cellShuntStatus,
-        cellData.cellAlarmStatus,
-        cellData.cellSleepStatus );
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d %d",
+        cellData->cellid,
+        cellData->volt,
+        cellData->ntcRes,
+        cellData->ntcRes_B,
+        cellData->NtcResistanceEXT,
+        cellData->NtcResistanceEXT_B,
+        cellData->resistance,
+        cellData->current,
+        cellData->cellShuntStatus,
+        cellData->cellAlarmStatus,
+        cellData->cellSleepStatus );
 
-    CtrlMngrSetCellData(cellData);
+//    CtrlMngrSetCellData(cellData);
 
     // State transition that we have received data from the cell module
     SetCellDataProcessStatus(GETCELLDATA_RECEIVED);
-
-
 }
 
 /*
