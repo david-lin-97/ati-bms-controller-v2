@@ -19,6 +19,7 @@
 #define ADC_ATTENUATION           ADC_ATTEN_DB_11
 #define ADC_CALI_SCHEME           ESP_ADC_CAL_VAL_EFUSE_TP_FIT
 #define MOVING_AVG_SIZE           8
+#define SAMPLING_SIZE             16
 
 typedef struct{ __attribute__((__packed__))
         int averageBuffer[MOVING_AVG_SIZE];
@@ -26,15 +27,15 @@ typedef struct{ __attribute__((__packed__))
         long sum;
 }MovingAvedef_t;
 
-static uint16_t m_Adc_raw;
-static uint16_t m_CurrentData;
 static const char *ADC_TAG = "ADC2";
+
+static uint16_t m_Adc_raw;
+uint32_t m_Voltage;;
+static uint16_t m_CurrentData;
+
 static esp_adc_cal_characteristics_t m_Adc2_chars;
 static bool m_calibrationEnable;
 static MovingAvedef_t m_CurrentMovingAve;
-
-
-
 
 #define CURRENT_BASE_LINE 3090
 
@@ -49,11 +50,11 @@ static uint16_t scaleCurrent(uint16_t adcRawVal)
     uint16_t scaledCurrent =0;
     scaledCurrent = adcRawVal;
 
-    if(scaledCurrent > 3)
+//    if(scaledCurrent > 3)
+    if(scaledCurrent > CURRENT_BASE_LINE)
     {
         scaledCurrent -= CURRENT_BASE_LINE;
-        scaledCurrent >>=2;
-
+        scaledCurrent >>= 2;
     }
     return scaledCurrent;
 }
@@ -76,13 +77,16 @@ static uint16_t movingAvg(int *ptrArrNumbers, long *ptrSum, int pos, int len, in
   return *ptrSum / len;
 }
 
-void AdcMeasureCurrent(void)
+/*
+ * Function     : readAdcChannel
+ * Description  : Reading the raw data from the current sensor
+ * Parameters   :
+ * Returns      :
+ */
+static uint16_t readAdcChannel(void)
 {
     esp_err_t ret = ESP_OK;
-    uint32_t voltage = 0;
-    uint16_t scaledCurrent =0;
-    int len;
-    len = sizeof( m_CurrentMovingAve.averageBuffer) / sizeof( int );
+    m_Voltage = 0;
 
     do {
         ret = adc2_get_raw(ADC2_CHANNEL, ADC_WIDTH_BIT_DEFAULT, (int*)&m_Adc_raw);
@@ -90,17 +94,39 @@ void AdcMeasureCurrent(void)
     ESP_ERROR_CHECK(ret);
     ESP_LOGD(ADC_TAG, "raw  data: %d", m_Adc_raw);
 
-    scaledCurrent = scaleCurrent(m_Adc_raw);
+    if (m_calibrationEnable) {
+        m_Voltage = esp_adc_cal_raw_to_voltage(m_Adc_raw, &m_Adc2_chars);
+        ESP_LOGD(ADC_TAG, "cali data: %d mV", m_Voltage);
+    }
+    return m_Adc_raw;
+}
+
+/*
+ * Function     : AdcMeasureCurrent
+ * Description  : Current measurement sampling
+ * Parameters   :
+ * Returns      :
+ */
+void AdcMeasureCurrent(void)
+{
+    uint16_t scaledCurrent =0;
+    uint16_t currentSamples[SAMPLING_SIZE];
+
+    int len = sizeof( m_CurrentMovingAve.averageBuffer) / sizeof( int );
+
+    for ( int i = 0; i <= SAMPLING_SIZE; i++ )
+    {
+        currentSamples[i] = scaleCurrent(readAdcChannel());
+        scaledCurrent += currentSamples[i];
+    }
+
+    scaledCurrent >>=4;
+
     m_CurrentData = movingAvg(m_CurrentMovingAve.averageBuffer, &m_CurrentMovingAve.sum, m_CurrentMovingAve.bufferPos, len, scaledCurrent);
 
     m_CurrentMovingAve.bufferPos++;
     if (m_CurrentMovingAve.bufferPos >= len){
         m_CurrentMovingAve.bufferPos = 0;
-    }
-
-    if (m_calibrationEnable) {
-        voltage = esp_adc_cal_raw_to_voltage(m_Adc_raw, &m_Adc2_chars);
-        ESP_LOGD(ADC_TAG, "cali data: %d mV", voltage);
     }
 }
 
@@ -112,7 +138,8 @@ void AdcMeasureCurrent(void)
  */
 uint16_t AdcGetCurrentData(void)
 {
-    ESP_LOGI(ADC_TAG, "raw  data: %d", m_Adc_raw);
+    ESP_LOGI(ADC_TAG, "raw  data:  %d", m_Adc_raw);
+    ESP_LOGI(ADC_TAG, "cali  data: %d", m_Voltage);
     return m_CurrentData;
 }
 
