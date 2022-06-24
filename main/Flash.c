@@ -70,8 +70,8 @@ bool FlashWrite(char* key, int32_t value)
     bool status = true;
 
     if ( !checkKeyLength(key) ){
-        ESP_EARLY_LOGE(FLASH_TAG,"Key string length is invalid.\n",ESP_LOG_WARN);
-        return false;
+        ESP_EARLY_LOGE(FLASH_TAG,"Key string length is invalid.\n\r",ESP_LOG_ERROR);
+        return false; // return as false straight away.
     }
 
     openNvsHandle();
@@ -83,11 +83,11 @@ bool FlashWrite(char* key, int32_t value)
         err = nvs_commit(m_flashHandler);
         if ( err != ESP_OK )
         {
-            ESP_EARLY_LOGE(FLASH_TAG,"Failed to commit changes to flash memory \n",ESP_LOG_WARN);
+            ESP_EARLY_LOGE(FLASH_TAG,"Failed to commit changes to flash memory \n",ESP_LOG_ERROR);
             status = false;
         }
     }else{
-        ESP_EARLY_LOGE(FLASH_TAG,"Failed to write to flash memory \n",ESP_LOG_WARN);
+        ESP_EARLY_LOGE(FLASH_TAG,"Failed to write to flash memory \n",ESP_LOG_ERROR);
         status = false;
     }
 
@@ -101,8 +101,8 @@ bool FlashRead(char* key, int32_t *value)
     bool status = true;
 
     if ( !checkKeyLength(key) ){
-        ESP_EARLY_LOGW(FLASH_TAG,"Key string length is invalid.\n",ESP_LOG_WARN);
-        status = false;
+        ESP_EARLY_LOGE(FLASH_TAG,"Key string length is invalid. key: %s \n\r",key, ESP_LOG_ERROR);
+        return false; // return as false straight away.
     }
 
     openNvsHandle();
@@ -118,13 +118,13 @@ bool FlashRead(char* key, int32_t *value)
         }
         case ESP_ERR_NVS_NOT_FOUND:
         {
-            ESP_EARLY_LOGW( FLASH_TAG,"Value not be found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_WARN );
+            ESP_EARLY_LOGE( FLASH_TAG,"Value not be found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_ERROR );
             status = false;
             break;
         }
         default:{
             status = false;
-            ESP_EARLY_LOGW( FLASH_TAG,"Failed to read from flash memory with key: %s. \n\r",key,ESP_LOG_WARN );
+            ESP_EARLY_LOGE( FLASH_TAG,"Failed to read from flash memory with key: %s. \n\r",key,ESP_LOG_ERROR );
         }
     }
 

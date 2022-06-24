@@ -75,6 +75,8 @@ static void CommandNull(char *str);
 static void CommandFlashWrite(void);
 static void CommandFlashRead(void);
 static void CommandListPeers(void);
+static void CommandAdcSetCurrentSensorType(void);
+static void CommandAdcGetCurrentBaseline(void);
 
 typedef void (*TCommandHandler)(void);
 typedef struct {
@@ -296,6 +298,8 @@ static const TCommand commandTable[] = {
 	{ "ecc",    CommandChangeCellId, "<target cell id> <new cell id>" },
 	{ "etp",    CommandChangeTotalCellsPaired, "<total cells paired>" },
 	{ "erf",    CommandReadFlash, "" },
+	{ "ecc",    CommandAdcGetCurrentBaseline, "" },
+    { "ect",    CommandAdcSetCurrentSensorType, "" },
 	// Engineering commands
 	{ "ack",    CommandAcknowledge,"none"},
 	{ "unk",    CommandUnknown,"none"},
@@ -437,6 +441,51 @@ static void CommandListPeers(void)
     outString = asprintf(&xbuffer,"%s\n\r",command);
     uartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
+
+static void CommandAdcSetCurrentSensorType(void)
+{
+    int currentSensorType;
+    if (!GetIntArg(&(currentSensorType) )){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAdcSetCurrentSensorType: Missing parameter");
+        return;
+    }
+    if ( currentSensorType != CURRENT_TYPE_25_AMP  ||
+         currentSensorType != CURRENT_TYPE_50_AMP  ||
+         currentSensorType != CURRENT_TYPE_100_AMP ||
+         currentSensorType != CURRENT_TYPE_200_AMP ||
+         currentSensorType != CURRENT_TYPE_400_AMP )
+    {
+        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandAdcSetCurrentSensorType: Incorrect Parameter");
+        asprintf(&m_CommandResult, "Current type not yet supported. Enter either 25, 50, 100, 200 and 400 \n\r" );
+        return;
+    }
+
+    AdcSetCurrentSensorType(currentSensorType);
+    FlashWrite( m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (uint32_t)currentSensorType );
+    asprintf(&m_CommandResult, "adc current type: %d \n\r", currentSensorType );
+
+    CommandAdcGetCurrentBaseline();
+
+}
+
+static void CommandAdcGetCurrentBaseline(void)
+{
+    uint16_t adc_baseline =0, adc_voltage =0;
+    char *errorMsg;
+
+    if ( AdcEvalCurrentBaseline(&adc_baseline, &adc_voltage) )
+    {
+        FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE], (uint32_t)adc_baseline );
+        asprintf(&m_CommandResult, "adc baseline: %d, adc voltage: %d \n\r", adc_baseline, adc_voltage );
+    }
+    else
+    {
+        errorMsg = "Invalid Adc current baseline. Check your current transformer connections.";
+        asprintf(&m_CommandResult, "%s. adc baseline: %d, adc voltage: %d \n\r", errorMsg, adc_baseline, adc_voltage );
+        ESP_LOGE(PROCESS_COMMAND_TAG, "%s",m_CommandResult);
+    }
+}
+
 
 void CommandResetResponse(void)
 {

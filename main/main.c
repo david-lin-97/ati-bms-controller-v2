@@ -76,7 +76,6 @@ static void task6(void *arg)
 void app_main(void)
 {
     uartDeviceInit();
-    AdcCalibrationInit();
     CtrlMngrInit();
 
     xTaskCreate(task1, "uart_cell", 1024*4, NULL, configMAX_PRIORITIES-2, NULL);

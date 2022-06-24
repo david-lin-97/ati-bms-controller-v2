@@ -48,6 +48,7 @@ bool LoadFlashMemory()
             return false;
         }
         m_NvmData[i] = value;
+        ESP_LOGI(CONTROL_MANAGER_TAG,"%s : %d",m_NVM_KeyString[i], value);
     }
 
     return true;
@@ -100,7 +101,8 @@ void CtrlMngrInit(){
     int32_t value = 0;
 
     GpioInit();
-    FlashInit();
+    FlashInit(); // Note: Other modules that uses flash memory should be under this function.
+    AdcCalibrationInit();
     ProcessCommandInit();
     CellDataProcessInit();
     PairingInit();
@@ -136,13 +138,22 @@ void CtrlMngrInit(){
     }
 //#endif
 }
-
+/*
+ * Function     : CtrlMngrGetDeviceSrn
+ * Description  : Returns the control serial number
+ * Parameters   :
+ * Returns      : Returns the control serial number
+ */
 char *CtrlMngrGetDeviceSrn(){
-//    return m_pMacAddress;
     return m_device.controlSerialNumber;
 }
 
-
+/*
+ * Function     : CtrlMngrGetConfigParam
+ * Description  :
+ * Parameters   :
+ * Returns      : Returns the address of m_configParam
+ */
 CellConfigParam_t *CtrlMngrGetConfigParam()
 {
     return &m_configParam;

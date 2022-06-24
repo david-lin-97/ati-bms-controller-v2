@@ -11,9 +11,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#define CURRENT_TYPE_25_AMP    32
+#define CURRENT_TYPE_50_AMP    16
+#define CURRENT_TYPE_100_AMP   8
+#define CURRENT_TYPE_200_AMP   4
+#define CURRENT_TYPE_400_AMP   2
+
+
 void AdcCalibrationInit(void);
 void AdcMeasureCurrent(void);
 uint16_t AdcGetCurrentData(void);
+// Should be done during the current sensor calibration....
+bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltage);
+void AdcSetCurrentSensorType(uint8_t type);
 
 
 #endif /* MAIN_ADC_H_ */

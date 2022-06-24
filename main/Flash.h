@@ -28,6 +28,9 @@ typedef enum {
     NVM_CELL_VOLT_HYST,
     NVM_CELL_RESISTANCE_HYST,
     NVM_CELL_SLEEP_VOLTAGE_THRESH,
+    // key string for adc baseline
+    NVM_ADC_BASELINE,
+    NVM_ADC_CURRENTSENSORTYPE,
     NVM_TOTAL_KEY
 
 }NVM_KeyString_Index;
@@ -45,6 +48,9 @@ static char* m_NVM_KeyString[] = {
     "VoltHyst",                            // 6
     "NtcResHyst",                          // 7
     "SleepVoltThresh",                     // 8
+    // key string for adc baseline
+    "AdcBaseline",
+    "AdcCurrentType"
 };
 
 
