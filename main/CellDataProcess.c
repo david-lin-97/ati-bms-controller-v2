@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include "CellDataProcess.h"
 
-#define CELL_DATA_WAITING_TIMEOUT                40
+#define CELL_DATA_WAITING_TIMEOUT                50 // roughly 100 msec in 1 tick. 100msec*50 ticks = 5000 msec
 
 DefGetCellDataStates_e m_GetCellDataStatus;
 uint8_t m_CellIdCounter;

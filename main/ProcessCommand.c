@@ -44,7 +44,6 @@ static char *mParsePointer;
 static uint8_t mRequestedCellId;
 //static char m_CommandTempStr[4] = { 0, 0, 0, 0 };
 
-
 static void CommandHelp(void);
 static void CommandReset(void);
 static void CommandResetRadio(void);
@@ -69,6 +68,7 @@ static void CommandBroadCastPairingPaired(void);
 static void CommandChangeCellId(void);
 static void CommandChangeTotalCellsPaired(void);
 static void CommandReadFlash(void);
+static void CommandEraseCellModuleFlash(void);
 static void CommandAcknowledge(void);
 static void CommandUnknown(void);
 static void CommandNull(char *str);
@@ -300,6 +300,7 @@ static const TCommand commandTable[] = {
 	{ "erf",    CommandReadFlash, "" },
 	{ "ecc",    CommandAdcGetCurrentBaseline, "" },
     { "ect",    CommandAdcSetCurrentSensorType, "" },
+    { "eef",    CommandEraseCellModuleFlash, "" },
 	// Engineering commands
 	{ "ack",    CommandAcknowledge,"none"},
 	{ "unk",    CommandUnknown,"none"},
@@ -664,8 +665,28 @@ static void CommandChannel(void)
 
 static void CommandIdentifyFlash(void)
 {
-    char *msg = "Identify\r\n";
-    asprintf(&m_CommandResult,"%s\n\r",msg);
+    int param[2];
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash.");
+
+    if ( !GetIntArg(&(param[0]))|| !GetIntArg(&(param[1])) )
+    {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash. Invalid parameters.");
+        param[0] = 1;
+        param[1] = 15;
+    }
+
+//    vTaskDelay(1000/portTICK_PERIOD_MS);
+
+    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "idt %d %d\n\r", param[0], param[1]);
+
+    uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+
+    char *msg = "Identify led command.";
+    asprintf(&m_CommandResult,"%s %s\n\r",msg, xbuffer);
+
 }
 
 /*
@@ -797,7 +818,7 @@ static void CommandRequestCellData(void)
 
 /*
  * Function     : CommandUpdResponse
- * Description  : A response by the cell module. This will contain the cell data
+ * Description  : rpd command. A response by the cell module. This will contain the cell data
  *                to be stored in the control module.
  * Parameters   :
  * Returns      :
@@ -807,7 +828,6 @@ static void CommandUpdResponse(void){
     const uint8_t num = 10;
     int param[num];
     CellData_t *cellData;
-
 
     // return true if pairing status is disabled or complete
     if (!isPairingDisabled()){
@@ -866,7 +886,14 @@ static void CommandUpdResponse(void){
         cellData->cellAlarmStatus,
         cellData->cellSleepStatus );
 
-//    CtrlMngrSetCellData(cellData);
+    ESP_GREEN_OFF();
+
+    // Any cell modules that reported an alarm will turn on the RED LED.
+    if ( cellData->cellAlarmStatus == true ){
+        ESP_RED_ON();
+    }else{
+        ESP_RED_OFF();
+    }
 
     // State transition that we have received data from the cell module
     SetCellDataProcessStatus(GETCELLDATA_RECEIVED);
@@ -1162,6 +1189,25 @@ static void CommandReadFlash(void)
 
 }
 
+
+static void CommandEraseCellModuleFlash(void)
+{
+    int cellId;
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+
+    if ( !GetIntArg(&(cellId)) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
+        return;
+    }
+
+    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "eef %d \n\r", cellId);
+
+    uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+
+}
+
+
 static void CommandAcknowledge(void)
 {
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandAcknowledge");
@@ -1333,6 +1379,9 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
         //Do not send any upd command
         return false;
     }
+
+    ESP_GREEN_ON();
+
     CellData_t cellData = CtrlMngrGetCellData(cellId);
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
