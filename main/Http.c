@@ -145,10 +145,10 @@ static esp_err_t post_handler(httpd_req_t *req)
             {
                 ESP_LOGI(HTTP_TAG, "Found URL query => %s", querybuf);
                 char command[4];
-                char param1[5];
-                char param2[5];
-                char param3[5];
-                char param4[5];
+                char param1[16];
+                char param2[16];
+                char param3[16];
+                char param4[16];
                 /* Get value of expected key from query string */
                 if (httpd_query_key_value(querybuf, "command", command, sizeof(command)) == ESP_OK)
                 {

@@ -1121,24 +1121,26 @@ static void CommandBroadCastPairingPaired(void)
  */
 static void CommandBpuRequestData(void)
 {
-    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandBpuRequestData");
-
-    uint64_t deviceid;
     CellData_t *pCellData;
     int outString;
     char *xbuffer;
+    char *argString;
 
-    if(!parseDeviceIdSet(&deviceid)) {
+    if ( !GetArg(&argString) ) {
+        ESP_LOGE(PROCESS_COMMAND_TAG,"CommandBpuRequestData.GetArg() Error");
         return;
     }
 
-    asprintf(&xbuffer,"%"PRId64"",deviceid);
+    ESP_LOGI(PROCESS_COMMAND_TAG,"Device serial number in argString: %s",argString);
+    ESP_LOGI(PROCESS_COMMAND_TAG,"Device serial number by macAddress: %s",CtrlMngrGetDeviceSrn());
 
-    if(strcmp(xbuffer, CtrlMngrGetDeviceSrn()) != 0)
+    if(strcmp(argString, CtrlMngrGetDeviceSrn()) != 0)
     {
-        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandBpuRequestData. Incorrect Serial number: %s", xbuffer);
+        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandBpuRequestData. Incorrect Serial number: %s", argString);
         return;
     }
+
+    ESP_LOGI(PROCESS_COMMAND_TAG,"Device serial number: %s",argString);
 
     for (uint8_t x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++ )
     {
@@ -1154,12 +1156,14 @@ static void CommandBpuRequestData(void)
                                          pCellData->NtcResistanceEXT_B,
                                          pCellData->cellShuntStatus,
                                          pCellData->cellAlarmStatus,
-                                         pCellData->cellSleepStatus);
+                                         -888); // This data is for rssi value that measure radio power. In this data, we are sending it through serial line,
+                                                // meaning, there is no rssi value for this case. Currently, we just forced to a value.
         uartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_BPU);
-        vTaskDelay(50/portTICK_PERIOD_MS);
     }
 
-    //TODO: Should we return an acknowledgement????
+    ESP_LOGI(PROCESS_COMMAND_TAG,"CommandBpuRequestData. Complete transmission of cell data to serial line bpu");
+    asprintf(&m_CommandResult, "Send data to serial bpu\n\r");
+
 }
 
 /*
