@@ -24,8 +24,8 @@
 #define CELL_TXD_PIN       (GPIO_NUM_43)
 #define CELL_RXD_PIN       (GPIO_NUM_44)
 
-#define DEBUG_TXD_PIN      (GPIO_NUM_3)
-#define DEBUG_RXD_PIN      (GPIO_NUM_2)
+#define BPU_TXD_PIN      (GPIO_NUM_3)
+#define BPU_RXD_PIN      (GPIO_NUM_2)
 
 #define RADIO_CHIP_TXD_PIN (GPIO_NUM_47)
 #define RADIO_CHIP_RXD_PIN (GPIO_NUM_48)
@@ -58,6 +58,15 @@ void uartDeviceInit(void) {
         .source_clk = UART_SCLK_APB,
     };
 
+    const uart_config_t uart_bpu_config = {
+        .baud_rate = 115200,   // TODO: Confirm
+        .data_bits = UART_DATA_8_BITS,
+        .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .source_clk = UART_SCLK_APB,
+    };
+
     ESP_ERROR_CHECK( uart_driver_install(UART_NUM_CELL_MODULES, RX_BUF_SIZE, 0, 0, NULL, 0) );
     ESP_ERROR_CHECK( uart_param_config(UART_NUM_CELL_MODULES, &uart_cell_config) );
     ESP_ERROR_CHECK( uart_set_pin(UART_NUM_CELL_MODULES, CELL_TXD_PIN, CELL_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
@@ -65,6 +74,10 @@ void uartDeviceInit(void) {
     ESP_ERROR_CHECK( uart_driver_install(UART_NUM_RADIO_CHIP, RX_BUF_SIZE, 0, 0, NULL, 0) );
     ESP_ERROR_CHECK( uart_param_config(UART_NUM_RADIO_CHIP, &uart_config) );
     ESP_ERROR_CHECK( uart_set_pin(UART_NUM_RADIO_CHIP, RADIO_CHIP_TXD_PIN, RADIO_CHIP_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
+
+    ESP_ERROR_CHECK( uart_driver_install(UART_NUM_BPU, RX_BUF_SIZE, 0, 0, NULL, 0) );
+    ESP_ERROR_CHECK( uart_param_config(UART_NUM_BPU, &uart_bpu_config) );
+    ESP_ERROR_CHECK( uart_set_pin(UART_NUM_BPU, BPU_TXD_PIN, BPU_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
 }
 
 
@@ -111,6 +124,29 @@ void UartPeripheralRadio()
         ptr++;
     }
     uart_flush(UART_NUM_RADIO_CHIP);
+}
+
+
+void UartPeripheralBpu()
+{
+    uint8_t uartDataBpu[RX_BUF_SIZE+1];
+    uint8_t *ptr;
+
+    const int rxBytes = uart_read_bytes(UART_NUM_BPU, uartDataBpu, RX_BUF_SIZE, ( 1000 / portTICK_PERIOD_MS ));
+
+    ptr = uartDataBpu;
+
+    ESP_LOGD(UART_TAG, "Receive data from the BPU uart peripheral: %c", (int)uartDataBpu);
+
+    uartDataBpu[rxBytes] = 0;
+
+    for ( int i = 0; i < rxBytes; i++ )
+    {
+
+        CommandCharacter(*ptr);
+        ptr++;
+    }
+    uart_flush(UART_NUM_BPU);
 }
 
 /*

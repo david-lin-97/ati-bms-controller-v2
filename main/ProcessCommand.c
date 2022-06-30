@@ -65,6 +65,7 @@ static void CommandPairingResponse(void);
 static void CommandBroadCastPairReq(void);
 static void CommandBroadCastPairResp(void);
 static void CommandBroadCastPairingPaired(void);
+static void CommandBpuRequestData(void);
 static void CommandChangeCellId(void);
 static void CommandChangeTotalCellsPaired(void);
 static void CommandReadFlash(void);
@@ -294,6 +295,9 @@ static const TCommand commandTable[] = {
 	{ "bpr",    CommandBroadCastPairReq, "broadcast pairing request" },
 	{ "brp",    CommandBroadCastPairResp, "<cell id>" },
 	{ "bpp",    CommandBroadCastPairingPaired, "None" },
+	// Serial command from BPU
+	{ "uup",    CommandBpuRequestData, "None" },
+	// Serial command from BPU
     // Engineering commands
 	{ "ecc",    CommandChangeCellId, "<target cell id> <new cell id>" },
 	{ "etp",    CommandChangeTotalCellsPaired, "<total cells paired>" },
@@ -552,14 +556,12 @@ void CommandRadioSetRfidAdr(void)
     uint64_t deviceid;
 
     if(!parseDeviceIdSet(&deviceid)) {
-
+        // This will utilize the mac address as the device serial number
         outstring = asprintf(&xbuffer, "srn %s\n\r", CtrlMngrGetDeviceSrn());
 //        outstring = asprintf(&xbuffer, "srn 0000000000000009\n\r");
-
         ESP_LOGW(PROCESS_COMMAND_TAG,"Setting mac address as the rf id.");
-//        uartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
-//        m_CommandResult = xbuffer;
     }else{
+        // device id is set as a parameter
         ESP_LOGW(PROCESS_COMMAND_TAG,"Setting rfid address.");
         outstring = asprintf(&xbuffer,"srn %"PRId64"\n\r",deviceid);
     }
@@ -1109,6 +1111,55 @@ static void CommandBroadCastPairingPaired(void)
 
     SetBpuPairingState(BPU_PAIRING_BROADCAST_PAIRING_PAIRED);
 
+}
+
+/*
+ * Function     : CommandBpuRequestData
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
+static void CommandBpuRequestData(void)
+{
+    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandBpuRequestData");
+
+    uint64_t deviceid;
+    CellData_t *pCellData;
+    int outString;
+    char *xbuffer;
+
+    if(!parseDeviceIdSet(&deviceid)) {
+        return;
+    }
+
+    asprintf(&xbuffer,"%"PRId64"",deviceid);
+
+    if(strcmp(xbuffer, CtrlMngrGetDeviceSrn()) != 0)
+    {
+        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandBpuRequestData. Incorrect Serial number: %s", xbuffer);
+        return;
+    }
+
+    for (uint8_t x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++ )
+    {
+        pCellData = CtrlMngrGetCellData2(x);
+        outString = asprintf(&xbuffer,"{\"status\":\"ok\", \"cellid\":\"%d\", \"results\":{\"cell\":\"%04d\", \"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", \"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
+                                         pCellData->cellid,
+                                         pCellData->volt,
+                                         pCellData->resistance,
+                                         pCellData->current,
+                                         pCellData->ntcRes,
+                                         pCellData->ntcRes_B,
+                                         pCellData->NtcResistanceEXT,
+                                         pCellData->NtcResistanceEXT_B,
+                                         pCellData->cellShuntStatus,
+                                         pCellData->cellAlarmStatus,
+                                         pCellData->cellSleepStatus);
+        uartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_BPU);
+        vTaskDelay(50/portTICK_PERIOD_MS);
+    }
+
+    //TODO: Should we return an acknowledgement????
 }
 
 /*

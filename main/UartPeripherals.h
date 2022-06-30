@@ -11,7 +11,7 @@
 typedef enum{
     UART_NUM_RADIO_CHIP = UART_NUM_0,
     UART_NUM_CELL_MODULES = UART_NUM_1,
-    UART_NUM_DEBUG = UART_NUM_2
+    UART_NUM_BPU = UART_NUM_2
 }Uart_NumType_t;
 
 
@@ -25,7 +25,7 @@ void uartDeviceInit();
 
 void UartPeripheralRadio();
 void UartPeripheralCell();
-void UartPeripheralDebug();
+void UartPeripheralBpu();
 
 
 bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType_t uartNum);

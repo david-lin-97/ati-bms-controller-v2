@@ -34,14 +34,12 @@ static void task2(void *arg)
 
 static void task3(void *arg)
 {
-//    UartPeripheralDebugInit();
-
     while (1)
     {
-//        UartPeripheralDebug();
+        UartPeripheralBpu();
         vTaskDelay(50/portTICK_PERIOD_MS);
     }
-//    UartPeripheralDebugFree();
+
 
 }
 
