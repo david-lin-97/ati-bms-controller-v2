@@ -260,6 +260,24 @@ static bool isPairingDisabled()
     }
 }
 
+/*
+ * Function     : sendTempPwrDwnCommand
+ * Description  : Send a temporary power down to a cell module
+ * Parameters   : cellid
+ *                sleepstatus: true to power down.
+ * Returns      : None
+ */
+static void sendSleepToCell(uint8_t cellid, bool sleepStatus)
+{
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "slp %d %d\n\r", cellid, sleepStatus);
+
+    ESP_LOGW(PROCESS_COMMAND_TAG, "send sleep cmd to cell: %d", cellid);
+    uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+
+}
+
 
 
 /*
@@ -872,8 +890,13 @@ static void CommandUpdResponse(void){
     cellData->cellAlarmStatus    = param[8]; // alarm status
     cellData->cellSleepStatus    = param[9]; // power control/sleep status
 
-    // Control module will store the measurd current only in cell id 1.
+    // Control module will store the measured current only in cell id 1.
     cellData->current = param[0] == 1 ? AdcGetCurrentData() : -999;
+
+    if ( cellData->cellSleepStatus == true )
+    {
+        sendSleepToCell(cellData->cellid, cellData->cellSleepStatus);
+    }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d %d",
         cellData->cellid,
@@ -888,6 +911,7 @@ static void CommandUpdResponse(void){
         cellData->cellAlarmStatus,
         cellData->cellSleepStatus );
 
+    // Turn off Green LED to indicate that a response from the cell module has been received.
     ESP_GREEN_OFF();
 
     // Any cell modules that reported an alarm will turn on the RED LED.
@@ -1435,6 +1459,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
         return false;
     }
 
+    // Turn on Green LED to indicate that a upd command is sent to the cell module.
     ESP_GREEN_ON();
 
     CellData_t cellData = CtrlMngrGetCellData(cellId);
