@@ -18,10 +18,12 @@
 #include <string.h>
 #include <inttypes.h>
 
+
 #include "mscanf.h"
 #include "ProcessCommand.h"
 #include "Http.h"
 #include "Adc.h"
+
 
 #define CELLBUFFERTRANSMITSIZE                   35 // DON'T CHANGE THIS!!! Changing this needs to change in STM32 as well. under main.h line 134
 #define HELPSIZE                                 200
@@ -261,20 +263,27 @@ static bool isPairingDisabled()
 }
 
 /*
- * Function     : sendTempPwrDwnCommand
+ * Function     : sendCellToSleep
  * Description  : Send a temporary power down to a cell module
  * Parameters   : cellid
  *                sleepstatus: true to power down.
  * Returns      : None
  */
-static void sendSleepToCell(uint8_t cellid, bool sleepStatus)
+void SendCellToSleep(uint8_t cellid, bool sleepStatus)
 {
+
+    CellData_t *cellData;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "slp %d %d\n\r", cellid, sleepStatus);
 
-    ESP_LOGW(PROCESS_COMMAND_TAG, "send sleep cmd to cell: %d", cellid);
+    cellData = CtrlMngrGetCellData2(cellid);
+
+    ESP_LOGW(PROCESS_COMMAND_TAG, "send sleep cmd to cell id: %d", cellid);
     uartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+
+    cellData->cellSleepStatus = true;
+    SetOneCellModuleToSleep(true);
 
 }
 
@@ -606,7 +615,7 @@ static void CommandRadioRfidAdrResp(void)
 
     if ( result == 1 ){
         ESP_LOGW(PROCESS_COMMAND_TAG,"Setting of RFID Address completed.");
-        CtrlMngrWriteToFlash(NVM_DEVICE_SERIAL_NUMBER, 1);
+        CtrlMngrWriteToFlash(NVM_DEVICE_SERIAL_NUMBER_FLAG, 1);
     }else{
         ESP_LOGE(PROCESS_COMMAND_TAG,"Setting of RFID Address not correct. Try resending srn command again.");
     }
@@ -777,7 +786,7 @@ static void CommandRequestData(void)
             cellData->NtcResistanceEXT_B,
             cellData->cellShuntStatus,
             cellData->cellAlarmStatus,
-            cellData->cellSleepStatus );
+            cellData->cellSleepRequest );
 
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
@@ -830,7 +839,7 @@ static void CommandRequestCellData(void)
                 cellData->NtcResistanceEXT_B,
                 cellData->cellShuntStatus,
                 cellData->cellAlarmStatus,
-                cellData->cellSleepStatus );
+                cellData->cellSleepRequest );
     }
 
 }
@@ -888,14 +897,15 @@ static void CommandUpdResponse(void){
     cellData->resistance         = param[6]; // resistance
     cellData->cellShuntStatus    = param[7]; // shunt status
     cellData->cellAlarmStatus    = param[8]; // alarm status
-    cellData->cellSleepStatus    = param[9]; // power control/sleep status
+    cellData->cellSleepRequest    = param[9]; // sleep request status
 
     // Control module will store the measured current only in cell id 1.
     cellData->current = param[0] == 1 ? AdcGetCurrentData() : -999;
 
-    if ( cellData->cellSleepStatus == true )
+    if ( cellData->cellSleepRequest == true )
     {
-        sendSleepToCell(cellData->cellid, cellData->cellSleepStatus);
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Cell id %d requesting to go to sleep",cellData->cellid);
+        SendCellToSleep(cellData->cellid, cellData->cellSleepRequest);
     }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d %d",
@@ -909,7 +919,7 @@ static void CommandUpdResponse(void){
         cellData->current,
         cellData->cellShuntStatus,
         cellData->cellAlarmStatus,
-        cellData->cellSleepStatus );
+        cellData->cellSleepRequest );
 
     // Turn off Green LED to indicate that a response from the cell module has been received.
     ESP_GREEN_OFF();

@@ -14,6 +14,7 @@ DefGetCellDataStates_e m_GetCellDataStatus;
 uint8_t m_CellIdCounter;
 uint8_t m_WaitingCounter;
 uint8_t m_CellDataRequestTimer;
+static bool m_OneCellModulePutToSleep;
 
 static const char *GET_CELLDATA_PROCESS_TAG = "GET_CELLDATA_PROCESS";
 
@@ -30,6 +31,7 @@ void CellDataProcessInit()
     m_GetCellDataStatus = GETCELLDATA_UPD;
     m_CellIdCounter = 1; // points to first cell id.
     m_WaitingCounter = 0;
+    m_OneCellModulePutToSleep = false;
 }
 
 /*
@@ -40,7 +42,10 @@ void CellDataProcessInit()
  */
 void CellDataProcessLoop()
 {
-
+    // if one cell module requested for a sleep, then pull all cell modules to sleep.
+    if (m_OneCellModulePutToSleep == true){
+        SetCellModulesToSleep();
+    }
 
     switch(m_GetCellDataStatus)
     {
@@ -83,6 +88,13 @@ void CellDataProcessLoop()
         if ( m_CellDataRequestTimer > CELL_DATA_WAITING_TIMEOUT )
         {
             ++CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr;
+
+            // The datatype of the failure counter is uint8 which can hold upto 256 decimal.
+            // Resetting it to a certain failure count will prevent overflow.
+            if(CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr > 250){
+                CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr=4;
+            }
+
             ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Timed-out. rpd not received for cell id %d, with failed counter: %d",
                     m_CellIdCounter,
                     CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr);
@@ -90,11 +102,15 @@ void CellDataProcessLoop()
             // rpd command not received. just proceed to the next cell module.
             if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
             {
+                // Set to continue requesting cell data
                 m_CellIdCounter++;
-            }else{
-                m_CellIdCounter = 1;
+                m_GetCellDataStatus = GETCELLDATA_UPD;
+            }else
+            {
+                // Received the last cell data. State transition to analyse the cell data.
+                m_GetCellDataStatus = GETCELLDATA_ANALYSED_ALL;
             }
-            m_GetCellDataStatus = GETCELLDATA_UPD;
+
             break;
         }
         m_CellDataRequestTimer++;
@@ -108,23 +124,41 @@ void CellDataProcessLoop()
 
         if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
         {
+            // Set to continue requesting cell data
             m_CellIdCounter++;
-        }else{
-            m_CellIdCounter = 1; // reset back to cell id 1
+            m_GetCellDataStatus = GETCELLDATA_UPD;
+        }else
+        {
+            // Received the last cell data. State transition to analyse the cell data.
+            m_GetCellDataStatus = GETCELLDATA_ANALYSED_ALL;
         }
 
-        // Set to continue requesting cell data
-        m_GetCellDataStatus = GETCELLDATA_UPD;
-
         break;
+
+    case GETCELLDATA_ANALYSED_ALL:
+    {
+        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Analysing all cell data gathered....");
+        // Check the cell data
+        CtrlMngrAnalysedSleepStatus();
+        m_CellIdCounter = 1; // reset back to cell id 1
+        m_GetCellDataStatus = GETCELLDATA_UPD;
+        break;
+    }
     default:
         m_CellIdCounter = 1; // reset back to cell id 1
         m_GetCellDataStatus = GETCELLDATA_UPD;
         break;
     }
+
 }
 
 void SetCellDataProcessStatus(DefGetCellDataStates_e state)
 {
     m_GetCellDataStatus = state;
+}
+
+
+void SetOneCellModuleToSleep(bool value)
+{
+    m_OneCellModulePutToSleep = value;
 }

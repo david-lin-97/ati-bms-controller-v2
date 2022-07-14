@@ -132,4 +132,100 @@ bool FlashRead(char* key, int32_t *value)
     return status;
 }
 
+bool FlashWriteString(char* key, char* value)
+{
+    esp_err_t err;
+    bool status = true;
+
+    if ( !checkKeyLength(key) ){
+        ESP_EARLY_LOGE(FLASH_TAG,"Key string length is invalid.\n\r",ESP_LOG_ERROR);
+        return false; // return as false straight away.
+    }
+
+    openNvsHandle();
+
+//    err = nvs_set_i32(m_flashHandler, key, value);
+    err = nvs_set_str(m_flashHandler, key, value);
+
+    if ( err == ESP_OK )
+    {
+        err = nvs_commit(m_flashHandler);
+        if ( err != ESP_OK )
+        {
+            ESP_EARLY_LOGE(FLASH_TAG,"Failed to commit changes to flash memory \n",ESP_LOG_ERROR);
+            status = false;
+        }
+    }else{
+        ESP_EARLY_LOGE(FLASH_TAG,"Failed to write to flash memory \n",ESP_LOG_ERROR);
+        status = false;
+    }
+
+    closeNvsHandle();
+    return status;
+}
+
+//bool FlashReadString(char* key, char *value)
+char *FlashReadString(char* key, char *value)
+{
+    esp_err_t err;
+    bool status = true;
+    size_t size;
+
+    if ( !checkKeyLength(key) ){
+        ESP_EARLY_LOGE(FLASH_TAG,"Key string length is invalid. key: %s \n\r",key, ESP_LOG_ERROR);
+        return false; // return as false straight away.
+    }
+
+    openNvsHandle();
+
+//    err = nvs_get_i32(m_flashHandler, key, value);
+    err = nvs_get_str(m_flashHandler, key, NULL, &size);
+
+    switch (err)
+    {
+        case ESP_OK:
+        {
+            status = true;
+            break;
+        }
+        case ESP_ERR_NVS_NOT_FOUND:
+        {
+            ESP_EARLY_LOGE( FLASH_TAG,"Value not be found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_ERROR );
+            status = false;
+            break;
+        }
+        default:{
+            status = false;
+            ESP_EARLY_LOGE( FLASH_TAG,"Failed to read from flash memory with key: %s. \n\r",key,ESP_LOG_ERROR );
+            break;
+        }
+    }
+
+    char *strValue = malloc(size);
+    err = nvs_get_str(m_flashHandler, key, strValue, &size);
+
+    switch (err)
+    {
+        case ESP_OK:
+        {
+            status = true;
+            *value = *strValue;
+            break;
+        }
+        case ESP_ERR_NVS_NOT_FOUND:
+        {
+            ESP_EARLY_LOGE( FLASH_TAG,"Value not be found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_ERROR );
+            status = false;
+            break;
+        }
+        default:{
+            status = false;
+            ESP_EARLY_LOGE( FLASH_TAG,"Failed to read from flash memory with key: %s. \n\r",key,ESP_LOG_ERROR );
+        }
+    }
+
+    closeNvsHandle();
+//    return status;
+    return strValue;
+}
 //TODO: Need to handle if memory is full or almost full, OR maybe the program will not take that much flash memory..???

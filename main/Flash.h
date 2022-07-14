@@ -12,13 +12,15 @@
 void FlashInit(void);
 bool FlashWrite(char* key, int32_t value);
 bool FlashRead(char* key, int32_t *value);
-
+bool FlashWriteString(char* key, char* value);
+//bool FlashReadString(char* key, char *value);
+char* FlashReadString(char* key, char *value);
 
 
 typedef enum {
     // Key strings for Device Information
     NVM_TOTAL_CELLSPAIRED = 0,
-    NVM_DEVICE_SERIAL_NUMBER,
+    NVM_DEVICE_SERIAL_NUMBER_FLAG,
 
     // Key string for Cell Configuration
     NVM_CELL_VOLT_MAX,
@@ -31,6 +33,10 @@ typedef enum {
     // key string for adc baseline
     NVM_ADC_BASELINE,
     NVM_ADC_CURRENTSENSORTYPE,
+    // Power supply
+    NVM_POWERSUPPLY,
+    // Sleep status
+    NVM_CONTROL_MOD_SLEEP_STATUS,
     NVM_TOTAL_KEY
 
 }NVM_KeyString_Index;
@@ -39,7 +45,7 @@ static char* m_NVM_KeyString[] = {
 
     // Key strings for Device Information
     "TtlCellPaired",                       // 0
-    "DeviceSN",                            // 1
+    "DeviceSnFlag",                        // 1
     // Key string for Cell Configuration
     "CellVoltMax",                         // 2
     "CellVoltMin",                         // 3
@@ -49,8 +55,11 @@ static char* m_NVM_KeyString[] = {
     "NtcResHyst",                          // 7
     "SleepVoltThresh",                     // 8
     // key string for adc baseline
-    "AdcBaseline",
-    "AdcCurrentType"
+    "AdcBaseline",                         // 9
+    "AdcCurrentType",                      // 10
+    // Power supply
+    "PwrSupply",                           // 11
+    "SlpCtrlStatus"                        // 12
 };
 
 

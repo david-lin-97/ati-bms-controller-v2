@@ -29,31 +29,17 @@ typedef struct{
         uint16_t NtcResistanceEXT;
         uint16_t NtcResistanceEXT_B;
         int16_t  current;                        // NOTE: This will only have a value for first cell id, otherwise current value is -999.
-        uint16_t cellActiveFailureCntr;          // Counter for failure to get the cell data from the cell module.
+        uint8_t cellActiveFailureCntr;           // Counter for failure to get the cell data from the cell module.
         bool cellAlarmStatus;
         bool cellShuntStatus;
-        bool cellSleepStatus;
+        bool cellSleepRequest;                   // Sleep request received from the cell module
+        bool cellSleepStatus;                    // Sleep status
+
         BpuState_e bpuStatus;
-//        bool controlAlarmStatus;
         bool shuntStatus;
-        bool sleepStatus;
         bool cellPaired;
         bool bpuPaired;
 }CellData_t;
-
-// Same enum structure from the cell modules
-//typedef enum
-//{
-//    CELL_CFG_BALANCE_THRESHOLD    = 17,
-//    CELL_CFG_VOLT_MIN_MAX,
-//    CELL_CFG_SHUNT_MANAGE,
-//    CELL_CFG_TEMP_MANAGE,
-//    CELL_CFG_HIGH_RESISTANCE,
-//    CELL_CFG_VOLT_HYST    = 33,
-//    CELL_CFG_NTC_HYST,
-//    CELL_CFG_SLEEP_VOLTAGE_THRESH,
-//    BMS_CTRL_CFG_LINK_IDLE    = 37
-//}CellConfigType_e;
 
 typedef enum
 {
@@ -89,11 +75,6 @@ typedef struct __attribute__((__packed__))
    uint16_t reserved2;
    uint16_t reserved3;
 } CellConfigParam_t;
-
-
-
-void GetData();
-void SetData();
 
 
 #endif /* MAIN_CELLOBJECT_H_ */

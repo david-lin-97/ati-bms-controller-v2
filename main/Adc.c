@@ -146,8 +146,8 @@ void AdcMeasureCurrent(void)
  */
 uint16_t AdcGetCurrentData(void)
 {
-    ESP_LOGI(ADC_TAG, "raw  data:  %d", m_Adc_raw);
-    ESP_LOGI(ADC_TAG, "cali  data: %d", m_AdcVoltage);
+    ESP_LOGD(ADC_TAG, "raw  data:  %d", m_Adc_raw);
+    ESP_LOGD(ADC_TAG, "cali  data: %d", m_AdcVoltage);
     return m_CurrentMovingAveData;
 }
 

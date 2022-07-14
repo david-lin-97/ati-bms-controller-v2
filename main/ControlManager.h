@@ -32,15 +32,22 @@
 #define REGRISTERED_CELLS_MAX                              64
 #define REGISTERED_DEFAULT_CELLS                           4
 
+typedef enum
+{
+    POWER_SUPPLY_BATTERY_CONNECTED =0,
+    POWER_SUPPLY_EXTERNAL,
+    POWER_SUPPLY_BPU
+}PowerSupply_e;
 
 typedef struct{
         char     *controlSerialNumber;
         uint8_t  maximumAllowedPairedCells;
+        PowerSupply_e powerSupply;
 }ControllerDeviceInfo_t;
 
 typedef struct{
-        uint8_t control_shunt_status;
-        uint8_t control_alarm_status;
+//        uint8_t control_shunt_status;
+//        uint8_t control_alarm_status;
         uint8_t control_sleep_status;
 }ControlStatus_t;
 
@@ -70,12 +77,14 @@ void CtrlMngrLoop();
 
 bool CtrlMngrUpdateConfigParam (int type, int value1, int value2);
 
-void CtrlMngrSetTotalPairedCells(int32_t value); //TODO: Can be deleted.
 void CtrlMngrWriteToFlash(NVM_KeyString_Index index, int32_t val );
 
 char *CtrlMngrGetFwVer();
 
 bool LoadFlashMemory();
 int32_t *CtrlMangrGetNvmData();
+
+void SetCellModulesToSleep();
+void CtrlMngrAnalysedSleepStatus();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

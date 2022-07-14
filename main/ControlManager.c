@@ -10,26 +10,116 @@
 #include <stdlib.h>
 
 #include "esp_log.h"
+#include "esp_sleep.h"
+#include "esp_wifi.h"
 
 #include "ControlManager.h"
 #include "Http.h"
 #include "Adc.h"
 
-static ControlStatus_t m_ControlStatus; //TODO: Do we need it still????
+
+#define WAKEUPTIMERINSEC            10
+#define WAKEUPTIMER                 WAKEUPTIMERINSEC*1000000 //microseconds
+
+static ControlStatus_t m_ControlStatus;
 static ControllerDeviceInfo_t m_device;
 static CellData_t m_CellData[REGRISTERED_CELLS_MAX];
 static CellConfigParam_t m_configParam;
 
+
+//static CheckCellData_e m_CheckCellData;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static char *m_firmwareVer = "0.0.0.1";
 
 static int32_t m_NvmData[NVM_TOTAL_KEY];
 
-
-
-
-
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
+/*
+ * Function     : sendControlModToSleep
+ * Description  : Puts the control module to deep sleep
+ * Parameters   : None
+ * Returns      : None
+ */
+static void sendControlModToSleep()
+{
+    for (int x = 3; x>0; x--)
+    {
+        ESP_LOGW(CONTROL_MANAGER_TAG,"Control module sleeping in %d", x );
+        vTaskDelay(1000/portTICK_PERIOD_MS);
+    }
+
+    CtrlMngrWriteToFlash(NVM_CONTROL_MOD_SLEEP_STATUS, 1);
+
+    ESP_ERROR_CHECK(esp_wifi_stop());
+    ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup(WAKEUPTIMER));
+    esp_default_wake_deep_sleep();
+    esp_deep_sleep_start();
+}
+
+
+/*
+ * Function     : SetCellModulesToSleep
+ * Description  : Send all the cell modules to sleep when control module is powered by the battery.
+ *                In addition, put control module to sleep.
+ * Parameters   : None
+ * Returns      : None
+ */
+void SetCellModulesToSleep()
+{
+    ESP_LOGW(CONTROL_MANAGER_TAG,"Putting all the cell modules and the control module to sleep.");
+
+    // if the control module is powered by the battery, and one cell module requesting for a sleep, then control module
+    // to put all cell modules to sleep.
+    if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY_CONNECTED) )
+    {
+        for ( int x =1; x <= m_totalCellsPaired; x++ )
+        {
+            if ( m_CellData[x].cellSleepStatus == false )
+            {
+                SendCellToSleep(x, true);
+            }
+        }
+        sendControlModToSleep();
+    }
+}
+
+/*
+ * Function     : CtrlMngrAnalysedSleepStatus
+ * Description  : Checks for how many cell modules are awake. If more than half is still sleeping,
+ *              : put the control module back to sleep, otherwise control module proceed as normal.
+ * Parameters   :
+ * Returns      :
+ */
+void CtrlMngrAnalysedSleepStatus()
+{
+    ESP_LOGD(CONTROL_MANAGER_TAG,"m_ControlStatus.control_sleep_status: %d",m_ControlStatus.control_sleep_status);
+
+    int cellFailCntr=0;
+
+    // if the control module is powered by the battery, and one cell module requesting for a sleep, then control module
+    // to put all cell modules to sleep.
+    if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY_CONNECTED) && (m_ControlStatus.control_sleep_status == true) )
+    {
+        for ( int x =1; x <= m_totalCellsPaired; x++ )
+        {
+            // Check if cell is still in sleeping mode by counting the failure response from the upd command.
+            if ( m_CellData[x].cellActiveFailureCntr > 0 ){
+                cellFailCntr++;
+            }
+        }
+
+        // If the number of cells that are not responding is greater than half the number of total paired cells, then
+        // put the control module to sleep.
+        if ( cellFailCntr > ( m_totalCellsPaired / 2 ) ){
+            ESP_LOGW(CONTROL_MANAGER_TAG,"Wake up cells not enough. Control module back to sleep. cellFailCntr: %d", cellFailCntr);
+            sendControlModToSleep();
+        }else{
+            ESP_LOGW(CONTROL_MANAGER_TAG,"Control module should be awake from now on....");
+            m_ControlStatus.control_sleep_status= false;
+            CtrlMngrWriteToFlash(NVM_CONTROL_MOD_SLEEP_STATUS, 0);
+        }
+    }
+}
 
 /*
  * Function     :loadFlashMemory
@@ -123,20 +213,27 @@ void CtrlMngrInit(){
 
 //    ESP_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %s", m_device.controlSerialNumber);
     m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;
-    m_ControlStatus.control_alarm_status = false;
-    m_ControlStatus.control_shunt_status = false;
+
     m_ControlStatus.control_sleep_status = false;
 
     CtrlMngrUpdateCellObjects();
 
-//#ifdef test
-    if ( m_NvmData[NVM_DEVICE_SERIAL_NUMBER] == 0 )
+    m_device.powerSupply = POWER_SUPPLY_BATTERY_CONNECTED; // Default
+    //TODO: check nvm for the external power supply connection.
+
+    if ( m_NvmData[NVM_DEVICE_SERIAL_NUMBER_FLAG] == 0 )
     {
         ESP_LOGW(CONTROL_MANAGER_TAG, "Setting RFID Address to: %s", m_device.controlSerialNumber);
         //Send srn command to msp430 chip to set the
         CommandRadioSetRfidAdr();
     }
-//#endif
+
+    if (FlashRead(m_NVM_KeyString[NVM_CONTROL_MOD_SLEEP_STATUS], &value) == true)
+    {
+        m_NvmData[NVM_CONTROL_MOD_SLEEP_STATUS] = value;
+        m_ControlStatus.control_sleep_status = value;
+    }
+
 }
 /*
  * Function     : CtrlMngrGetDeviceSrn
@@ -307,12 +404,6 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
 
 }
 
-void CtrlMngrSetTotalPairedCells(int32_t value) //TODO: Can be deleted.
-{
-    m_NvmData[NVM_TOTAL_CELLSPAIRED] = value;
-    FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED],m_NvmData[NVM_TOTAL_CELLSPAIRED] );
-}
-
 void CtrlMngrWriteToFlash(NVM_KeyString_Index index, int32_t val )
 {
     m_NvmData[index] = val;
@@ -330,13 +421,10 @@ char *CtrlMngrGetFwVer() {
     return m_firmwareVer;
 }
 
+
 void CtrlMngrLoop()
 {
     CellDataProcessLoop();
     PairingProcessOp();
     BpuPairingProcessOp();
 }
-
-
-
-
