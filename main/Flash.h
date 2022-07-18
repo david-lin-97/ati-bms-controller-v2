@@ -10,8 +10,8 @@
 
 
 void FlashInit(void);
-bool FlashWrite(char* key, int32_t value);
-bool FlashRead(char* key, int32_t *value);
+bool FlashWrite(char* key, uint16_t value);
+bool FlashRead(char* key, uint16_t *value);
 bool FlashWriteString(char* key, char* value);
 //bool FlashReadString(char* key, char *value);
 char* FlashReadString(char* key, char *value);

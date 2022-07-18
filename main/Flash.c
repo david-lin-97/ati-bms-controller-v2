@@ -64,7 +64,7 @@ void FlashInit(void){
     ESP_EARLY_LOGI(FLASH_TAG,"Flash memory initialization successful\n",ESP_LOG_INFO);
 }
 
-bool FlashWrite(char* key, int32_t value)
+bool FlashWrite(char* key, uint16_t value)
 {
     esp_err_t err;
     bool status = true;
@@ -76,7 +76,8 @@ bool FlashWrite(char* key, int32_t value)
 
     openNvsHandle();
 
-    err = nvs_set_i32(m_flashHandler, key, value);
+//    err = nvs_set_i32(m_flashHandler, key, value);
+    err = nvs_set_u16(m_flashHandler, key, value);
 
     if ( err == ESP_OK )
     {
@@ -95,7 +96,7 @@ bool FlashWrite(char* key, int32_t value)
     return status;
 }
 
-bool FlashRead(char* key, int32_t *value)
+bool FlashRead(char* key, uint16_t *value)
 {
     esp_err_t err;
     bool status = true;
@@ -107,7 +108,8 @@ bool FlashRead(char* key, int32_t *value)
 
     openNvsHandle();
 
-    err = nvs_get_i32(m_flashHandler, key, value);
+//    err = nvs_get_i32(m_flashHandler, key, value);
+    err = nvs_get_u16(m_flashHandler, key, value);
 
     switch (err)
     {

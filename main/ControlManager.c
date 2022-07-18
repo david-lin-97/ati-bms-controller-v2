@@ -122,14 +122,14 @@ void CtrlMngrAnalysedSleepStatus()
 }
 
 /*
- * Function     :loadFlashMemory
+ * Function     : LoadFlashMemory
  * Description  :
  * Parameters   :
  * Returns      :
  */
 bool LoadFlashMemory()
 {
-    int32_t value;
+    uint16_t value;
 
     for (int i = 0; i < NVM_TOTAL_KEY; i++)
     {
@@ -146,7 +146,7 @@ bool LoadFlashMemory()
 }
 
 /*
- * Function     :CtrlMangrGetNvmData
+ * Function     : CtrlMangrGetNvmData
  * Description  :
  * Parameters   :
  * Returns      :
@@ -188,10 +188,9 @@ void CtrlMngrInit(){
     esp_log_level_set(CONTROL_MANAGER_TAG, ESP_LOG_INFO);
     ESP_LOGI(CONTROL_MANAGER_TAG,"Start of CtrlMngrInit");
 
-    int32_t value = 0;
+    uint16_t value = 0;
 
     GpioInit();
-    FlashInit(); // Note: Other modules that uses flash memory should be under this function.
     AdcCalibrationInit();
     ProcessCommandInit();
     CellDataProcessInit();
@@ -205,7 +204,6 @@ void CtrlMngrInit(){
     // Retrieve the number of cell module paired in this control module
     if ( FlashRead( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], &value ) == true )
     {
-        m_NvmData[NVM_TOTAL_CELLSPAIRED] = value;
         m_totalCellsPaired = m_NvmData[NVM_TOTAL_CELLSPAIRED];
     }
 
@@ -219,7 +217,8 @@ void CtrlMngrInit(){
     CtrlMngrUpdateCellObjects();
 
     m_device.powerSupply = POWER_SUPPLY_BATTERY_CONNECTED; // Default
-    //TODO: check nvm for the external power supply connection.
+    m_device.serialType = SERIAL_RS485;
+    //TODO: check nvm for the external power supply connection and serial type.
 
     if ( m_NvmData[NVM_DEVICE_SERIAL_NUMBER_FLAG] == 0 )
     {
@@ -230,10 +229,8 @@ void CtrlMngrInit(){
 
     if (FlashRead(m_NVM_KeyString[NVM_CONTROL_MOD_SLEEP_STATUS], &value) == true)
     {
-        m_NvmData[NVM_CONTROL_MOD_SLEEP_STATUS] = value;
         m_ControlStatus.control_sleep_status = value;
     }
-
 }
 /*
  * Function     : CtrlMngrGetDeviceSrn
@@ -404,7 +401,7 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
 
 }
 
-void CtrlMngrWriteToFlash(NVM_KeyString_Index index, int32_t val )
+void CtrlMngrWriteToFlash(NVM_KeyString_Index index, uint16_t val )
 {
     m_NvmData[index] = val;
     ESP_LOGI(CONTROL_MANAGER_TAG,"flash key string: %s, %d\n\r",m_NVM_KeyString[index],m_NvmData[index] );
@@ -419,6 +416,16 @@ void CtrlMngrWriteToFlash(NVM_KeyString_Index index, int32_t val )
  */
 char *CtrlMngrGetFwVer() {
     return m_firmwareVer;
+}
+
+/*
+ * Function     : CtrlMngrGetControlInfo
+ * Description  : Gets the control device information
+ * Parameters   : cellid
+ * Returns      : None
+ */
+ControllerDeviceInfo_t CtrlMngrGetControlInfo(){
+    return m_device;
 }
 
 

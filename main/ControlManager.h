@@ -39,10 +39,17 @@ typedef enum
     POWER_SUPPLY_BPU
 }PowerSupply_e;
 
+typedef enum
+{
+    SERIAL_RS232 =0,
+    SERIAL_RS485
+}SerialType_e;
+
 typedef struct{
         char     *controlSerialNumber;
         uint8_t  maximumAllowedPairedCells;
         PowerSupply_e powerSupply;
+        SerialType_e serialType;
 }ControllerDeviceInfo_t;
 
 typedef struct{
@@ -77,7 +84,7 @@ void CtrlMngrLoop();
 
 bool CtrlMngrUpdateConfigParam (int type, int value1, int value2);
 
-void CtrlMngrWriteToFlash(NVM_KeyString_Index index, int32_t val );
+void CtrlMngrWriteToFlash(NVM_KeyString_Index index, uint16_t val );
 
 char *CtrlMngrGetFwVer();
 
@@ -86,5 +93,7 @@ int32_t *CtrlMangrGetNvmData();
 
 void SetCellModulesToSleep();
 void CtrlMngrAnalysedSleepStatus();
+
+ControllerDeviceInfo_t CtrlMngrGetControlInfo();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

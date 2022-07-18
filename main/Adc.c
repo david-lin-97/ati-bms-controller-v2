@@ -161,7 +161,7 @@ void AdcCalibrationInit(void)
 {
     esp_err_t ret;
     bool cali_enable = false;
-    int32_t value = 0;
+    uint16_t value = 0;
 
     esp_log_level_set(ADC_TAG, ESP_LOG_INFO);
 

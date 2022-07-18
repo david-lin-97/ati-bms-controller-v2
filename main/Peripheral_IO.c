@@ -14,9 +14,11 @@ void GpioInit()
     gpio_reset_pin(GPIO_ESP_GREEN);
     gpio_reset_pin(GPIO_ESP_RED);
 
-//    gpio_reset_pin(GPIO_ESP_GREEN);
-//    gpio_reset_pin(GPIO_ESP_RED);
-//    gpio_reset_pin(GPIO_RADIO_GREEN);
+    gpio_reset_pin(GPIO_nEN_RS485);
+    gpio_reset_pin(GPIO_nEN_RS232);
+    gpio_reset_pin(GPIO_ERR_CELL_LOOP);
+    gpio_reset_pin(GPIO_AUTO_TERN);
+
 
 
 //    gpio_config_t gpioH = {0};
@@ -28,16 +30,18 @@ void GpioInit()
     gpio_set_direction(GPIO_ESP_GREEN, GPIO_MODE_OUTPUT);
     gpio_set_direction(GPIO_ESP_RED, GPIO_MODE_OUTPUT);
 
+    gpio_set_direction(GPIO_nEN_RS485, GPIO_MODE_OUTPUT);
+    gpio_set_direction(GPIO_nEN_RS232, GPIO_MODE_OUTPUT);
+    gpio_set_direction(GPIO_ERR_CELL_LOOP, GPIO_MODE_INPUT);
+    gpio_set_direction(GPIO_AUTO_TERN, GPIO_MODE_OUTPUT);
+
     // Set the pair ack pin to low
     gpio_set_level(GPIO_PAIR_ACK, HIGH);
 
-//    //Turning ON both the LEDs
-//    gpio_set_level(GPIO_ESP_GREEN, LOW);
-//    gpio_set_level(GPIO_ESP_RED, LOW);
-//    vTaskDelay(1000/portTICK_PERIOD_MS);
-//    //Turning OFF both the LEDs
-//    gpio_set_level(GPIO_ESP_GREEN, HIGH);
-//    gpio_set_level(GPIO_ESP_RED, HIGH);
+    // Initialize the gpio ports for serial communication
+    RS485_DISABLE();
+    RS232_DISABLE();
+    AUTO_TERN_DISABLE();
 
     ESP_RED_ON();
     ESP_GREEN_ON();

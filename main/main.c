@@ -73,8 +73,10 @@ static void task6(void *arg)
 
 void app_main(void)
 {
-    uartDeviceInit();
+    FlashInit();
     CtrlMngrInit();
+    uartDeviceInit();
+
 
     xTaskCreate(task1, "uart_cell", 1024*4, NULL, configMAX_PRIORITIES-2, NULL);
     xTaskCreate(task2, "uart_radio", 1024*4, NULL, configMAX_PRIORITIES-1, NULL);

@@ -15,9 +15,15 @@
 #include "esp_log.h"
 #include "sdkconfig.h"
 
+
+#define GPIO_nEN_RS485                           GPIO_NUM_0
 #define GPIO_PAIR_ACK                            GPIO_NUM_4
+#define GPIO_nEN_RS232                           GPIO_NUM_5
+#define GPIO_ERR_CELL_LOOP                       GPIO_NUM_7
+#define GPIO_AUTO_TERN                           GPIO_NUM_36
 #define GPIO_ESP_GREEN                           GPIO_NUM_46
 #define GPIO_ESP_RED                             GPIO_NUM_45
+
 
 #define HIGH                                     1
 #define LOW                                      0
@@ -33,6 +39,18 @@
 #define ESP_RED_ON()                             gpio_set_level(GPIO_ESP_RED, LOW)
 #define ESP_RED_OFF()                            gpio_set_level(GPIO_ESP_RED, HIGH)
 #define ESP_RED_TOGGLE()                         do { (gpio_set_level(GPIO_ESP_RED, HIGH)); (vTaskDelay(2000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_RED, LOW)); } while (0)
+
+#define RS485_ENABLE()                           gpio_set_level(GPIO_nEN_RS485, LOW)
+#define RS485_DISABLE()                          gpio_set_level(GPIO_nEN_RS485, HIGH)
+
+#define RS232_ENABLE()                           gpio_set_level(GPIO_nEN_RS232, LOW)
+#define RS232_DISABLE()                          gpio_set_level(GPIO_nEN_RS232, HIGH)
+
+#define AUTO_TERN_ENABLE()                       gpio_set_level(GPIO_AUTO_TERN, LOW)
+#define AUTO_TERN_DISABLE()                      gpio_set_level(GPIO_AUTO_TERN, HIGH)
+
+#define ERR_CELL_LOOP_ENABLE()                   1
+#define ERR_CELL_LOOP_DISABLE()                  0
 
 
 void GpioInit();

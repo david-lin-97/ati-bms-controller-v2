@@ -28,6 +28,6 @@ void UartPeripheralCell();
 void UartPeripheralBpu();
 
 
-bool uartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType_t uartNum);
+bool UartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType_t uartNum);
 
 #endif /* MAIN_UARTPERIPHERALS_H_ */
