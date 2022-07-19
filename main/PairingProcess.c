@@ -8,7 +8,7 @@
 #include "esp_log.h"
 #include "PairingProcess.h"
 
-#define PAIRING_REQ_TIMEOUT                      80
+#define PAIRING_REQ_TIMEOUT                      100
 
 
 
@@ -52,23 +52,25 @@ void PairingProcessOp(){
 //    {
 //    }
 
-    switch ( GetPairingStatus() )
+    switch ( m_PairingStatus )
     {
 
     case PAIRING_DISABLE:
         //Do nothing....
         m_CellPairingReqCntr = 0;
-        break;
+        return;
 
     case PAIRING_STARTED:
     {
         ESP_LOGI(PAIRING_PROCESS_TAG, "Cell Pairing started");
 
         CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
+        // Set the pairing state
+        m_PairingStatus = PAIRING_WAITING_REQUEST;
         // Send signal to the cell module
         PAIR_ACK_SIGNAL();
         // Set the pairing state
-        m_PairingStatus = PAIRING_WAITING_REQUEST;
+//        m_PairingStatus = PAIRING_WAITING_REQUEST;
         m_pairingReqTimer = 0;
 
         break;
@@ -76,7 +78,7 @@ void PairingProcessOp(){
 
     case PAIRING_WAITING_REQUEST:
 
-        ESP_LOGI(PAIRING_PROCESS_TAG, "Waiting for Pairing Req, timer: %d", m_pairingReqTimer);
+        ESP_LOGI(PAIRING_PROCESS_TAG, "Waiting for Pairing Request from the cell module, timer: %d", m_pairingReqTimer);
         //Set timer for how long should we wait.....
 
 

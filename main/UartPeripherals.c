@@ -37,7 +37,7 @@
 #define RS485_READ_TOUT               (3) // 3.5T * 8 = 28 ticks, TOUT=3 -> ~24..33 ticks
 // Read packet timeout
 #define RS485_PACKET_READ_TICS        (100 / portTICK_RATE_MS)
-#define RS232_PACKET_READ_TICS        (1000 / portTICK_PERIOD_MS)
+#define RS232_PACKET_READ_TICS        (200 / portTICK_PERIOD_MS)
 
 static const int RX_BUF_SIZE = 1024;
 

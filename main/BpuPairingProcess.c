@@ -40,14 +40,14 @@ void BpuPairingProcessOp()
 {
     CellData_t *cellData;
 
-    switch(GetBpuPairingState())
+    switch(m_BpuPairingState)
     {
         case BPU_PAIRING_DISABLE:
         {
             // Do nothing for now.
             m_BpuBroadcastPairedCntr = 0;
             m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
-            break;
+            return;
         }
         case BPU_PAIRING_STARTED:
         {

@@ -18,7 +18,7 @@ static void task1(void *arg)
     while (1)
     {
         UartPeripheralCell();
-        vTaskDelay(50/portTICK_PERIOD_MS);
+        vTaskDelay(10/portTICK_PERIOD_MS);
     }
 }
 
@@ -28,7 +28,7 @@ static void task2(void *arg)
     while (1)
     {
         UartPeripheralRadio();
-        vTaskDelay(50/portTICK_PERIOD_MS);
+        vTaskDelay(10/portTICK_PERIOD_MS);
     }
 }
 
@@ -37,10 +37,8 @@ static void task3(void *arg)
     while (1)
     {
         UartPeripheralBpu();
-        vTaskDelay(50/portTICK_PERIOD_MS);
+        vTaskDelay(10/portTICK_PERIOD_MS);
     }
-
-
 }
 
 static void task4(void *arg)
@@ -48,7 +46,7 @@ static void task4(void *arg)
     while (1)
     {
         CtrlMngrLoop();
-        vTaskDelay(100/portTICK_PERIOD_MS);
+        vTaskDelay(50/portTICK_PERIOD_MS);
     }
 }
 
