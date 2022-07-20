@@ -92,6 +92,10 @@ bool FlashWrite(char* key, uint16_t value)
         status = false;
     }
 
+    if (status == false){
+        ESP_EARLY_LOGE(FLASH_TAG,"key: %s", key);
+    }
+
     closeNvsHandle();
     return status;
 }
@@ -230,4 +234,8 @@ char *FlashReadString(char* key, char *value)
 //    return status;
     return strValue;
 }
+
+
+
+
 //TODO: Need to handle if memory is full or almost full, OR maybe the program will not take that much flash memory..???

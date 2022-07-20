@@ -43,13 +43,25 @@ typedef enum
 {
     SERIAL_RS232 =0,
     SERIAL_RS485
-}SerialType_e;
+}ExternalHwSerialType_e;
+
+typedef enum
+{
+    IO_INPUT_OUTPUT_CONFIG1 = 1,
+    IO_INPUT_OUTPUT_CONFIG2,
+    IO_INPUT_OUTPUT_CONFIG3
+}IO_InputOutputConfType_e;
 
 typedef struct{
         char     *controlSerialNumber;
+        char     *deviceName;
         uint8_t  maximumAllowedPairedCells;
         PowerSupply_e powerSupply;
-        SerialType_e serialType;
+        ExternalHwSerialType_e serialType;
+        uint8_t  rs485TerminatorEnable;
+        uint8_t currentSensorType;
+        uint8_t currentBaseline;
+        IO_InputOutputConfType_e ioType;
 }ControllerDeviceInfo_t;
 
 typedef struct{
@@ -84,16 +96,16 @@ void CtrlMngrLoop();
 
 bool CtrlMngrUpdateConfigParam (int type, int value1, int value2);
 
-void CtrlMngrWriteToFlash(NVM_KeyString_Index index, uint16_t val );
+//void CtrlMngrWriteToFlash(NVM_KeyString_Index index, uint16_t val );
 
 char *CtrlMngrGetFwVer();
 
-bool LoadFlashMemory();
-int32_t *CtrlMangrGetNvmData();
+//int32_t *CtrlMangrGetNvmData();
 
 void SetCellModulesToSleep();
 void CtrlMngrAnalysedSleepStatus();
 
 ControllerDeviceInfo_t CtrlMngrGetControlInfo();
+void LoadDeviceConfiguration();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

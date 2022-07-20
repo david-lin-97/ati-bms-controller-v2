@@ -195,8 +195,8 @@ void AdcCalibrationInit(void)
 /*
  * Function     : AdcEvalCurrentBaseline
  * Description  : Evaluates the current baseline.
- *              : IMPORTANT: HW setup - Current Transformer should NOT be connected to any wires
- *                           in order to get the baseline current.
+ *              : IMPORTANT: HW setup - Current Transformer(ex. HSTS016L) should NOT
+ *                be connected to any wiresin order to get the baseline current.
  * Parameters   :
  * Returns      :
  */

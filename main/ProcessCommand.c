@@ -23,6 +23,7 @@
 #include "ProcessCommand.h"
 #include "Http.h"
 #include "Adc.h"
+#include "Flash.h"
 
 
 #define CELLBUFFERTRANSMITSIZE                   35 // DON'T CHANGE THIS!!! Changing this needs to change in STM32 as well. under main.h line 134
@@ -70,7 +71,7 @@ static void CommandBroadCastPairingPaired(void);
 static void CommandExternalDevReqData(void);
 static void CommandChangeCellId(void);
 static void CommandChangeTotalCellsPaired(void);
-static void CommandReadFlash(void);
+static void CommandDumpFlashMemory(void);
 static void CommandEraseCellModuleFlash(void);
 static void CommandAcknowledge(void);
 static void CommandUnknown(void);
@@ -328,8 +329,8 @@ static const TCommand commandTable[] = {
     // Engineering commands
 	{ "ecc",    CommandChangeCellId, "<target cell id> <new cell id>" },
 	{ "etp",    CommandChangeTotalCellsPaired, "<total cells paired>" },
-	{ "erf",    CommandReadFlash, "" },
-	{ "ecc",    CommandAdcGetCurrentBaseline, "" },
+	{ "erf",    CommandDumpFlashMemory, "" },
+	{ "ecb",    CommandAdcGetCurrentBaseline, "" },
     { "ect",    CommandAdcSetCurrentSensorType, "" },
     { "eef",    CommandEraseCellModuleFlash, "" },
 	// Engineering commands
@@ -474,6 +475,14 @@ static void CommandListPeers(void)
     UartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
+/*
+ * Function     : CommandAdcSetCurrentSensorType
+ * Description  : From postman, send the ect command with the current type.
+ *              : After selecting the current sensor type, it will run to get the
+ *                current baseline, by running CommandAdcGetCurrentBaseline().
+ * Parameters   :
+ * Returns      :
+ */
 static void CommandAdcSetCurrentSensorType(void)
 {
     int currentSensorType;
@@ -500,6 +509,14 @@ static void CommandAdcSetCurrentSensorType(void)
 
 }
 
+/*
+ * Function     : CommandAdcGetCurrentBaseline
+ * Description  : Calibrates the baseline for the selected current type.
+ *              : IMPORTANT NOTE: When acquiring the current baseline, the current sensor type
+ *                should not be connected to any wirings.
+ * Parameters   :
+ * Returns      :
+ */
 static void CommandAdcGetCurrentBaseline(void)
 {
     uint16_t adc_baseline =0, adc_voltage =0;
@@ -615,7 +632,8 @@ static void CommandRadioRfidAdrResp(void)
 
     if ( result == 1 ){
         ESP_LOGW(PROCESS_COMMAND_TAG,"Setting of RFID Address completed.");
-        CtrlMngrWriteToFlash(NVM_DEVICE_SERIAL_NUMBER_FLAG, 1);
+//        CtrlMngrWriteToFlash(NVM_DEVICE_SERIAL_NUMBER_FLAG, 1);
+        FlashWrite(m_NVM_KeyString[NVM_DEVICE_SERIAL_NUMBER_FLAG], 1);
     }else{
         ESP_LOGE(PROCESS_COMMAND_TAG,"Setting of RFID Address not correct. Try resending srn command again.");
     }
@@ -971,10 +989,11 @@ static void CommandRequestParameter(void)
     // Suspend retrieving data from the cell module when updating config param
     SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
 
+    // Update the configuration parameter
     if ( !CtrlMngrUpdateConfigParam(configtype, param[0], param[1]) )
     {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory for cell id: %d ",configtype, cellId);
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Will still proceed to update the cell modules");
+        ESP_LOGE(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory for cell id: %d ",configtype, cellId);
+        ESP_LOGE(PROCESS_COMMAND_TAG, "Will still proceed to update the cell modules");
         return;
     }
 
@@ -1247,7 +1266,8 @@ static void CommandChangeTotalCellsPaired()
         return;
     }
 
-    CtrlMngrWriteToFlash(NVM_TOTAL_CELLSPAIRED, newTotalPairedCells );
+//    CtrlMngrWriteToFlash(NVM_TOTAL_CELLSPAIRED, newTotalPairedCells );
+    FlashWrite(m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], newTotalPairedCells);
 }
 
 /*
@@ -1256,16 +1276,26 @@ static void CommandChangeTotalCellsPaired()
  * Parameters   : None
  * Returns      : None
  */
-static void CommandReadFlash(void)
+static void CommandDumpFlashMemory(void)
 {
-    int32_t *nvm;
+    uint16_t value;
+    uint16_t nvm[NVM_TOTAL_KEY];
     char *xbuffer;
     char *temp = "Current value in flash memory. \n\r";
 
     SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
 
-    LoadFlashMemory();
-    nvm = CtrlMangrGetNvmData();
+    for (int i = 0; i < NVM_TOTAL_KEY; i++)
+    {
+        if (!FlashRead(m_NVM_KeyString[i], &value))
+        {
+            ESP_LOGE(PROCESS_COMMAND_TAG, "Failure to read in flash memory. m_NVM_KeyString: %s",m_NVM_KeyString[i]);
+            asprintf(&m_CommandResult, "Failure to read in flash memory. m_NVM_KeyString: %s",m_NVM_KeyString[i]);
+            SetCellDataProcessStatus(GETCELLDATA_UPD);
+            return;
+        }
+        nvm[i] = value;
+    }
 
     for (int i = 0; i < NVM_TOTAL_KEY; i++)
     {

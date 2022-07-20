@@ -25,14 +25,12 @@ static ControlStatus_t m_ControlStatus;
 static ControllerDeviceInfo_t m_device;
 static CellData_t m_CellData[REGRISTERED_CELLS_MAX];
 static CellConfigParam_t m_configParam;
+static uint8_t m_deviceSerialNumFlag;
 
 
 //static CheckCellData_e m_CheckCellData;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static char *m_firmwareVer = "0.0.0.1";
-
-static int32_t m_NvmData[NVM_TOTAL_KEY];
-
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
 /*
  * Function     : sendControlModToSleep
@@ -48,7 +46,8 @@ static void sendControlModToSleep()
         vTaskDelay(1000/portTICK_PERIOD_MS);
     }
 
-    CtrlMngrWriteToFlash(NVM_CONTROL_MOD_SLEEP_STATUS, 1);
+//    CtrlMngrWriteToFlash(NVM_CONTROL_MOD_SLEEP_STATUS, 1);
+    FlashWrite(m_NVM_KeyString[NVM_CONTROL_MOD_SLEEP_STATUS], 1);
 
     ESP_ERROR_CHECK(esp_wifi_stop());
     ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup(WAKEUPTIMER));
@@ -116,44 +115,10 @@ void CtrlMngrAnalysedSleepStatus()
         }else{
             ESP_LOGW(CONTROL_MANAGER_TAG,"Control module should be awake from now on....");
             m_ControlStatus.control_sleep_status= false;
-            CtrlMngrWriteToFlash(NVM_CONTROL_MOD_SLEEP_STATUS, 0);
+//            CtrlMngrWriteToFlash(NVM_CONTROL_MOD_SLEEP_STATUS, 0);
+            FlashWrite(m_NVM_KeyString[NVM_CONTROL_MOD_SLEEP_STATUS], 0);
         }
     }
-}
-
-/*
- * Function     : LoadFlashMemory
- * Description  :
- * Parameters   :
- * Returns      :
- */
-bool LoadFlashMemory()
-{
-    uint16_t value;
-
-    for (int i = 0; i < NVM_TOTAL_KEY; i++)
-    {
-        if (!FlashRead(m_NVM_KeyString[i], &value))
-        {
-            return false;
-        }
-        m_NvmData[i] = value;
-        ESP_LOGI(CONTROL_MANAGER_TAG,"%s : %d",m_NVM_KeyString[i], value);
-    }
-
-    return true;
-
-}
-
-/*
- * Function     : CtrlMangrGetNvmData
- * Description  :
- * Parameters   :
- * Returns      :
- */
-int32_t *CtrlMangrGetNvmData()
-{
-    return m_NvmData;
 }
 
 
@@ -178,6 +143,42 @@ static void getMacAddress()
 
 }
 
+void LoadDeviceConfiguration()
+{
+    uint16_t value;
+    uint16_t temp[NVM_TOTAL_KEY];
+
+    for (int i = 0; i < NVM_TOTAL_KEY; i++)
+    {
+        temp[i] = FlashRead(m_NVM_KeyString[i], &value) ? value: 0xff;
+        ESP_LOGI(CONTROL_MANAGER_TAG,"%s : %d",m_NVM_KeyString[i], temp[i]);
+    }
+
+    m_totalCellsPaired                    = temp[NVM_TOTAL_CELLSPAIRED];
+    m_deviceSerialNumFlag                 = temp[NVM_DEVICE_SERIAL_NUMBER_FLAG];
+
+    m_configParam.maxCellVoltage          = temp[NVM_CELL_VOLT_MAX];
+    m_configParam.minCellVoltage          = temp[NVM_CELL_VOLT_MIN];
+    m_configParam.maxCellBalanceThreshold = temp[NVM_CELL_BALANCE_THRESHOLD_MAX];
+    m_configParam.minCellBalanceThreshold = temp[NVM_CELL_BALANCE_THRESHOLD_MIN];
+    m_configParam.maxNtcRes               = temp[NVM_CELL_NTC_RES_MAX];
+    m_configParam.minNtcRes               = temp[NVM_CELL_NTC_RES_MIN];
+    m_configParam.maxShuntNtc             = temp[NVM_SHUNT_NTC_MAX];
+    m_configParam.minShuntNtc             = temp[NVM_SHUNT_NTC_MIN];
+    m_configParam.maxCellRes              = temp[NVM_CELL_HIGH_RESISTANCE];
+    m_configParam.cellVoltHyst            = temp[NVM_CELL_VOLT_HYST];
+    m_configParam.NtcResHyst              = temp[NVM_CELL_NTC_RES_HYST];
+    m_configParam.sleepVoltageThreshold   = temp[NVM_CELL_SLEEP_VOLTAGE_THRESH];
+
+    m_device.currentBaseline              = temp[NVM_ADC_BASELINE];
+    m_device.currentSensorType            = temp[NVM_ADC_CURRENTSENSORTYPE];
+    m_device.powerSupply                  = temp[NVM_POWERSUPPLY];
+    m_ControlStatus.control_sleep_status  = temp[NVM_CONTROL_MOD_SLEEP_STATUS];
+    m_device.serialType                   = temp[NVM_EXTERNAL_DEVICE_SERIAL_TYPE];
+    m_device.rs485TerminatorEnable        = temp[NVM_RS485_TERMINATOR_ENABLE];
+
+}
+
 /*
  * Function     :CtrlMngrInit
  * Description  :Initialise the control manager file
@@ -188,49 +189,51 @@ void CtrlMngrInit(){
     esp_log_level_set(CONTROL_MANAGER_TAG, ESP_LOG_INFO);
     ESP_LOGI(CONTROL_MANAGER_TAG,"Start of CtrlMngrInit");
 
-    uint16_t value = 0;
-
     GpioInit();
     AdcCalibrationInit();
     ProcessCommandInit();
     CellDataProcessInit();
     PairingInit();
     BpuPairingProcessInit();
-    LoadFlashMemory();
+
     getMacAddress();
 
-    m_totalCellsPaired = REGISTERED_DEFAULT_CELLS;
+    LoadDeviceConfiguration();
 
-    // Retrieve the number of cell module paired in this control module
-    if ( FlashRead( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], &value ) == true )
-    {
-        m_totalCellsPaired = m_NvmData[NVM_TOTAL_CELLSPAIRED];
+    if ( m_totalCellsPaired == 0xff || m_totalCellsPaired > REGRISTERED_CELLS_MAX){
+        ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid total number of paired cells. m_totalCellsPaired: %d", m_totalCellsPaired);
+        ESP_LOGW(CONTROL_MANAGER_TAG, "Setting m_totalCellsPaired to 1");
+        m_totalCellsPaired = 1;
     }
-
     ESP_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
+
+    CtrlMngrUpdateCellObjects();
 
 //    ESP_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %s", m_device.controlSerialNumber);
     m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;
 
-    m_ControlStatus.control_sleep_status = false;
-
-    CtrlMngrUpdateCellObjects();
-
-    m_device.powerSupply = POWER_SUPPLY_BATTERY_CONNECTED; // Default
-    m_device.serialType = SERIAL_RS485;
-    //TODO: check nvm for the external power supply connection and serial type.
-
-    if ( m_NvmData[NVM_DEVICE_SERIAL_NUMBER_FLAG] == 0 )
-    {
-        ESP_LOGW(CONTROL_MANAGER_TAG, "Setting RFID Address to: %s", m_device.controlSerialNumber);
+    // Default if not set to flash memory
+    if (m_ControlStatus.control_sleep_status == 0xff){
+        m_ControlStatus.control_sleep_status = false;
+    }
+    if (m_device.powerSupply == 0xff){
+        m_device.powerSupply = POWER_SUPPLY_BATTERY_CONNECTED; //TODO: Default should be from external power supply.
+    }
+    if (m_device.serialType == 0xff){
+        m_device.serialType = SERIAL_RS232;
+    }
+    if (m_device.currentSensorType == 0xff){
+        m_device.currentSensorType = CURRENT_TYPE_200_AMP;
+    }
+    if (m_device.rs485TerminatorEnable == 0xff){
+        m_device.rs485TerminatorEnable = false;
+    }
+    if (m_deviceSerialNumFlag == 0xff){
+        ESP_LOGW(CONTROL_MANAGER_TAG, "Set RFID Address of %s to msp430 chip.", m_device.controlSerialNumber);
         //Send srn command to msp430 chip to set the
         CommandRadioSetRfidAdr();
     }
 
-    if (FlashRead(m_NVM_KeyString[NVM_CONTROL_MOD_SLEEP_STATUS], &value) == true)
-    {
-        m_ControlStatus.control_sleep_status = value;
-    }
 }
 /*
  * Function     : CtrlMngrGetDeviceSrn
@@ -260,12 +263,6 @@ CellConfigParam_t *CtrlMngrGetConfigParam()
  * Returns      :
  */
 void CtrlMngrUpdateCellObjects(){
-
-    if ( m_totalCellsPaired > m_device.maximumAllowedPairedCells )
-    {
-        //TODO: Go to Fail safe handler...
-        return;
-    }
 
     if ( m_totalCellsPaired > 0){
 
@@ -348,44 +345,56 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
     {
         m_configParam.maxCellVoltage = value1;
         m_configParam.minCellVoltage = value2;
+        FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.maxCellVoltage);
+        FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.minCellVoltage);
         break;
     }
     case BMS_CTRL_CFG_CRTL_VOLT:
     {
         m_configParam.maxCellBalanceThreshold = value1;
         m_configParam.minCellBalanceThreshold = value2;
+        FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.maxCellBalanceThreshold);
+        FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.minCellBalanceThreshold);
         break;
     }
     case BMS_CTRL_CFG_NTC_RES:
     {
         m_configParam.maxNtcRes = value1;
         m_configParam.minNtcRes = value2;
+        FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.maxNtcRes);
+        FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.minNtcRes);
         break;
     }
     case BMS_CTRL_CFG_SHNT_RTC:
     {
         m_configParam.maxShuntNtc = value1;
         m_configParam.minShuntNtc = value2;
+        FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX],m_configParam.maxShuntNtc);
+        FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MIN],m_configParam.minShuntNtc);
         break;
     }
     case BMS_CTRL_CFG_CELL_RES:
     {
         m_configParam.maxCellRes = value1;
+        FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.maxCellRes);
         break;
     }
     case BMS_CTRL_CFG_VOLT_HYST:
     {
         m_configParam.cellVoltHyst = value1;
+        FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST],m_configParam.cellVoltHyst);
         break;
     }
     case BMS_CTRL_CFG_NTC_HYST:
     {
         m_configParam.NtcResHyst = value1;
+        FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.NtcResHyst);
         break;
     }
     case BMS_CTRL_CFG_LOW_BATT:
     {
         m_configParam.sleepVoltageThreshold = value1;
+        FlashWrite(m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH],m_configParam.sleepVoltageThreshold);
         break;
     }
     case BMS_CTRL_CFG_LINK_IDLE:
@@ -401,12 +410,12 @@ bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
 
 }
 
-void CtrlMngrWriteToFlash(NVM_KeyString_Index index, uint16_t val )
-{
-    m_NvmData[index] = val;
-    ESP_LOGI(CONTROL_MANAGER_TAG,"flash key string: %s, %d\n\r",m_NVM_KeyString[index],m_NvmData[index] );
-    FlashWrite( m_NVM_KeyString[index],m_NvmData[index] );
-}
+//void CtrlMngrWriteToFlash(NVM_KeyString_Index index, uint16_t val )
+//{
+//    m_NvmData[index] = val;
+//    ESP_LOGI(CONTROL_MANAGER_TAG,"flash key string: %s, %d\n\r",m_NVM_KeyString[index],m_NvmData[index] );
+//    FlashWrite( m_NVM_KeyString[index],m_NvmData[index] );
+//}
 
 /*
  * Function     :
