@@ -34,11 +34,14 @@ typedef enum {
     NVM_CONTROL_MOD_SLEEP_STATUS,
     NVM_EXTERNAL_DEVICE_SERIAL_TYPE,
     NVM_RS485_TERMINATOR_ENABLE,
+    NVM_IO_INPUT1_CONFIG,
+    NVM_IO_OUTPUT1_CONFIG,
+    NVM_IO_OUTPUT2_CONFIG,
     NVM_TOTAL_KEY
 
 }NVM_KeyString_Index;
 
-static char* m_NVM_KeyString[] = {
+static const char* m_NVM_KeyString[] = {
 
     // Key strings for Device Information
     "TtlCellPaired",                       // 0,  m_totalCellsPaired. Total number of cell paired in this control module
@@ -57,19 +60,22 @@ static char* m_NVM_KeyString[] = {
     "NtcResHyst",                          // 12, configParam->NtcResHyst
     "SleepVoltThresh",                     // 13, configParam->sleepVoltageThreshold
     // key string for adc baseline
-    "AdcBaseline",                         // 14
-    "AdcCurrentType",                      // 15
+    "AdcBaseline",
+    "AdcCurrentType",
     // Device Info
     "PwrSupply",                            // 16
-    "SlpCtrlStatus",                        // 17
-    "ExtDevSerialTyp",                      // 18
-    "Rs485TernEn"                           // 19
+    "SlpCtrlStatus",
+    "ExtDevSerialTyp",
+    "Rs485TernEn",
+    "IOinput1",
+    "IOoutput1",
+    "IOoutput2",                            // 22
 };
 
 
 void FlashInit(void);
-bool FlashWrite(char* key, uint16_t value);
-bool FlashRead(char* key, uint16_t *value);
+bool FlashWrite(const char* key, uint16_t value);
+bool FlashRead(const char* key, uint16_t *value);
 bool FlashWriteString(char* key, char* value);
 //bool FlashReadString(char* key, char *value);
 char* FlashReadString(char* key, char *value);

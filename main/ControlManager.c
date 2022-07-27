@@ -115,7 +115,6 @@ void CtrlMngrAnalysedSleepStatus()
         }else{
             ESP_LOGW(CONTROL_MANAGER_TAG,"Control module should be awake from now on....");
             m_ControlStatus.control_sleep_status= false;
-//            CtrlMngrWriteToFlash(NVM_CONTROL_MOD_SLEEP_STATUS, 0);
             FlashWrite(m_NVM_KeyString[NVM_CONTROL_MOD_SLEEP_STATUS], 0);
         }
     }
@@ -143,7 +142,13 @@ static void getMacAddress()
 
 }
 
-void LoadDeviceConfiguration()
+/*
+ * Function     : loadFlashMemory
+ * Description  : Retrieves data from the flash memory.
+ * Parameters   : None
+ * Returns      : None
+ */
+static void loadFlashMemory()
 {
     uint16_t value;
     uint16_t temp[NVM_TOTAL_KEY];
@@ -176,6 +181,9 @@ void LoadDeviceConfiguration()
     m_ControlStatus.control_sleep_status  = temp[NVM_CONTROL_MOD_SLEEP_STATUS];
     m_device.serialType                   = temp[NVM_EXTERNAL_DEVICE_SERIAL_TYPE];
     m_device.rs485TerminatorEnable        = temp[NVM_RS485_TERMINATOR_ENABLE];
+    m_device.in1Config                    = temp[NVM_IO_INPUT1_CONFIG];
+    m_device.out1Config                   = temp[NVM_IO_OUTPUT1_CONFIG];
+    m_device.out2Config                   = temp[NVM_IO_OUTPUT2_CONFIG];
 
 }
 
@@ -198,7 +206,7 @@ void CtrlMngrInit(){
 
     getMacAddress();
 
-    LoadDeviceConfiguration();
+    loadFlashMemory();
 
     if ( m_totalCellsPaired == 0xff || m_totalCellsPaired > REGRISTERED_CELLS_MAX){
         ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid total number of paired cells. m_totalCellsPaired: %d", m_totalCellsPaired);
@@ -221,12 +229,13 @@ void CtrlMngrInit(){
     }
     if (m_device.serialType == 0xff){
         m_device.serialType = SERIAL_RS232;
-    }
-    if (m_device.currentSensorType == 0xff){
-        m_device.currentSensorType = CURRENT_TYPE_200_AMP;
+        m_device.rs485TerminatorEnable = false;
     }
     if (m_device.rs485TerminatorEnable == 0xff){
         m_device.rs485TerminatorEnable = false;
+    }
+    if (m_device.currentSensorType == 0xff){
+        m_device.currentSensorType = CURRENT_TYPE_200_AMP;
     }
     if (m_deviceSerialNumFlag == 0xff){
         ESP_LOGW(CONTROL_MANAGER_TAG, "Set RFID Address of %s to msp430 chip.", m_device.controlSerialNumber);
@@ -334,72 +343,174 @@ uint8_t CtrlMngrGetNumberCellsPaired(){
  * Parameters   :
  * Returns      :
  */
-bool CtrlMngrUpdateConfigParam (int type, int value1, int value2)
+bool CtrlMngrUpdateConfigParam (int type, int *value)
 {
     bool ret = true;
 
     switch(type)
     {
 
-    case BMS_CTRL_CFG_CELL_VOLT:
+    case BMS_CELL_CFG_CELL_VOLT:
     {
-        m_configParam.maxCellVoltage = value1;
-        m_configParam.minCellVoltage = value2;
+        m_configParam.maxCellVoltage = value[0];
+        m_configParam.minCellVoltage = value[1];
         FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.maxCellVoltage);
         FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.minCellVoltage);
         break;
     }
-    case BMS_CTRL_CFG_CRTL_VOLT:
+    case BMS_CELL_CFG_CRTL_VOLT:
     {
-        m_configParam.maxCellBalanceThreshold = value1;
-        m_configParam.minCellBalanceThreshold = value2;
+        m_configParam.maxCellBalanceThreshold = value[0];
+        m_configParam.minCellBalanceThreshold = value[1];
         FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.maxCellBalanceThreshold);
         FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.minCellBalanceThreshold);
         break;
     }
-    case BMS_CTRL_CFG_NTC_RES:
+    case BMS_CELL_CFG_NTC_RES:
     {
-        m_configParam.maxNtcRes = value1;
-        m_configParam.minNtcRes = value2;
+        m_configParam.maxNtcRes = value[0];
+        m_configParam.minNtcRes = value[1];
         FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.maxNtcRes);
         FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.minNtcRes);
         break;
     }
-    case BMS_CTRL_CFG_SHNT_RTC:
+    case BMS_CELL_CFG_SHNT_RTC:
     {
-        m_configParam.maxShuntNtc = value1;
-        m_configParam.minShuntNtc = value2;
+        m_configParam.maxShuntNtc = value[0];
+        m_configParam.minShuntNtc = value[1];
         FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX],m_configParam.maxShuntNtc);
         FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MIN],m_configParam.minShuntNtc);
         break;
     }
-    case BMS_CTRL_CFG_CELL_RES:
+    case BMS_CELL_CFG_CELL_RES:
     {
-        m_configParam.maxCellRes = value1;
+        m_configParam.maxCellRes = value[0];
         FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.maxCellRes);
         break;
     }
-    case BMS_CTRL_CFG_VOLT_HYST:
+    case BMS_CELL_CFG_VOLT_HYST:
     {
-        m_configParam.cellVoltHyst = value1;
+        m_configParam.cellVoltHyst = value[0];
         FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST],m_configParam.cellVoltHyst);
         break;
     }
-    case BMS_CTRL_CFG_NTC_HYST:
+    case BMS_CELL_CFG_NTC_HYST:
     {
-        m_configParam.NtcResHyst = value1;
-        FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.NtcResHyst);
+        m_configParam.NtcResHyst = value[0];
+        ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.NtcResHyst) ? true : false;
+
         break;
     }
-    case BMS_CTRL_CFG_LOW_BATT:
+    case BMS_CELL_CFG_LOW_BATT:
     {
-        m_configParam.sleepVoltageThreshold = value1;
-        FlashWrite(m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH],m_configParam.sleepVoltageThreshold);
+        m_configParam.sleepVoltageThreshold = value[0];
+        ret = FlashWrite(m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH],m_configParam.sleepVoltageThreshold) ? true : false;
         break;
     }
-    case BMS_CTRL_CFG_LINK_IDLE:
+    case BMS_CELL_CFG_LINK_IDLE:
         // nothing to do.... this is radio related stuff.
         break;
+
+/*
+ * Below are for the device related configurations
+ */
+    case BMS_CONTROL_CFG_POWERSUPPLY:
+    {
+    //POWER_SUPPLY_BATTERY_CONNECTED =0,
+    //POWER_SUPPLY_EXTERNAL,
+    //POWER_SUPPLY_BPU
+
+        if ( value[0] != 0 || value[0] != 1 || value[0] != 2) {
+            ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for power supply conffig, %d ",value[0] );
+            ret = false;
+        }else{
+            m_device.powerSupply = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_POWERSUPPLY], m_device.powerSupply) ? true : false;
+        }
+        break;
+    }
+
+    case BMS_CONTROL_CFG_EXTDEV_SERIAL_TYPE:
+    {
+    //SERIAL_RS232 =0,
+    //SERIAL_RS485
+        if ( value[0] != 0 || value[0] != 1 ) {
+            ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for external device serial type conffig, %d ",value[0] );
+            ret = false;
+        }else{
+            m_device.serialType = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_EXTERNAL_DEVICE_SERIAL_TYPE], m_device.serialType) ? true : false;
+        }
+
+        break;
+    }
+
+    case BMS_CONTROL_CFG_TERM_ENABLE:
+    {
+        //RS485 either ENABLE OR DISABLE
+        if ( value[0] != 0 || value[0] != 1 ) {
+            ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for terminator enable conffig, %d ",value[0] );
+            ret = false;
+        }else{
+            m_device.rs485TerminatorEnable = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_RS485_TERMINATOR_ENABLE], m_device.rs485TerminatorEnable) ? true : false;
+        }
+        break;
+    }
+
+    case BMS_CONTROL_CFG_SENSORTYPE:
+    {
+    //#define CURRENT_TYPE_25_AMP    32
+    //#define CURRENT_TYPE_50_AMP    16
+    //#define CURRENT_TYPE_100_AMP   8
+    //#define CURRENT_TYPE_200_AMP   4
+    //#define CURRENT_TYPE_400_AMP   2
+        if ( value[0] != 32 || value[0] != 16 || value[0] != 8 || value[0] != 4 || value[0] != 2 ){
+            ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for current sensor type:, %d ",value[0] );
+            ret = false;
+        }else{
+            m_device.currentSensorType = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], m_device.currentSensorType) ? true : false;
+        }
+        break;
+    }
+
+    case BMS_CONTROL_CFG_INPUT1_CONFIGTYPE:
+    {
+        if ( value[0] != 0 || value[0] != 1 || value[0] != 2) {
+            ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for input1 config, %d ",value[0] );
+            ret = false;
+        }else{
+            m_device.in1Config = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_IO_INPUT1_CONFIG], m_device.in1Config) ? true : false;
+        }
+        break;
+    }
+
+    case BMS_CONTROL_CFG_OUTPUT1_CONFIGTYPE:
+    {
+        if ( value[0] != 0 || value[0] != 1 || value[0] != 2) {
+            ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for output1 config, %d ",value[0] );
+            ret = false;
+        }else{
+            m_device.out1Config = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_IO_OUTPUT1_CONFIG], m_device.out1Config) ? true : false;
+        }
+        break;
+    }
+    case BMS_CONTROL_CFG_OUTPUT2_CONFIGTYPE:
+    {
+        if ( value[0] != 0 || value[0] != 1 || value[0] != 2) {
+            ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for output2 config, %d ",value[0] );
+            ret = false;
+        }else{
+            m_device.out2Config = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_IO_OUTPUT2_CONFIG], m_device.out2Config) ? true : false;
+        }
+
+        break;
+    }
+
     default:
         ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid config type, %d ",type );
         ret = false;

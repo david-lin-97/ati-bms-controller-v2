@@ -39,7 +39,7 @@ static void closeNvsHandle()
     nvs_close(m_flashHandler);
 }
 
-static bool checkKeyLength(char* key){
+static bool checkKeyLength(const char* key){
     if ( strlen(key) <= MAXIMUM_KEY_LENGTH ){
         return true;
     }
@@ -64,7 +64,8 @@ void FlashInit(void){
     ESP_EARLY_LOGI(FLASH_TAG,"Flash memory initialization successful\n",ESP_LOG_INFO);
 }
 
-bool FlashWrite(char* key, uint16_t value)
+bool FlashWrite(const char* key, uint16_t value)
+//bool FlashWrite(char* key, uint16_t value)
 {
     esp_err_t err;
     bool status = true;
@@ -100,7 +101,7 @@ bool FlashWrite(char* key, uint16_t value)
     return status;
 }
 
-bool FlashRead(char* key, uint16_t *value)
+bool FlashRead(const char* key, uint16_t *value)
 {
     esp_err_t err;
     bool status = true;
@@ -124,7 +125,7 @@ bool FlashRead(char* key, uint16_t *value)
         }
         case ESP_ERR_NVS_NOT_FOUND:
         {
-            ESP_EARLY_LOGE( FLASH_TAG,"Value not be found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_ERROR );
+            ESP_EARLY_LOGE( FLASH_TAG,"Value not found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_ERROR );
             status = false;
             break;
         }
@@ -196,7 +197,7 @@ char *FlashReadString(char* key, char *value)
         }
         case ESP_ERR_NVS_NOT_FOUND:
         {
-            ESP_EARLY_LOGE( FLASH_TAG,"Value not be found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_ERROR );
+            ESP_EARLY_LOGE( FLASH_TAG,"Value not found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_ERROR );
             status = false;
             break;
         }
@@ -220,7 +221,7 @@ char *FlashReadString(char* key, char *value)
         }
         case ESP_ERR_NVS_NOT_FOUND:
         {
-            ESP_EARLY_LOGE( FLASH_TAG,"Value not be found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_ERROR );
+            ESP_EARLY_LOGE( FLASH_TAG,"Value not found in flash memory. Initialize first the key: %s. \n\r",key, ESP_LOG_ERROR );
             status = false;
             break;
         }

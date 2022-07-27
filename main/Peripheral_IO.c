@@ -19,21 +19,23 @@ void GpioInit()
     gpio_reset_pin(GPIO_ERR_CELL_LOOP);
     gpio_reset_pin(GPIO_AUTO_TERN);
 
+    gpio_reset_pin(GPIO_IO_INPUT1);
+    gpio_reset_pin(GPIO_IO_OUTPUT1);
+    gpio_reset_pin(GPIO_IO_OUTPUT2);
 
 
-//    gpio_config_t gpioH = {0};
-//    gpioH.mode = GPIO_MODE_OUTPUT;
-//    gpioH.pull_down_en = GPIO_PULLDOWN_ENABLE;
-//
-//    gpio_config(&gpioH);
     gpio_set_direction(GPIO_PAIR_ACK, GPIO_MODE_OUTPUT);
     gpio_set_direction(GPIO_ESP_GREEN, GPIO_MODE_OUTPUT);
     gpio_set_direction(GPIO_ESP_RED, GPIO_MODE_OUTPUT);
 
     gpio_set_direction(GPIO_nEN_RS485, GPIO_MODE_OUTPUT);
     gpio_set_direction(GPIO_nEN_RS232, GPIO_MODE_OUTPUT);
-    gpio_set_direction(GPIO_ERR_CELL_LOOP, GPIO_MODE_INPUT);
     gpio_set_direction(GPIO_AUTO_TERN, GPIO_MODE_OUTPUT);
+    gpio_set_direction(GPIO_IO_OUTPUT1, GPIO_MODE_OUTPUT);
+    gpio_set_direction(GPIO_IO_OUTPUT2, GPIO_MODE_OUTPUT);
+
+    gpio_set_direction(GPIO_ERR_CELL_LOOP, GPIO_MODE_INPUT);
+    gpio_set_direction(GPIO_IO_INPUT1, GPIO_MODE_INPUT);
 
     // Set the pair ack pin to low
     gpio_set_level(GPIO_PAIR_ACK, HIGH);

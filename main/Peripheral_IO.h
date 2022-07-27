@@ -20,6 +20,9 @@
 #define GPIO_PAIR_ACK                            GPIO_NUM_4
 #define GPIO_nEN_RS232                           GPIO_NUM_5
 #define GPIO_ERR_CELL_LOOP                       GPIO_NUM_7
+#define GPIO_IO_OUTPUT2                          GPIO_NUM_18
+#define GPIO_IO_OUTPUT1                          GPIO_NUM_21
+#define GPIO_IO_INPUT1                           GPIO_NUM_35
 #define GPIO_AUTO_TERN                           GPIO_NUM_36
 #define GPIO_ESP_GREEN                           GPIO_NUM_46
 #define GPIO_ESP_RED                             GPIO_NUM_45
@@ -49,7 +52,7 @@
 #define AUTO_TERN_ENABLE()                       gpio_set_level(GPIO_AUTO_TERN, LOW)
 #define AUTO_TERN_DISABLE()                      gpio_set_level(GPIO_AUTO_TERN, HIGH)
 
-#define ERR_CELL_LOOP_ENABLE()                   1
+#define ERR_CELL_LOOP_ENABLE()                   1 //TODO: TBD
 #define ERR_CELL_LOOP_DISABLE()                  0
 
 
