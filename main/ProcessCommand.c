@@ -944,13 +944,6 @@ static void CommandUpdResponse(void){
     // Turn off Green LED to indicate that a response from the cell module has been received.
     ESP_GREEN_OFF();
 
-    // Any cell modules that reported an alarm will turn on the RED LED.
-//    if ( cellData->cellAlarmStatus == true ){
-//        ESP_RED_ON();
-//    }else{
-//        ESP_RED_OFF();
-//    }
-
     // State transition that we have received data from the cell module
     SetCellDataProcessStatus(GETCELLDATA_RECEIVED);
 }

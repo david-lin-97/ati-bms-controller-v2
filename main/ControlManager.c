@@ -89,24 +89,31 @@ void SetCellModulesToSleep()
  * Parameters   :
  * Returns      :
  */
-void CtrlMngrAnalysedSleepStatus()
+void CtrlMngrAnalysedCellMod()
 {
     ESP_LOGD(CONTROL_MANAGER_TAG,"m_ControlStatus.control_sleep_status: %d",m_ControlStatus.control_sleep_status);
 
     int cellFailCntr=0;
+    int cellAlarmCtr=0;
+
+
+    for ( int x =1; x <= m_totalCellsPaired; x++ )
+    {
+        // Check if cell is still in sleeping mode by counting the failure response from the upd command.
+        if ( m_CellData[x].cellActiveFailureCntr > 0 ){
+            cellFailCntr++;
+        }
+
+        if ( m_CellData[x].cellAlarmStatus == true ){
+            cellAlarmCtr++;
+        }
+
+    }
 
     // if the control module is powered by the battery, and one cell module requesting for a sleep, then control module
     // to put all cell modules to sleep.
     if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY_CONNECTED) && (m_ControlStatus.control_sleep_status == true) )
     {
-        for ( int x =1; x <= m_totalCellsPaired; x++ )
-        {
-            // Check if cell is still in sleeping mode by counting the failure response from the upd command.
-            if ( m_CellData[x].cellActiveFailureCntr > 0 ){
-                cellFailCntr++;
-            }
-        }
-
         // If the number of cells that are not responding is greater than half the number of total paired cells, then
         // put the control module to sleep.
         if ( cellFailCntr > ( m_totalCellsPaired / 2 ) ){
@@ -118,6 +125,10 @@ void CtrlMngrAnalysedSleepStatus()
             FlashWrite(m_NVM_KeyString[NVM_CONTROL_MOD_SLEEP_STATUS], 0);
         }
     }
+
+    // LED update
+    ( cellAlarmCtr > 0 ) ? ESP_RED_ON() : ESP_RED_OFF();
+
 }
 
 

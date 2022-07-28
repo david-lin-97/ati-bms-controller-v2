@@ -113,7 +113,7 @@ char *CtrlMngrGetFwVer();
 //int32_t *CtrlMangrGetNvmData();
 
 void SetCellModulesToSleep();
-void CtrlMngrAnalysedSleepStatus();
+void CtrlMngrAnalysedCellMod();
 
 ControllerDeviceInfo_t CtrlMngrGetControlInfo();
 
