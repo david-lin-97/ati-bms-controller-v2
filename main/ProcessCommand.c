@@ -425,16 +425,17 @@ static void CommandReset(void)
     int param[1];
     char xbuffer[CELLBUFFERTRANSMITSIZE];
 
+    // No parameter means reset the ESP 32 chip
     if ( !GetIntArg(&(param[0]) )){
-        // No parameter means reset the ESP 32 chip
+
+        // Suspend the control module from retrieving data from the cell modules.
         SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
         for ( int x = 5; x > 0;x-- )
         {
-            ESP_LOGI(PROCESS_COMMAND_TAG, "ESP to reset in %d",x);
+            ESP_LOGW(PROCESS_COMMAND_TAG, "ESP to reset in %d",x);
             vTaskDelay(1000/portTICK_PERIOD_MS);
         }
 
-//        disconnect(); // disconnecting to wifi
         esp_restart();
     } else {
 
@@ -944,8 +945,11 @@ static void CommandUpdResponse(void){
     // Turn off Green LED to indicate that a response from the cell module has been received.
     ESP_GREEN_OFF();
 
-    // State transition that we have received data from the cell module
-    SetCellDataProcessStatus(GETCELLDATA_RECEIVED);
+    // State transition that we have received data from the cell module.
+    // But if state is suspended, don't set back to GETCELLDATA_RECEIVED
+    if (GetCellDataProcessStatus() != GETCELLDATA_SUSPENDED){
+        SetCellDataProcessStatus(GETCELLDATA_RECEIVED);
+    }
 }
 
 /*

@@ -55,6 +55,20 @@ static void sendControlModToSleep()
     esp_deep_sleep_start();
 }
 
+static bool sendRadioChipToSleep()
+{
+    int outString;
+    char *xbuffer;
+
+    outString = asprintf(&xbuffer,"rsl \n\r" );
+    ESP_LOGI(CONTROL_MANAGER_TAG, "CommandSendPairResponse: %s", xbuffer);
+
+    if ( !UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) ){
+        return false;
+    }
+    return true;
+}
+
 
 /*
  * Function     : SetCellModulesToSleep
@@ -78,6 +92,7 @@ void SetCellModulesToSleep()
                 SendCellToSleep(x, true);
             }
         }
+        sendRadioChipToSleep();
         sendControlModToSleep();
     }
 }

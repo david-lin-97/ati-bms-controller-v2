@@ -145,16 +145,21 @@ void CellDataProcessLoop()
         break;
     }
     default:
+        ESP_LOGE(GET_CELLDATA_PROCESS_TAG, "Invalid GETCELLDATA STATES. Try retrieving from cell id 1 again.");
         m_CellIdCounter = 1; // reset back to cell id 1
         m_GetCellDataStatus = GETCELLDATA_UPD;
         break;
     }
-
 }
 
 void SetCellDataProcessStatus(DefGetCellDataStates_e state)
 {
     m_GetCellDataStatus = state;
+}
+
+DefGetCellDataStates_e GetCellDataProcessStatus()
+{
+    return m_GetCellDataStatus;
 }
 
 

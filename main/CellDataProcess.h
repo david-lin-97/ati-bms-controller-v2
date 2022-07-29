@@ -25,6 +25,7 @@ void CellDataProcessInit();
 void CellDataProcessLoop();
 
 void SetCellDataProcessStatus(DefGetCellDataStates_e state);
+DefGetCellDataStates_e GetCellDataProcessStatus();
 void SetOneCellModuleToSleep(bool value);
 
 
