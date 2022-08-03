@@ -935,6 +935,16 @@ static void CommandUpdResponse(void){
         SendCellToSleep(cellData->cellid, cellData->cellSleepRequest);
     }
 
+    if ( cellData->cellAlarmStatus == true && !IS_ERR_CELL_LOOP_ENABLE() )
+    {
+        ERR_CELL_LOOP_ENABLE();
+    }
+
+    if (cellData->cellAlarmStatus == true && !IS_ESP_RED_ON_ENABLE() )
+    {
+        ESP_RED_ON();
+    }
+
     ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d %d",
         cellData->cellid,
         cellData->volt,

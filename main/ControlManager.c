@@ -139,9 +139,18 @@ void CtrlMngrAnalysedCellMod()
         }
     }
 
-    // LED update
-    ( cellAlarmCtr > 0 ) ? ESP_RED_ON() : ESP_RED_OFF();
+    // To clear out the ERR_CELL_LOOP
+    if ( cellAlarmCtr == 0 && IS_ERR_CELL_LOOP_ENABLE())
+    {
+        ERR_CELL_LOOP_DISABLE();
+    }
+    //Note: Enabling the error cell loop will be done instantly when control module receives an alarm
+    // status in the process command rpd.
 
+    if ( cellAlarmCtr == 0 && IS_ESP_RED_ON_ENABLE())
+    {
+        ESP_RED_OFF();
+    }
 }
 
 

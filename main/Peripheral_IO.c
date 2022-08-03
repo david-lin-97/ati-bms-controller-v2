@@ -34,7 +34,7 @@ void GpioInit()
     gpio_set_direction(GPIO_IO_OUTPUT1, GPIO_MODE_OUTPUT);
     gpio_set_direction(GPIO_IO_OUTPUT2, GPIO_MODE_OUTPUT);
 
-    gpio_set_direction(GPIO_ERR_CELL_LOOP, GPIO_MODE_INPUT);
+    gpio_set_direction(GPIO_ERR_CELL_LOOP, GPIO_MODE_OUTPUT);
     gpio_set_direction(GPIO_IO_INPUT1, GPIO_MODE_INPUT);
 
     // Set the pair ack pin to low
@@ -44,6 +44,7 @@ void GpioInit()
     RS485_DISABLE();
     RS232_DISABLE();
     AUTO_TERN_DISABLE();
+    ERR_CELL_LOOP_DISABLE();
 
     ESP_RED_ON();
     ESP_GREEN_ON();

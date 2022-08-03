@@ -42,18 +42,22 @@
 #define ESP_RED_ON()                             gpio_set_level(GPIO_ESP_RED, LOW)
 #define ESP_RED_OFF()                            gpio_set_level(GPIO_ESP_RED, HIGH)
 #define ESP_RED_TOGGLE()                         do { (gpio_set_level(GPIO_ESP_RED, HIGH)); (vTaskDelay(2000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_RED, LOW)); } while (0)
+#define IS_ESP_RED_ON_ENABLE()                   gpio_get_level(GPIO_ESP_RED)
 
 #define RS485_ENABLE()                           gpio_set_level(GPIO_nEN_RS485, LOW)
 #define RS485_DISABLE()                          gpio_set_level(GPIO_nEN_RS485, HIGH)
+#define IS_RS485_ENABLE()                        gpio_get_level(GPIO_nEN_RS485)
 
 #define RS232_ENABLE()                           gpio_set_level(GPIO_nEN_RS232, LOW)
 #define RS232_DISABLE()                          gpio_set_level(GPIO_nEN_RS232, HIGH)
+#define IS_RS232_ENABLE()                        gpio_get_level(GPIO_nEN_RS232)
 
 #define AUTO_TERN_ENABLE()                       gpio_set_level(GPIO_AUTO_TERN, LOW)
 #define AUTO_TERN_DISABLE()                      gpio_set_level(GPIO_AUTO_TERN, HIGH)
 
-#define ERR_CELL_LOOP_ENABLE()                   1 //TODO: TBD
-#define ERR_CELL_LOOP_DISABLE()                  0
+#define ERR_CELL_LOOP_ENABLE()                   gpio_set_level(GPIO_ERR_CELL_LOOP, HIGH)
+#define ERR_CELL_LOOP_DISABLE()                  gpio_set_level(GPIO_ERR_CELL_LOOP, LOW)
+#define IS_ERR_CELL_LOOP_ENABLE()                gpio_get_level(GPIO_ERR_CELL_LOOP)
 
 
 void GpioInit();
