@@ -137,7 +137,7 @@ void CellDataProcessLoop()
 
     case GETCELLDATA_ANALYSED_ALL:
     {
-        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Analysing all cell data gathered....");
+        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Analysing all cell data gathered....\n\r");
         // Check the cell data
         CtrlMngrAnalysedCellMod();
         m_CellIdCounter = 1; // reset back to cell id 1

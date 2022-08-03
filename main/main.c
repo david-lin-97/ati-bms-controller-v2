@@ -64,7 +64,8 @@ static void task6(void *arg)
 
     while (1)
     {
-        AdcMeasureCurrent();
+        AdcMeasureCurrentLow();
+        AdcMeasureCurrentHigh();
         vTaskDelay(1000/portTICK_PERIOD_MS);
     }
 }

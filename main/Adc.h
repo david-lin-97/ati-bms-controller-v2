@@ -19,7 +19,8 @@
 
 
 void AdcCalibrationInit(void);
-void AdcMeasureCurrent(void);
+void AdcMeasureCurrentLow(void);
+void AdcMeasureCurrentHigh(void);
 uint16_t AdcGetCurrentData(void);
 // Should be done during the current sensor calibration....
 bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltage);

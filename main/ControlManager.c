@@ -61,7 +61,7 @@ static bool sendRadioChipToSleep()
     char *xbuffer;
 
     outString = asprintf(&xbuffer,"rsl \n\r" );
-    ESP_LOGI(CONTROL_MANAGER_TAG, "CommandSendPairResponse: %s", xbuffer);
+    ESP_LOGI(CONTROL_MANAGER_TAG, "sendRadioChipToSleep: %s", xbuffer);
 
     if ( !UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) ){
         return false;
@@ -125,8 +125,6 @@ void CtrlMngrAnalysedCellMod()
 
     }
 
-    // if the control module is powered by the battery, and one cell module requesting for a sleep, then control module
-    // to put all cell modules to sleep.
     if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY_CONNECTED) && (m_ControlStatus.control_sleep_status == true) )
     {
         // If the number of cells that are not responding is greater than half the number of total paired cells, then

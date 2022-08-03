@@ -16,14 +16,15 @@
 #include "Flash.h"
 
 
-#define ADC2_CHANNEL              ADC2_CHANNEL_1
+#define ADC2_CHANNEL_LOW          ADC2_CHANNEL_4
+#define ADC2_CHANNEL_HIGH         ADC2_CHANNEL_1
 #define ADC_ATTENUATION           ADC_ATTEN_DB_11
 #define ADC_CALI_SCHEME           ESP_ADC_CAL_VAL_EFUSE_TP_FIT
 #define MOVING_AVG_SIZE           8
 #define SAMPLING_SIZE             16
 
 #define CURRENT_SENSOR_BASE_LINE  3210
-#define CURRENT_SENSOR_DIVISOR    2;
+#define LOW_CURRENT_CRITERIA      5000
 
 typedef struct{ __attribute__((__packed__))
         int averageBuffer[MOVING_AVG_SIZE];
@@ -35,11 +36,14 @@ static const char *ADC_TAG = "ADC2";
 
 static uint16_t m_Adc_raw;
 uint32_t m_AdcVoltage;;
-static uint16_t m_CurrentMovingAveData;
+static uint16_t m_CurrentMovingAveDataLow;
+static uint16_t m_CurrentMovingAveDataHigh;
 
 static esp_adc_cal_characteristics_t m_Adc2_chars;
 static bool m_calibrationEnable;
-static MovingAvedef_t m_Current;
+static MovingAvedef_t m_CurrentLow;
+static MovingAvedef_t m_CurrentHigh;
+
 
 uint16_t m_CurrentSensorBaseline;
 uint8_t  m_CurrentSensorType;
@@ -85,17 +89,19 @@ static uint16_t movingAvg(int *ptrArrNumbers, long *ptrSum, int pos, int len, in
 
 /*
  * Function     : readAdcChannel
- * Description  : Reading the raw data from the current sensor
- * Parameters   :
- * Returns      :
+ * Description  : Reading the raw data from the current sensor depending on the channels
+ * Parameters   : adc2_channel : ADC2_CHANNEL_LOW or ADC2_CHANNEL_HIGH
+ *                adc_raw : adc raw value
+ *                adc_voltage : adc voltage value
+ * Returns      : None
  */
-static void readAdcChannel(uint16_t *adc_raw, uint16_t *adc_voltage)
+static void readAdcChannel(uint8_t adc2_channel, uint16_t *adc_raw, uint16_t *adc_voltage)
 {
     esp_err_t ret = ESP_OK;
     m_AdcVoltage = 0;
 
     do {
-        ret = adc2_get_raw(ADC2_CHANNEL, ADC_WIDTH_BIT_DEFAULT, (int*)&m_Adc_raw);
+        ret = adc2_get_raw(adc2_channel, ADC_WIDTH_BIT_DEFAULT, (int*)&m_Adc_raw);
     } while (ret == ESP_ERR_INVALID_STATE);
     ESP_ERROR_CHECK(ret);
     ESP_LOGD(ADC_TAG, "raw  data: %d", m_Adc_raw);
@@ -109,46 +115,81 @@ static void readAdcChannel(uint16_t *adc_raw, uint16_t *adc_voltage)
 }
 
 /*
- * Function     : AdcMeasureCurrent
+ * Function     : AdcMeasureCurrentLow
  * Description  : Current measurement sampling
  * Parameters   :
  * Returns      :
  */
-void AdcMeasureCurrent(void)
+void AdcMeasureCurrentLow(void)
 {
     uint16_t scaledCurrentAve =0;
     uint32_t currentSamples =0 ;
     uint16_t adc_raw=0, adc_voltage=0;
 
-    int len = sizeof( m_Current.averageBuffer) / sizeof( int );
+    int len = sizeof( m_CurrentLow.averageBuffer) / sizeof( int );
 
     for ( int i = 0; i <= SAMPLING_SIZE; i++ )
     {
-        readAdcChannel(&adc_raw, &adc_voltage);
+        readAdcChannel(ADC2_CHANNEL_LOW, &adc_raw, &adc_voltage);
         currentSamples += scaleCurrent(adc_raw);
     }
 
     scaledCurrentAve= currentSamples / SAMPLING_SIZE;
 
-    m_CurrentMovingAveData = movingAvg(m_Current.averageBuffer, &m_Current.sum, m_Current.bufferPos, len, scaledCurrentAve);
+    m_CurrentMovingAveDataLow = movingAvg(m_CurrentLow.averageBuffer, &m_CurrentLow.sum, m_CurrentLow.bufferPos, len, scaledCurrentAve);
 
-    m_Current.bufferPos++;
-    if (m_Current.bufferPos >= len){
-        m_Current.bufferPos = 0;
+    m_CurrentLow.bufferPos++;
+    if (m_CurrentLow.bufferPos >= len){
+        m_CurrentLow.bufferPos = 0;
     }
 }
+
+/*
+ * Function     : AdcMeasureCurrentHigh
+ * Description  : Current measurement sampling
+ * Parameters   :
+ * Returns      :
+ */
+void AdcMeasureCurrentHigh(void)
+{
+    uint16_t scaledCurrentAve =0;
+    uint32_t currentSamples =0 ;
+    uint16_t adc_raw=0, adc_voltage=0;
+
+    int len = sizeof( m_CurrentHigh.averageBuffer) / sizeof( int );
+
+    for ( int i = 0; i <= SAMPLING_SIZE; i++ )
+    {
+        readAdcChannel(ADC2_CHANNEL_HIGH, &adc_raw, &adc_voltage);
+        currentSamples += scaleCurrent(adc_raw);
+    }
+
+    scaledCurrentAve= currentSamples / SAMPLING_SIZE;
+
+    m_CurrentMovingAveDataHigh = movingAvg(m_CurrentHigh.averageBuffer, &m_CurrentHigh.sum, m_CurrentHigh.bufferPos, len, scaledCurrentAve);
+
+    m_CurrentHigh.bufferPos++;
+    if (m_CurrentHigh.bufferPos >= len){
+        m_CurrentHigh.bufferPos = 0;
+    }
+}
+
 
 /*
  * Function     :AdcGetCurrentData
  * Description  :The moving average current data
  * Parameters   :
- * Returns      :
+ * Returns      : curret measured moving average data.
  */
 uint16_t AdcGetCurrentData(void)
 {
-    ESP_LOGD(ADC_TAG, "raw  data:  %d", m_Adc_raw);
-    ESP_LOGD(ADC_TAG, "cali  data: %d", m_AdcVoltage);
-    return m_CurrentMovingAveData;
+    uint16_t movingAve;
+
+    ESP_LOGI(ADC_TAG, "raw  data:  %d", m_Adc_raw);
+    ESP_LOGI(ADC_TAG, "cali  data: %d", m_AdcVoltage);
+
+    movingAve = m_CurrentMovingAveDataLow > LOW_CURRENT_CRITERIA ? m_CurrentMovingAveDataLow : m_CurrentMovingAveDataHigh;
+    return movingAve;
 }
 
 /*
@@ -177,7 +218,8 @@ void AdcCalibrationInit(void)
         ESP_LOGE(ADC_TAG, "Invalid arg");
     }
     m_calibrationEnable = cali_enable;
-    ESP_ERROR_CHECK(adc2_config_channel_atten(ADC2_CHANNEL, ADC_ATTENUATION));
+    ESP_ERROR_CHECK(adc2_config_channel_atten(ADC2_CHANNEL_LOW, ADC_ATTENUATION));
+    ESP_ERROR_CHECK(adc2_config_channel_atten(ADC2_CHANNEL_HIGH, ADC_ATTENUATION));
 
     //By default, set these baseline for current sensor type of 200Amp.
     m_CurrentSensorBaseline = CURRENT_SENSOR_BASE_LINE;
@@ -211,7 +253,7 @@ bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltag
 
     for ( int i = 0; i <= SAMPLING_SIZE; i++)
     {
-        readAdcChannel(&adc_raw, &adc_voltage);
+        readAdcChannel(ADC2_CHANNEL_LOW, &adc_raw, &adc_voltage);
         currentSamples+= adc_raw;
         calibVoltageSamples+= adc_voltage;
         vTaskDelay(50/portTICK_PERIOD_MS);
@@ -239,7 +281,7 @@ bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltag
 /*
  * Function     : AdcSetCurrentSensorType
  * Description  : Sets the current sensor type to be used during scaling.
- * Parameters   :
+ * Parameters   : See Adc.h for the current sensor type
  * Returns      :
  */
 void AdcSetCurrentSensorType(uint8_t type){
