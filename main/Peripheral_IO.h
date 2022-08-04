@@ -35,29 +35,29 @@
 #define PAIR_ACK_LOW()                           gpio_set_level(GPIO_PAIR_ACK, LOW);
 #define PAIR_ACK_HIGH()                          gpio_set_level(GPIO_PAIR_ACK, HIGH);
 
-#define ESP_GREEN_ON()                           gpio_set_level(GPIO_ESP_GREEN, LOW)
-#define ESP_GREEN_OFF()                          gpio_set_level(GPIO_ESP_GREEN, HIGH)
-#define ESP_GREEN_TOGGLE()                       do { (gpio_set_level(GPIO_ESP_GREEN, HIGH)); (vTaskDelay(1000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_GREEN, LOW)); } while (0)
+#define LED_GREEN_ON()                           ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_GREEN, LOW))
+#define LED_GREEN_OFF()                          ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_GREEN, HIGH))
+#define LED_GREEN_TOGGLE()                       do { (gpio_set_level(GPIO_ESP_GREEN, HIGH)); (vTaskDelay(1000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_GREEN, LOW)); } while (0)
 
-#define ESP_RED_ON()                             gpio_set_level(GPIO_ESP_RED, LOW)
-#define ESP_RED_OFF()                            gpio_set_level(GPIO_ESP_RED, HIGH)
-#define ESP_RED_TOGGLE()                         do { (gpio_set_level(GPIO_ESP_RED, HIGH)); (vTaskDelay(2000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_RED, LOW)); } while (0)
-#define IS_ESP_RED_ON_ENABLE()                   gpio_get_level(GPIO_ESP_RED)
+#define LED_RED_ON()                             ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_RED, LOW))
+#define LED_RED_OFF()                            ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_RED, HIGH))
+#define LED_RED_TOGGLE()                         do { (gpio_set_level(GPIO_ESP_RED, HIGH)); (vTaskDelay(2000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_RED, LOW)); } while (0)
+#define IS_LED_RED_OFF()                         gpio_get_level(GPIO_ESP_RED) // RETURNS HIGH if DISABLE
 
 #define RS485_ENABLE()                           gpio_set_level(GPIO_nEN_RS485, LOW)
 #define RS485_DISABLE()                          gpio_set_level(GPIO_nEN_RS485, HIGH)
-#define IS_RS485_ENABLE()                        gpio_get_level(GPIO_nEN_RS485)
+#define IS_RS485_DISABLE()                       gpio_get_level(GPIO_nEN_RS485) // RETURNS HIGH if DISABLE
 
 #define RS232_ENABLE()                           gpio_set_level(GPIO_nEN_RS232, LOW)
 #define RS232_DISABLE()                          gpio_set_level(GPIO_nEN_RS232, HIGH)
-#define IS_RS232_ENABLE()                        gpio_get_level(GPIO_nEN_RS232)
+#define IS_RS232_DISABLE()                       gpio_get_level(GPIO_nEN_RS232) // RETURNs HIGH if DISABLE
 
 #define AUTO_TERN_ENABLE()                       gpio_set_level(GPIO_AUTO_TERN, LOW)
 #define AUTO_TERN_DISABLE()                      gpio_set_level(GPIO_AUTO_TERN, HIGH)
 
 #define ERR_CELL_LOOP_ENABLE()                   gpio_set_level(GPIO_ERR_CELL_LOOP, HIGH)
 #define ERR_CELL_LOOP_DISABLE()                  gpio_set_level(GPIO_ERR_CELL_LOOP, LOW)
-#define IS_ERR_CELL_LOOP_ENABLE()                gpio_get_level(GPIO_ERR_CELL_LOOP)
+#define IS_ERR_CELL_LOOP_ENABLE()                gpio_get_level(GPIO_ERR_CELL_LOOP) // RETURNS HIGH if ENABLE
 
 
 void GpioInit();

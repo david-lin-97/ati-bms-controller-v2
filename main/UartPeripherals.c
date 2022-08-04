@@ -23,8 +23,10 @@
 #define RADIO_CHIP_TXD_PIN (GPIO_NUM_47)
 #define RADIO_CHIP_RXD_PIN (GPIO_NUM_48)
 
-#define RS485_TXD_PIN      (GPIO_NUM_3)
-#define RS485_RXD_PIN      (GPIO_NUM_2)
+#define RS485_TX_PIN       GPIO_NUM_3
+
+//#define RS485_TXD_PIN      (GPIO_NUM_3)
+#define RS485_RX_PIN      (GPIO_NUM_2)
 #define RS485_TXnRX        (GPIO_NUM_1)
 
 #define RS232_TXD_PIN      (GPIO_NUM_10)
@@ -93,15 +95,15 @@ void uartDeviceInit(void) {
             };
 
         // Configure UART parameters
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_BPU, RX_BUF_SIZE, 0, 0, NULL, 0) );
-        ESP_ERROR_CHECK( uart_param_config(UART_NUM_BPU, &uart_bpu_config) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE, 0, 0, NULL, 0) );
+        ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
         // Set UART pins
-        ESP_ERROR_CHECK( uart_set_pin(UART_NUM_BPU, RS485_TXD_PIN, RS485_RXD_PIN, RS485_TXnRX, UART_PIN_NO_CHANGE) );
+        ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS485_TX_PIN, RS485_RX_PIN, RS485_TXnRX, UART_PIN_NO_CHANGE) );
         // Set RS485 half duplex mode
-        ESP_ERROR_CHECK(uart_set_mode(UART_NUM_BPU, UART_MODE_RS485_HALF_DUPLEX));
+        ESP_ERROR_CHECK(uart_set_mode(UART_NUM_EXTERNAL_DEVICE, UART_MODE_RS485_HALF_DUPLEX));
 
         // Set read timeout of UART TOUT feature
-        ESP_ERROR_CHECK(uart_set_rx_timeout(UART_NUM_BPU, RS485_READ_TOUT));
+        ESP_ERROR_CHECK(uart_set_rx_timeout(UART_NUM_EXTERNAL_DEVICE, RS485_READ_TOUT));
 
         // GPIO Pin to enable RS485 Circuitry
         RS485_ENABLE();
@@ -118,9 +120,9 @@ void uartDeviceInit(void) {
             };
 
 
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_BPU, RX_BUF_SIZE, 0, 0, NULL, 0) );
-        ESP_ERROR_CHECK( uart_param_config(UART_NUM_BPU, &uart_bpu_config) );
-        ESP_ERROR_CHECK( uart_set_pin(UART_NUM_BPU, RS232_TXD_PIN, RS232_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE, 0, 0, NULL, 0) );
+        ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
+        ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS232_TXD_PIN, RS232_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
 
         // GPIO Pin to enable RS232 Circuitry
         RS232_ENABLE();
@@ -197,8 +199,8 @@ void UartPeripheralBpu()
     int rxBytes;
 
     rxBytes = m_ControlDeviceInfo.serialType == SERIAL_RS485 ?
-            uart_read_bytes(UART_NUM_BPU, uartDataBpu, RX_BUF_SIZE, RS485_PACKET_READ_TICS):
-            uart_read_bytes(UART_NUM_BPU, uartDataBpu, RX_BUF_SIZE, RS232_PACKET_READ_TICS);
+            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, RX_BUF_SIZE, RS485_PACKET_READ_TICS):
+            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, RX_BUF_SIZE, RS232_PACKET_READ_TICS);
 
     ptr = uartDataBpu;
 
@@ -212,7 +214,7 @@ void UartPeripheralBpu()
         ptr++;
     }
 //    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_BPU, 10));
-    uart_flush(UART_NUM_BPU);
+    uart_flush(UART_NUM_EXTERNAL_DEVICE);
 }
 
 /*

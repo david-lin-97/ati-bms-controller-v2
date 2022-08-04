@@ -935,14 +935,10 @@ static void CommandUpdResponse(void){
         SendCellToSleep(cellData->cellid, cellData->cellSleepRequest);
     }
 
-    if ( cellData->cellAlarmStatus == true && !IS_ERR_CELL_LOOP_ENABLE() )
+    if ( cellData->cellAlarmStatus == true && (!IS_ERR_CELL_LOOP_ENABLE() || IS_LED_RED_OFF()) )
     {
         ERR_CELL_LOOP_ENABLE();
-    }
-
-    if (cellData->cellAlarmStatus == true && !IS_ESP_RED_ON_ENABLE() )
-    {
-        ESP_RED_ON();
+        LED_RED_ON();
     }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d %d",
@@ -959,7 +955,7 @@ static void CommandUpdResponse(void){
         cellData->cellSleepRequest );
 
     // Turn off Green LED to indicate that a response from the cell module has been received.
-    ESP_GREEN_OFF();
+    LED_GREEN_OFF();
 
     // State transition that we have received data from the cell module.
     // But if state is suspended, don't set back to GETCELLDATA_RECEIVED
@@ -1271,7 +1267,7 @@ static void CommandExternalDevReqData(void)
     char *argString;
 
     if ( !GetArg(&argString) ) {
-        ESP_LOGE(PROCESS_COMMAND_TAG,"CommandBpuRequestData.GetArg() Error");
+        ESP_LOGE(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. GetArg() Error");
         return;
     }
 
@@ -1302,10 +1298,10 @@ static void CommandExternalDevReqData(void)
                                          pCellData->cellAlarmStatus,
                                          -888); // This data is for rssi value that measure radio power. In this data, we are sending it through serial line,
                                                 // meaning, there is no rssi value for this case. Currently, we just forced to a value.
-        UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_BPU);
+        UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
     }
 
-    ESP_LOGI(PROCESS_COMMAND_TAG,"CommandBpuRequestData. Complete transmission of cell data to serial line bpu");
+    ESP_LOGI(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. Cell data transmitted to external device serial line.");
     asprintf(&m_CommandResult, "Send data to serial bpu\n\r");
 
 }
@@ -1602,7 +1598,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     }
 
     // Turn on Green LED to indicate that a upd command is sent to the cell module.
-    ESP_GREEN_ON();
+    LED_GREEN_ON();
 
     CellData_t cellData = CtrlMngrGetCellData(cellId);
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);

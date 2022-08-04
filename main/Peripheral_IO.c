@@ -25,8 +25,9 @@ void GpioInit()
 
 
     gpio_set_direction(GPIO_PAIR_ACK, GPIO_MODE_OUTPUT);
-    gpio_set_direction(GPIO_ESP_GREEN, GPIO_MODE_OUTPUT);
-    gpio_set_direction(GPIO_ESP_RED, GPIO_MODE_OUTPUT);
+    // See https://github.com/espressif/esp-idf/pull/1740/commits/3ef8467eaa0d54ad472452f40e4a06c566916838
+    gpio_set_direction(GPIO_ESP_GREEN, GPIO_MODE_INPUT_OUTPUT);
+    gpio_set_direction(GPIO_ESP_RED, GPIO_MODE_INPUT_OUTPUT);
 
     gpio_set_direction(GPIO_nEN_RS485, GPIO_MODE_OUTPUT);
     gpio_set_direction(GPIO_nEN_RS232, GPIO_MODE_OUTPUT);
@@ -34,7 +35,7 @@ void GpioInit()
     gpio_set_direction(GPIO_IO_OUTPUT1, GPIO_MODE_OUTPUT);
     gpio_set_direction(GPIO_IO_OUTPUT2, GPIO_MODE_OUTPUT);
 
-    gpio_set_direction(GPIO_ERR_CELL_LOOP, GPIO_MODE_OUTPUT);
+    gpio_set_direction(GPIO_ERR_CELL_LOOP, GPIO_MODE_INPUT_OUTPUT);
     gpio_set_direction(GPIO_IO_INPUT1, GPIO_MODE_INPUT);
 
     // Set the pair ack pin to low
@@ -46,11 +47,11 @@ void GpioInit()
     AUTO_TERN_DISABLE();
     ERR_CELL_LOOP_DISABLE();
 
-    ESP_RED_ON();
-    ESP_GREEN_ON();
+    LED_RED_ON();
+    LED_GREEN_ON();
     vTaskDelay(1000/portTICK_PERIOD_MS);
-    ESP_RED_OFF();
-    ESP_GREEN_OFF();
-
+    LED_RED_OFF();
+    LED_GREEN_OFF();
 
 }
+
