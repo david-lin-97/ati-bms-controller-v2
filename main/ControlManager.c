@@ -20,6 +20,7 @@
 
 #define WAKEUPTIMERINSEC            10
 #define WAKEUPTIMER                 WAKEUPTIMERINSEC*1000000 //microseconds
+#define MAX_CELLFAILURE_COUNT_RESET 15
 
 static ControlStatus_t m_ControlStatus;
 static ControllerDeviceInfo_t m_device;
@@ -67,6 +68,27 @@ static bool sendRadioChipToSleep()
         return false;
     }
     return true;
+}
+
+static void resetCellId(uint8_t cellId){
+
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    ESP_LOGW(CONTROL_MANAGER_TAG, "CellId %d not responding. Cell will be automatically reset", cellId);
+    snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", cellId );
+    UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+}
+
+static void setRadioConfigAddress()
+{
+    int conveyor = 0;
+    int position = 1;
+    int frame = 0;
+    int outstring;
+    char *xbuffer;
+
+    // Setting radio rf address
+    outstring = asprintf(&xbuffer, "adr %d %d %d\n\r",conveyor, position, frame );
+    UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
 
@@ -121,6 +143,14 @@ void CtrlMngrAnalysedCellMod()
 
         if ( m_CellData[x].cellAlarmStatus == true ){
             cellAlarmCtr++;
+        }
+
+        // Cell not responding for the upd commands. try to reset the cell id.
+        if ( m_CellData[x].cellActiveFailureCntr > MAX_CELLFAILURE_COUNT_RESET ){
+            resetCellId(x);
+            // Reset the failure counter to MAX_FAILURE_COUNT. This will tag that no cell data will be
+            //transmitted to bpu
+            m_CellData[x].cellActiveFailureCntr = MAX_FAILURE_COUNT;
         }
 
     }
@@ -228,6 +258,7 @@ void CtrlMngrInit(){
     ESP_LOGI(CONTROL_MANAGER_TAG,"Start of CtrlMngrInit");
 
     GpioInit();
+    loadFlashMemory();
     AdcCalibrationInit();
     ProcessCommandInit();
     CellDataProcessInit();
@@ -235,8 +266,7 @@ void CtrlMngrInit(){
     BpuPairingProcessInit();
 
     getMacAddress();
-
-    loadFlashMemory();
+    uartDeviceInit();
 
     if ( m_totalCellsPaired == 0xff || m_totalCellsPaired > REGRISTERED_CELLS_MAX){
         ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid total number of paired cells. m_totalCellsPaired: %d", m_totalCellsPaired);
@@ -271,8 +301,8 @@ void CtrlMngrInit(){
         ESP_LOGW(CONTROL_MANAGER_TAG, "Set RFID Address of %s to msp430 chip.", m_device.controlSerialNumber);
         //Send srn command to msp430 chip to set the
         CommandRadioSetRfidAdr();
+        setRadioConfigAddress();
     }
-
 }
 /*
  * Function     : CtrlMngrGetDeviceSrn

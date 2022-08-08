@@ -26,13 +26,12 @@
 #include "Flash.h"
 
 
-#define CELLBUFFERTRANSMITSIZE                   35 // DON'T CHANGE THIS!!! Changing this needs to change in STM32 as well. under main.h line 134
+
 #define HELPSIZE                                 200
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
 
-#define MAX_FAILURE_COUNT                        6
-#define MAX_FAILURE_COUNT_RESET                  12
+
 
 //#define FOR_TESTING                              0
 
@@ -611,7 +610,6 @@ void CommandRadioSetRfidAdr(void)
     if(!parseDeviceIdSet(&deviceid)) {
         // This will utilize the mac address as the device serial number
         outstring = asprintf(&xbuffer, "srn %s\n\r", CtrlMngrGetDeviceSrn());
-//        outstring = asprintf(&xbuffer, "srn 0000000000000009\n\r");
         ESP_LOGW(PROCESS_COMMAND_TAG,"Setting mac address as the rf id.");
     }else{
         // device id is set as a parameter
@@ -780,21 +778,15 @@ static void CommandRequestData(void)
 
     cellData = CtrlMngrGetCellData2(param[0]);
 
-    char xbuffer2[CELLBUFFERTRANSMITSIZE];
+//    char xbuffer2[CELLBUFFERTRANSMITSIZE];
     outstring = 0;
     char *rpdResp = "rpd";
 
+    // If the cell not responding, do not respond to the upd request from the BPU
+    // Control module will try to reset the cell module that it's not responding. See CtrlMngrAnalysedCellMod().
     if (cellData->cellActiveFailureCntr > MAX_FAILURE_COUNT)
     {
-        ESP_LOGE(PROCESS_COMMAND_TAG,"Cell id: %d not responding on upd command for some time now.", cellData->cellid);
-
-        if (cellData->cellActiveFailureCntr == MAX_FAILURE_COUNT_RESET )
-        {
-            ESP_LOGW(PROCESS_COMMAND_TAG,"Due to cell module not responding, try to reset to recover Cell id: %d.", cellData->cellid);
-            snprintf(xbuffer2,CELLBUFFERTRANSMITSIZE,"rst %d\n\r", cellData->cellid );
-            UartTransmitMessage((uint8_t *)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
-        }
-
+        ESP_LOGE(PROCESS_COMMAND_TAG,"Cell id: %d not responding for %dth times.", cellData->cellid, cellData->cellActiveFailureCntr );
         return;
     }
 
@@ -1155,7 +1147,7 @@ static void CommandStartPair(void)
 
     if ( GetIntArg(&(param[0]))){
         outstring = asprintf(&xbuffer,"%s\n\r",pst);
-        UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP); //TODO: Delete?? because pst will be triggered by button pressing from the msp430 chip?
+        UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
     }
 
     char *msg = "Pairing Started\r\n";

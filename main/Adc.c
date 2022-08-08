@@ -23,7 +23,7 @@
 #define MOVING_AVG_SIZE           8
 #define SAMPLING_SIZE             16
 
-#define CURRENT_SENSOR_BASE_LINE  3210
+#define CURRENT_SENSOR_BASE_LINE  1480
 #define LOW_CURRENT_CRITERIA      5000
 
 typedef struct{ __attribute__((__packed__))
@@ -61,10 +61,15 @@ static uint16_t scaleCurrent(uint16_t adcRawVal)
     uint16_t scaledCurrent =0;
     scaledCurrent = adcRawVal;
 
+//    ESP_LOGW(ADC_TAG, " m_CurrentSensorBaseline is %d",m_CurrentSensorBaseline);
+    ESP_LOGD(ADC_TAG, " scaledCurrent before before substracting baseline is %d",scaledCurrent);
+
     if(scaledCurrent > 3)
     {
         scaledCurrent -= m_CurrentSensorBaseline;
     }
+
+    ESP_LOGD(ADC_TAG, " scaledCurrent before dividing current sensor type is %d",scaledCurrent);
 
     return (scaledCurrent / m_CurrentSensorType);
 }
@@ -188,7 +193,7 @@ uint16_t AdcGetCurrentData(void)
     ESP_LOGI(ADC_TAG, "raw  data:  %d", m_Adc_raw);
     ESP_LOGI(ADC_TAG, "cali  data: %d", m_AdcVoltage);
 
-    movingAve = m_CurrentMovingAveDataLow > LOW_CURRENT_CRITERIA ? m_CurrentMovingAveDataLow : m_CurrentMovingAveDataHigh;
+    movingAve = m_CurrentMovingAveDataLow < LOW_CURRENT_CRITERIA ? m_CurrentMovingAveDataLow : m_CurrentMovingAveDataHigh;
     return movingAve;
 }
 
@@ -225,13 +230,13 @@ void AdcCalibrationInit(void)
     m_CurrentSensorBaseline = CURRENT_SENSOR_BASE_LINE;
     m_CurrentSensorType = CURRENT_TYPE_200_AMP;
 
-    if ( FlashRead( m_NVM_KeyString[NVM_ADC_BASELINE], &value ) == true ){
-        m_CurrentSensorBaseline = value;
-    }
-
-    if ( FlashRead( m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], &value ) == true ){
-        m_CurrentSensorType = value;
-    }
+//    if ( FlashRead( m_NVM_KeyString[NVM_ADC_BASELINE], &value ) == true ){
+//        m_CurrentSensorBaseline = value;
+//    }
+//
+//    if ( FlashRead( m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], &value ) == true ){
+//        m_CurrentSensorType = value;
+//    }
 }
 
 /*
@@ -267,7 +272,7 @@ bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltag
 
     // This is to check that we are in the range of 2500 mV when we are setting for the baseline.
     // 2500 voltage is the value that means no current is flowing in the current transformer.
-    if ( adc_voltageg_ave > 2400 && adc_voltageg_ave < 2600 )
+    if ( adc_voltageg_ave > 1400 && adc_voltageg_ave < 1600 )
     {
         m_CurrentSensorBaseline = adc_raw_average;
         return true;

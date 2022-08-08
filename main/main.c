@@ -74,7 +74,7 @@ void app_main(void)
 {
     FlashInit();
     CtrlMngrInit();
-    uartDeviceInit();
+
 
 
     xTaskCreate(task1, "uart_cell", 1024*4, NULL, configMAX_PRIORITIES-2, NULL);

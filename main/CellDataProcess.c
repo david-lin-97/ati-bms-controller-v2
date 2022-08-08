@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include "CellDataProcess.h"
 
-#define CELL_DATA_WAITING_TIMEOUT                100
+#define CELL_DATA_WAITING_TIMEOUT                50
 
 DefGetCellDataStates_e m_GetCellDataStatus;
 uint8_t m_CellIdCounter;
@@ -88,12 +88,6 @@ void CellDataProcessLoop()
         if ( m_CellDataRequestTimer > CELL_DATA_WAITING_TIMEOUT )
         {
             ++CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr;
-
-            // The datatype of the failure counter is uint8 which can hold upto 256 decimal.
-            // Resetting it to a certain failure count will prevent overflow.
-            if(CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr > 250){
-                CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr=4;
-            }
 
             ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Timed-out. rpd not received for cell id %d, with failed counter: %d",
                     m_CellIdCounter,
