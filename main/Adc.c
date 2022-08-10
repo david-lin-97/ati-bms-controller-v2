@@ -23,7 +23,7 @@
 #define MOVING_AVG_SIZE           8
 #define SAMPLING_SIZE             16
 
-#define CURRENT_SENSOR_BASE_LINE  1480
+#define CURRENT_SENSOR_BASE_LINE  1551
 #define LOW_CURRENT_CRITERIA      5000
 
 typedef struct{ __attribute__((__packed__))
@@ -36,8 +36,8 @@ static const char *ADC_TAG = "ADC2";
 
 static uint16_t m_Adc_raw;
 uint32_t m_AdcVoltage;;
-static uint16_t m_CurrentMovingAveDataLow;
-static uint16_t m_CurrentMovingAveDataHigh;
+static int16_t m_CurrentMovingAveDataLow;
+static int16_t m_CurrentMovingAveDataHigh;
 
 static esp_adc_cal_characteristics_t m_Adc2_chars;
 static bool m_calibrationEnable;
@@ -47,6 +47,7 @@ static MovingAvedef_t m_CurrentHigh;
 
 uint16_t m_CurrentSensorBaseline;
 uint8_t  m_CurrentSensorType;
+int16_t m_VoltageFactor = 388;
 
 
 
@@ -56,9 +57,9 @@ uint8_t  m_CurrentSensorType;
  * Parameters   :
  * Returns      :
  */
-static uint16_t scaleCurrent(uint16_t adcRawVal)
+static int16_t scaleCurrent(uint16_t adcRawVal)
 {
-    uint16_t scaledCurrent =0;
+    int16_t scaledCurrent =0;
     scaledCurrent = adcRawVal;
 
 //    ESP_LOGW(ADC_TAG, " m_CurrentSensorBaseline is %d",m_CurrentSensorBaseline);
@@ -71,7 +72,7 @@ static uint16_t scaleCurrent(uint16_t adcRawVal)
 
     ESP_LOGD(ADC_TAG, " scaledCurrent before dividing current sensor type is %d",scaledCurrent);
 
-    return (scaledCurrent / m_CurrentSensorType);
+    return (scaledCurrent * m_CurrentSensorType / m_VoltageFactor);
 }
 
 /*
@@ -80,7 +81,7 @@ static uint16_t scaleCurrent(uint16_t adcRawVal)
  * Parameters   :
  * Returns      :
  */
-static uint16_t movingAvg(int *ptrArrNumbers, long *ptrSum, int pos, int len, int nextNum)
+static int16_t movingAvg(int *ptrArrNumbers, long *ptrSum, int pos, int len, int nextNum)
 {
   //Subtract the oldest number from the prev sum, add the new number
   *ptrSum = *ptrSum - ptrArrNumbers[pos] + nextNum;
@@ -127,8 +128,8 @@ static void readAdcChannel(uint8_t adc2_channel, uint16_t *adc_raw, uint16_t *ad
  */
 void AdcMeasureCurrentLow(void)
 {
-    uint16_t scaledCurrentAve =0;
-    uint32_t currentSamples =0 ;
+    int16_t scaledCurrentAve =0;
+    int32_t currentSamples =0 ;
     uint16_t adc_raw=0, adc_voltage=0;
 
     int len = sizeof( m_CurrentLow.averageBuffer) / sizeof( int );
@@ -157,8 +158,8 @@ void AdcMeasureCurrentLow(void)
  */
 void AdcMeasureCurrentHigh(void)
 {
-    uint16_t scaledCurrentAve =0;
-    uint32_t currentSamples =0 ;
+    int16_t scaledCurrentAve =0;
+    int32_t currentSamples =0 ;
     uint16_t adc_raw=0, adc_voltage=0;
 
     int len = sizeof( m_CurrentHigh.averageBuffer) / sizeof( int );
@@ -186,9 +187,9 @@ void AdcMeasureCurrentHigh(void)
  * Parameters   :
  * Returns      : curret measured moving average data.
  */
-uint16_t AdcGetCurrentData(void)
+int16_t AdcGetCurrentData(void)
 {
-    uint16_t movingAve;
+    int16_t movingAve;
 
     ESP_LOGI(ADC_TAG, "raw  data:  %d", m_Adc_raw);
     ESP_LOGI(ADC_TAG, "cali  data: %d", m_AdcVoltage);
