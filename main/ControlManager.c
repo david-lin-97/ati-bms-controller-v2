@@ -260,13 +260,17 @@ void CtrlMngrInit(){
     GpioInit();
     loadFlashMemory();
     AdcCalibrationInit();
+
+    getMacAddress();
+    uartDeviceInit();
     ProcessCommandInit();
     CellDataProcessInit();
     PairingInit();
     BpuPairingProcessInit();
 
-    getMacAddress();
-    uartDeviceInit();
+
+
+
 
     if ( m_totalCellsPaired == 0xff || m_totalCellsPaired > REGRISTERED_CELLS_MAX){
         ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid total number of paired cells. m_totalCellsPaired: %d", m_totalCellsPaired);

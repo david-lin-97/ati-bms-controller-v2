@@ -52,8 +52,8 @@
 #define RS232_DISABLE()                          gpio_set_level(GPIO_nEN_RS232, HIGH)
 #define IS_RS232_DISABLE()                       gpio_get_level(GPIO_nEN_RS232) // RETURNs HIGH if DISABLE
 
-#define AUTO_TERN_ENABLE()                       gpio_set_level(GPIO_AUTO_TERN, LOW)
-#define AUTO_TERN_DISABLE()                      gpio_set_level(GPIO_AUTO_TERN, HIGH)
+#define AUTO_TERN_ENABLE()                       gpio_set_level(GPIO_AUTO_TERN, HIGH)
+#define AUTO_TERN_DISABLE()                      gpio_set_level(GPIO_AUTO_TERN, LOW)
 
 #define ERR_CELL_LOOP_ENABLE()                   gpio_set_level(GPIO_ERR_CELL_LOOP, HIGH)
 #define ERR_CELL_LOOP_DISABLE()                  gpio_set_level(GPIO_ERR_CELL_LOOP, LOW)

@@ -73,6 +73,7 @@ static void CommandChangeCellId(void);
 static void CommandChangeTotalCellsPaired(void);
 static void CommandDumpFlashMemory(void);
 static void CommandEraseCellModuleFlash(void);
+static void CommandSuspendResumeCellData(void);
 static void CommandSleepRadioChip(void);
 static void CommandAcknowledge(void);
 static void CommandUnknown(void);
@@ -335,6 +336,7 @@ static const TCommand commandTable[] = {
 	{ "ecb",    CommandAdcGetCurrentBaseline, "" },
     { "ect",    CommandAdcSetCurrentSensorType, "" },
     { "eef",    CommandEraseCellModuleFlash, "" },
+    { "esr",    CommandSuspendResumeCellData, "" },
     { "rsl",    CommandSleepRadioChip, "" },
 	// Engineering commands
 	{ "ack",    CommandAcknowledge,"none"},
@@ -452,21 +454,13 @@ static void CommandReset(void)
 
 static void CommandResetRadio(void)
 {
-    int outString;
-    char *xbuffer;
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandResetRadio");
 
     char *msg = "Requested reset of MSP430";
-//    memset(m_CommandResult, NULL, 150);
-    outString = asprintf(&m_CommandResult,"%s \n\r", msg );
-
-//    char *command = "rst";
-
-
+    asprintf(&m_CommandResult,"%s \n\r", msg );
     char *rst = "rst\r\n";
     UartTransmitMessage((uint8_t*)rst, 5, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
-
 }
 
 static void CommandListPeers(void)
@@ -704,14 +698,16 @@ static void CommandRadioConfigAdrRsp(void)
  */
 static void CommandChannel(void)
 {
-    int param[1], outstring;
+    int param[2], outstring;
     char *xbuffer;
     char *msg = "chn";
 
     if ( !GetIntArg(&(param[0])) ) {
         outstring = asprintf(&xbuffer,"%s\n\r",msg );
-    }else{
+    }else if (!GetIntArg(&(param[1]))){
         outstring = asprintf(&xbuffer,"%s %d\n\r",msg, param[0] );
+    }else{
+        outstring = asprintf(&xbuffer,"%s %d %d\n\r",msg, param[0], param[1] );
     }
 
     UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
@@ -727,11 +723,8 @@ static void CommandIdentifyFlash(void)
     if ( !GetIntArg(&(param[0]))|| !GetIntArg(&(param[1])) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash. Invalid parameters.");
-        param[0] = 1;
-        param[1] = 15;
+        return;
     }
-
-//    vTaskDelay(1000/portTICK_PERIOD_MS);
 
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "idt %d %d\n\r", param[0], param[1]);
@@ -1405,9 +1398,28 @@ static void CommandEraseCellModuleFlash(void)
 
 }
 
+
+static void CommandSuspendResumeCellData(void)
+{
+    int param[1];
+
+    if ( !GetIntArg(&(param[0])) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
+        return;
+    }
+
+    if (param[0] == 1){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Suspend retrieval of data from control module to cell modules.");
+        SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
+    }else{
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Resume retrieval of data from control module to cell modules.");
+        SetCellDataProcessStatus(GETCELLDATA_UPD);
+    }
+}
+
 static void CommandSleepRadioChip(void)
 {
-    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandSleepRadioChip");
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandSleepRadioChip");
     char *msg = "Put the msp430 chip to sleep\r\n";
     asprintf(&m_CommandResult, "%s\n\r",msg);
 
