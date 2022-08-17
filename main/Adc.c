@@ -20,7 +20,7 @@
 #define ADC2_CHANNEL_HIGH         ADC2_CHANNEL_1
 #define ADC_ATTENUATION           ADC_ATTEN_DB_11
 #define ADC_CALI_SCHEME           ESP_ADC_CAL_VAL_EFUSE_TP_FIT
-#define MOVING_AVG_SIZE           8
+#define MOVING_AVG_SIZE           4
 #define SAMPLING_SIZE             16
 
 #define LOW_CURRENT_CRITERIA      20
