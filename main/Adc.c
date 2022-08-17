@@ -24,7 +24,7 @@
 #define SAMPLING_SIZE             16
 
 #define CURRENT_SENSOR_BASE_LINE  1480
-#define LOW_CURRENT_CRITERIA      5000
+#define LOW_CURRENT_CRITERIA      20
 
 typedef struct{ __attribute__((__packed__))
         int averageBuffer[MOVING_AVG_SIZE];

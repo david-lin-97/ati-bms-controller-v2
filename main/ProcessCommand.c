@@ -422,7 +422,14 @@ static void CommandHelp(void)
     }
 }
 
-
+/*
+ * Function     : CommandReset
+ * Description  : rst no parameter will reset the ESP32
+ *                rst with param == 100, will reset all the cell modules
+ *                rst with param (ex. 1,3,6 etc), will reset the specific cell id.
+ * Parameters   : None
+ * Returns      : None
+ */
 static void CommandReset(void)
 {
     int param[1];
@@ -442,13 +449,25 @@ static void CommandReset(void)
         esp_restart();
     } else {
 
-        ESP_LOGI(PROCESS_COMMAND_TAG, "CommandReset cellid %d", param[0]);
+        if (param[0] == 100){
 
-        char *msg = "Requested reset of cellid";
-        asprintf(&m_CommandResult, "%s %d\n\r", msg, param[0] );
+            ESP_LOGW(PROCESS_COMMAND_TAG, "Resetting all cell modules");
+            for (int x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++){
+                ESP_LOGW(PROCESS_COMMAND_TAG, "CommandReset cellid %d", x);
+                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", x );
+                UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+                vTaskDelay(2000/portTICK_PERIOD_MS);
+            }
+        }else{
 
-        snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", param[0] );
-        UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            ESP_LOGW(PROCESS_COMMAND_TAG, "CommandReset cellid %d", param[0]);
+
+            char *msg = "Requested reset of cellid";
+            asprintf(&m_CommandResult, "%s %d\n\r", msg, param[0] );
+
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", param[0] );
+            UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+        }
     }
 }
 
@@ -469,12 +488,13 @@ static void CommandListPeers(void)
     char *xbuffer;
 
     char *msg = "Requested list peers";
-    outString = asprintf(&m_CommandResult,"%s \n\r", msg );
+    asprintf(&m_CommandResult,"%s \n\r", msg );
 
-    char *command = "lsd";
+//    char *lsd = "lsd\r\n";
+    outString = asprintf(&xbuffer,"lsd\n\r" );
+    UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 
-    outString = asprintf(&xbuffer,"%s\n\r",command);
-    UartTransmitMessage((uint8_t *)&xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+//    UartTransmitMessage((uint8_t *)lsd, 5, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
 /*
@@ -779,7 +799,7 @@ static void CommandRequestData(void)
     // Control module will try to reset the cell module that it's not responding. See CtrlMngrAnalysedCellMod().
     if (cellData->cellActiveFailureCntr > MAX_FAILURE_COUNT)
     {
-        ESP_LOGE(PROCESS_COMMAND_TAG,"Cell id: %d not responding for %dth times.", cellData->cellid, cellData->cellActiveFailureCntr );
+        ESP_LOGE(PROCESS_COMMAND_TAG,"Cell id: %d not updated. Failed to retrieve cell data for %dth times.", cellData->cellid, cellData->cellActiveFailureCntr );
         return;
     }
 
