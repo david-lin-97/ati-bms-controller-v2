@@ -74,6 +74,7 @@ static void CommandChangeTotalCellsPaired(void);
 static void CommandDumpFlashMemory(void);
 static void CommandEraseCellModuleFlash(void);
 static void CommandSuspendResumeCellData(void);
+static void CommandGetCellResRef(void);
 static void CommandSleepRadioChip(void);
 static void CommandAcknowledge(void);
 static void CommandUnknown(void);
@@ -337,6 +338,7 @@ static const TCommand commandTable[] = {
     { "ect",    CommandAdcSetCurrentSensorType, "" },
     { "eef",    CommandEraseCellModuleFlash, "" },
     { "esr",    CommandSuspendResumeCellData, "" },
+    { "egf",    CommandGetCellResRef, "" },
     { "rsl",    CommandSleepRadioChip, "" },
 	// Engineering commands
 	{ "ack",    CommandAcknowledge,"none"},
@@ -1411,6 +1413,8 @@ static void CommandEraseCellModuleFlash(void)
         return;
     }
 
+    ESP_LOGW(PROCESS_COMMAND_TAG, "Erasing data in the cell module's flash memory");
+
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "eef %d \n\r", cellId);
 
@@ -1418,7 +1422,14 @@ static void CommandEraseCellModuleFlash(void)
 
 }
 
-
+/*
+ * Function     : CommandSuspendResumeCellData
+ * Description  : Suspends fetching of cell data OR
+ *                Resumes fetching of cell data.
+ * Parameters   : param0: 1 suspend
+ *                param0: not 1 to resume.
+ * Returns      : None
+ */
 static void CommandSuspendResumeCellData(void)
 {
     int param[1];
@@ -1435,6 +1446,34 @@ static void CommandSuspendResumeCellData(void)
         ESP_LOGW(PROCESS_COMMAND_TAG, "Resume retrieval of data from control module to cell modules.");
         SetCellDataProcessStatus(GETCELLDATA_UPD);
     }
+}
+
+/*
+ * Function     : CommandGetCellResRef
+ * Description  : Command to cell module to capture cell
+ *                resistance reference
+ * Parameters   : None
+ * Returns      : None
+ */
+static void CommandGetCellResRef(void)
+{
+
+
+    int cellId;
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+
+    if ( !GetIntArg(&(cellId)) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
+        return;
+    }
+
+    ESP_LOGW(PROCESS_COMMAND_TAG, "Cell resistance calibration at cell id: %d",cellId);
+
+    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "egf %d\n\r", cellId);
+
+    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+
 }
 
 static void CommandSleepRadioChip(void)
