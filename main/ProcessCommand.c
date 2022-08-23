@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <inttypes.h>
+#include <esp_wifi.h>
 
 
 #include "mscanf.h"
@@ -266,6 +267,25 @@ static bool isPairingDisabled()
     }
 }
 
+static ProcessNumType_t requestingProcess(){
+    char *taskName;
+    taskName = pcTaskGetName(NULL);
+
+    if (strcmp(taskName,"uart_radio") ==0){
+        return PROCESSTYPE_RADIO_CHIP;
+    }else if ( strcmp(taskName,"uart_cell") == 0 ){
+        return PROCESSTYPE_CELL_MODULES;
+    }else if (strcmp(taskName,"uart_bpu") == 0){
+        return PROCESSTYPE_EXTERNAL_DEVICE;
+    }else if ( strcmp(taskName,"control_manager") == 0 ){
+        return PROCESSTYPE_CONTROL_MANAGER;
+    }else if ( strcmp(taskName,"httpd") == 0 ){
+        return PROCESSTYPE_HTTPD;
+    }else{
+        return PROCESSTYPE_INVALID;
+    }
+}
+
 /*
  * Function     : sendCellToSleep
  * Description  : Send a temporary power down to a cell module
@@ -492,11 +512,8 @@ static void CommandListPeers(void)
     char *msg = "Requested list peers";
     asprintf(&m_CommandResult,"%s \n\r", msg );
 
-//    char *lsd = "lsd\r\n";
     outString = asprintf(&xbuffer,"lsd\n\r" );
     UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
-
-//    UartTransmitMessage((uint8_t *)lsd, 5, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
 /*
@@ -572,21 +589,18 @@ void CommandResetResponse(void)
 }
 
 /*
- * Function     : commandDeviceInfo
+ * Function     : CommandDeviceInfo
  * Description  :
  * Parameters   :
  * Returns      :
  */
 static void CommandDeviceInfo(void)
 {
-    //printf("info");
-//    memset(m_CommandResult, NULL, 150);
     char *msg = "ESP32 device\r\n";
     asprintf(&m_CommandResult, "%s\n\r",msg);
 
     char *nfo = "nfo\r\n";
-    UartTransmitMessage((uint8_t*)nfo, 5, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
-
+    UartTransmitMessage((uint8_t*)nfo, strlen(nfo), OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 }
 
 //TODO: Do we need to return the version via webservice?
@@ -1261,10 +1275,10 @@ static void CommandBroadCastPairingPaired(void)
 
 /*
  * Function     : CommandExternalDevReqData
- * Description  : This command is a request coming either from bpu or other external devices
- *                that can be connected to the control module.
- * Parameters   :
- * Returns      :
+ * Description  : Requesting all cell data from a control module.
+ *              : Origin of request can be from, External device (either RS-232 or RS-485) or web service api.
+ * Parameters   : param1: Control module serial ID (or MAC address)
+ * Returns      : Returns cell data in json format.
  */
 static void CommandExternalDevReqData(void)
 {
@@ -1272,6 +1286,12 @@ static void CommandExternalDevReqData(void)
     int outString;
     char *xbuffer;
     char *argString;
+    int numberOfCells;
+    int cellStringParam = 250;
+
+    wifi_ap_record_t ap_info;
+    bool isSignalFromExternalDevice = true;
+    int rssi;
 
     if ( !GetArg(&argString) ) {
         ESP_LOGE(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. GetArg() Error");
@@ -1289,10 +1309,27 @@ static void CommandExternalDevReqData(void)
 
     ESP_LOGI(PROCESS_COMMAND_TAG,"Device serial number: %s",argString);
 
-    for (uint8_t x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++ )
+    isSignalFromExternalDevice = ( requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE ) ? true : false;
+
+    if ( isSignalFromExternalDevice == true ){
+        rssi = -888; // no valid value since it is an RS-232 / RS-485
+    }else{
+        ESP_ERROR_CHECK(esp_wifi_sta_get_ap_info(&ap_info));
+        rssi = ap_info.rssi;
+    }
+
+    numberOfCells = CtrlMngrGetNumberCellsPaired();
+    char httpBuffer[numberOfCells*cellStringParam];
+    memset(httpBuffer,0,numberOfCells*cellStringParam*sizeof(char));
+
+    for (uint8_t x = 1; x <= numberOfCells; x++ )
     {
         pCellData = CtrlMngrGetCellData2(x);
-        outString = asprintf(&xbuffer,"{\"status\":\"ok\", \"cellid\":\"%d\", \"results\":{\"cell\":\"%04d\", \"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", \"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
+//        outString = asprintf(&xbuffer,"{\"status\":\"ok\", \"cellid\":\"%d\", \"results\":{\"cell\":\"%04d\", \"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", \"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
+        outString = asprintf(&xbuffer,"{\"status\":\"ok\", \"cellid\":\"%d\", \"results\":{\"cell\":\"%04d\", "
+                                         "\"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", "
+                                         "\"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", "
+                                         "\"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
                                          pCellData->cellid,
                                          pCellData->volt,
                                          pCellData->resistance,
@@ -1303,14 +1340,19 @@ static void CommandExternalDevReqData(void)
                                          pCellData->NtcResistanceEXT_B,
                                          pCellData->cellShuntStatus,
                                          pCellData->cellAlarmStatus,
-                                         -888); // This data is for rssi value that measure radio power. In this data, we are sending it through serial line,
-                                                // meaning, there is no rssi value for this case. Currently, we just forced to a value.
-        UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+                                         rssi);
+
+        if (isSignalFromExternalDevice){
+            UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+        }else{
+            strcat(httpBuffer,xbuffer);
+        }
     }
 
-    ESP_LOGI(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. Cell data transmitted to external device serial line.");
-    asprintf(&m_CommandResult, "Send data to serial bpu\n\r");
-
+    // Return back to the webservice api
+    if ( !isSignalFromExternalDevice ){
+        asprintf(&m_CommandResult,httpBuffer);
+    }
 }
 
 /*
@@ -1482,8 +1524,8 @@ static void CommandSleepRadioChip(void)
     char *msg = "Put the msp430 chip to sleep\r\n";
     asprintf(&m_CommandResult, "%s\n\r",msg);
 
-    char *nfo = "rsl\r\n";
-    UartTransmitMessage((uint8_t*)nfo, 5, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    char *rsl = "rsl\r\n";
+    UartTransmitMessage((uint8_t*)rsl, 5, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
 
 }
 
