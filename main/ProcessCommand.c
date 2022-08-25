@@ -1314,8 +1314,9 @@ static void CommandExternalDevReqData(void)
     if ( isSignalFromExternalDevice == true ){
         rssi = -888; // no valid value since it is an RS-232 / RS-485
     }else{
-        ESP_ERROR_CHECK(esp_wifi_sta_get_ap_info(&ap_info));
-        rssi = ap_info.rssi;
+//        ESP_ERROR_CHECK(esp_wifi_sta_get_ap_info(&ap_info));
+//        rssi = ap_info.rssi;
+        rssi = -888;
     }
 
     numberOfCells = CtrlMngrGetNumberCellsPaired();

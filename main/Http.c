@@ -19,7 +19,8 @@
 
 #include "Http.h"
 #include "ProcessCommand.h"
-#include "Connect.h"
+//#include "Connect.h"
+
 
 /* A simple example that demonstrates how to create GET and POST
  * handlers for the web server.
@@ -298,9 +299,9 @@ static esp_err_t post_file_handler(httpd_req_t *req)
             remaining -= ret;
 
             /* Log data received */
-            ESP_LOGI(HTTP_TAG, "=========== RECEIVED DATA ==========");
-            ESP_LOGI(HTTP_TAG, "%.*s", ret, buf);
-            ESP_LOGI(HTTP_TAG, "====================================");
+            ESP_LOGW(HTTP_TAG, "=========== RECEIVED DATA ==========");
+            ESP_LOGW(HTTP_TAG, "%.*s", ret, buf);
+            ESP_LOGW(HTTP_TAG, "====================================");
         }
         // End response
         //httpd_resp_send_chunk(req, NULL, 0);
@@ -390,8 +391,8 @@ static httpd_handle_t start_webserver(void)
     config.lru_purge_enable = true;
 
     // Start the httpd server
-    ESP_LOGI(HTTP_TAG, "Starting server on port: '%d'", config.server_port);
-    ESP_LOGI(HTTP_TAG, "MAC address: %s",CtrlMngrGetDeviceSrn() );
+    ESP_LOGW(HTTP_TAG, "Starting server on port: '%d'", config.server_port);
+    ESP_LOGW(HTTP_TAG, "MAC address: %s",CtrlMngrGetDeviceSrn() );
     if (httpd_start(&server, &config) == ESP_OK) {
         // Set URI handlers
         ESP_LOGI(HTTP_TAG, "Registering URI handler");
@@ -402,7 +403,7 @@ static httpd_handle_t start_webserver(void)
         return server;
     }
 
-    ESP_LOGI(HTTP_TAG, "Error starting server!");
+    ESP_LOGW(HTTP_TAG, "Error starting server!");
     return NULL;
 }
 
@@ -417,7 +418,7 @@ static void disconnect_handler(void* arg, esp_event_base_t event_base,
 {
     httpd_handle_t* server = (httpd_handle_t*) arg;
     if (*server) {
-        ESP_LOGI(HTTP_TAG, "Stopping webserver");
+        ESP_LOGW(HTTP_TAG, "Stopping webserver");
         stop_webserver(*server);
         *server = NULL;
     }
@@ -428,7 +429,7 @@ static void connect_handler(void* arg, esp_event_base_t event_base,
 {
     httpd_handle_t* server = (httpd_handle_t*) arg;
     if (*server == NULL) {
-        ESP_LOGI(HTTP_TAG, "Starting webserver");
+        ESP_LOGW(HTTP_TAG, "Starting webserver");
         *server = start_webserver();
     }
 }
@@ -439,8 +440,8 @@ void http_init(void)
     static httpd_handle_t server = NULL;
     char *pSerial = CtrlMngrGetDeviceSrn();
 
-    ESP_ERROR_CHECK(esp_netif_init());
-    ESP_ERROR_CHECK(esp_event_loop_create_default());
+//    ESP_ERROR_CHECK(esp_netif_init());
+//    ESP_ERROR_CHECK(esp_event_loop_create_default());
 
     strcat(m_DeviceInfo, pSerial);
 
@@ -448,14 +449,14 @@ void http_init(void)
      * Read "Establishing Wi-Fi or Ethernet Connection" section in
      * examples/protocols/README.md for more information about this function.
      */
-    ESP_ERROR_CHECK(connect());
+//    wifi_app_start();
 
     /* Register event handlers to stop the server when Wi-Fi or Ethernet is disconnected,
      * and re-start it upon connection.
      */
 #ifdef CONFIG_ESP_CONNECT_WIFI
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &connect_handler, &server));
-    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, &disconnect_handler, &server));
+    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_AP_STAIPASSIGNED, &connect_handler, &server));
+    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_AP_STADISCONNECTED, &disconnect_handler, &server));
 #endif // CONFIG_ESP_CONNECT_WIFI
 #ifdef CONFIG_ESP_CONNECT_ETHERNET
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_GOT_IP, &connect_handler, &server));

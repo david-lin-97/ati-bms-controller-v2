@@ -8,8 +8,6 @@
 #ifndef MAIN_HTTP_H_
 #define MAIN_HTTP_H_
 
-#include "Connect.h"
-
 void http_init(void);
 
 
