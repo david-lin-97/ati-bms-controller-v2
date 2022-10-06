@@ -45,6 +45,7 @@ void CellDataProcessLoop()
     // if one cell module requested for a sleep, then pull all cell modules to sleep.
     if (m_OneCellModulePutToSleep == true){
         SetCellModulesToSleep();
+        m_OneCellModulePutToSleep= false;
     }
 
     switch(m_GetCellDataStatus)

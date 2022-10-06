@@ -61,7 +61,7 @@ typedef enum
     BMS_CONTROL_CFG_OUTPUT1_CONFIGTYPE,
     BMS_CONTROL_CFG_OUTPUT2_CONFIGTYPE,
 
-    BMS_CONFIG_TOTAL
+    BMS_CONFIG_END
 }ConfigType_e;
 
 typedef struct __attribute__((__packed__))

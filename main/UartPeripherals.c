@@ -111,7 +111,7 @@ void uartDeviceInit(void) {
     else //RS232
     {
         const uart_config_t uart_bpu_config = {
-            .baud_rate = BAUDRATE_115200,
+            .baud_rate = BAUDRATE_9600,
             .data_bits = UART_DATA_8_BITS,
             .parity = UART_PARITY_DISABLE,
             .stop_bits = UART_STOP_BITS_1,
@@ -148,6 +148,7 @@ void UartPeripheralCell()
     ESP_LOGD(UART_TAG, "Receive data from the STM32 uart peripheral: %c", (int)uartDataCell);
 
     uartDataCell[rxBytes] = 0;
+    SetCommandLineIndex();
 
     for ( int i = 0; i < rxBytes; i++ )
     {
@@ -155,6 +156,7 @@ void UartPeripheralCell()
         CommandCharacter(*ptr);
         ptr++;
     }
+    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_CELL_MODULES, 100));
     uart_flush(UART_NUM_CELL_MODULES);
 }
 
@@ -176,6 +178,7 @@ void UartPeripheralRadio()
     ESP_LOGD(UART_TAG, "Receive data from the MSP uart peripheral: %c", (int)uartDataRadio);
 
     uartDataRadio[rxBytes] = 0;
+    SetCommandLineIndex();
 
     for ( int i = 0; i < rxBytes; i++ )
     {
@@ -183,6 +186,7 @@ void UartPeripheralRadio()
         CommandCharacter(*ptr);
         ptr++;
     }
+    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_RADIO_CHIP, 100));
     uart_flush(UART_NUM_RADIO_CHIP);
 }
 
@@ -204,16 +208,17 @@ void UartPeripheralBpu()
 
     ptr = uartDataBpu;
 
-    ESP_LOGD(UART_TAG, "Receive data from the BPU uart peripheral: %c", (int)uartDataBpu);
+//    ESP_LOGW(UART_TAG, "Receive data from the BPU uart peripheral: %c", (int)uartDataBpu);
 
     uartDataBpu[rxBytes] = 0;
+    SetCommandLineIndex();
 
     for ( int i = 0; i < rxBytes; i++ )
     {
         CommandCharacter(*ptr);
         ptr++;
     }
-//    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_BPU, 10));
+    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_EXTERNAL_DEVICE, 100));
     uart_flush(UART_NUM_EXTERNAL_DEVICE);
 }
 

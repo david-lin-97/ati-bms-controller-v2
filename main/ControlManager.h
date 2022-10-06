@@ -116,5 +116,8 @@ void SetCellModulesToSleep();
 void CtrlMngrAnalysedCellMod();
 
 ControllerDeviceInfo_t CtrlMngrGetControlInfo();
+void CtrlMngrSetFlagData();
+bool CtrlMngrGetFlagData();
+void ExternalDeviceGetData();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */
