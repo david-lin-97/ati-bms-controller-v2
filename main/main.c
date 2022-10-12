@@ -66,9 +66,6 @@ static void task6(void *arg)
     {
         AdcMeasureCurrentLow();
         AdcMeasureCurrentHigh();
-//        if (CtrlMngrGetFlagData()){
-//            ExternalDeviceGetData();
-//        }
         vTaskDelay(20/portTICK_PERIOD_MS);
     }
 }
@@ -82,6 +79,16 @@ static void task7(void *arg)
             ExternalDeviceGetData();
         }
         vTaskDelay(20/portTICK_PERIOD_MS);
+    }
+}
+
+static void task8(void *arg)
+{
+
+    while (1)
+    {
+        CheckForPollInInterrupts();
+        vTaskDelay(2000/portTICK_PERIOD_MS);
     }
 }
 
@@ -99,4 +106,8 @@ void app_main(void)
     xTaskCreate(task5, "http_manager", 1024*4, NULL, configMAX_PRIORITIES-4, NULL);
     xTaskCreate(task6, "adc", 1024*2, NULL, configMAX_PRIORITIES-6, NULL);
     xTaskCreate(task7, "uart_bpu_tx", 1024*2, NULL, configMAX_PRIORITIES-5, NULL);
+    xTaskCreate(task8, "gpio_interrupt", 1024*2, NULL, 1, NULL);
+
+    InstallIsrService();
+
 }

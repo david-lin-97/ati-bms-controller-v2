@@ -27,6 +27,7 @@
 #include "BpuPairingProcess.h"
 #include "ProcessCommand.h"
 #include "CellDataProcess.h"
+#include "ExternalPairingProcess.h"
 
 
 #define REGRISTERED_CELLS_MAX                              64

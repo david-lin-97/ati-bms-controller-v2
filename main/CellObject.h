@@ -17,16 +17,18 @@ typedef enum
     BPU_STATE_CHARGING,
     BPU_STATE_CHARGED,
     BPU_STATE_DISCONNECTED,
+    BPU_STATE_UNKNOWN,
     BPU_STATE_TOTAL
 }BpuState_e;
 
 typedef struct{
+        bool status;
         uint8_t cellid;
-        uint16_t volt;
+        int16_t volt;
         uint16_t resistance;
-        uint16_t ntcRes;
+        int16_t ntcRes;
         uint16_t ntcRes_B;
-        uint16_t NtcResistanceEXT;
+        int16_t NtcResistanceEXT;
         uint16_t NtcResistanceEXT_B;
         int16_t  current;                        // NOTE: This will only have a value for first cell id, otherwise current value is -999.
         uint8_t cellActiveFailureCntr;           // Counter for failure to get the cell data from the cell module.

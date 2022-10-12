@@ -18,6 +18,20 @@ static bool m_OneCellModulePutToSleep;
 
 static const char *GET_CELLDATA_PROCESS_TAG = "GET_CELLDATA_PROCESS";
 
+
+static void updateCellData(int cellid){
+    CellData_t *cellData;
+    cellData = CtrlMngrGetCellData2(cellid);
+    cellData->status = false;
+    cellData->volt = -999;
+    cellData->bpuStatus = BPU_STATE_UNKNOWN;
+    cellData->cellShuntStatus = false;
+    cellData->cellSleepStatus = false;
+    cellData->NtcResistanceEXT = -999;
+    cellData->ntcRes = -999;
+    cellData->cellAlarmStatus = true;
+}
+
 /*
  * Function     : GetCellDataProcessInit
  * Description  :
@@ -93,6 +107,11 @@ void CellDataProcessLoop()
             ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Timed-out. rpd not received for cell id %d, with failed counter: %d",
                     m_CellIdCounter,
                     CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr);
+
+            if (CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr > MAX_FAILURE_COUNT){
+                updateCellData(m_CellIdCounter);
+            }
+
 
             // rpd command not received. just proceed to the next cell module.
             if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )

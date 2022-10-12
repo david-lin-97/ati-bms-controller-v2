@@ -45,12 +45,8 @@ void PairingInit(){
  */
 void PairingProcessOp(){
 
-
     CellData_t *cellDataInfo;
 
-//    if ( GetPairingStatus() == PAIRING_STARTED || GetPairingStatus() == PAIRING_WAITING_REQUEST || GetPairingStatus() == PAIRING_REQUESTED  )
-//    {
-//    }
 
     switch ( m_PairingStatus )
     {

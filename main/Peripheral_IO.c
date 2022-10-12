@@ -5,10 +5,36 @@
  *      Author: Marc.Lozarita
  */
 
+
 #include "Peripheral_IO.h"
+#include "ExternalPairingProcess.h"
+#include "esp_intr_alloc.h"
+
+#define ESP_INTR_FLAG_DEFAULT 0
+
+uint32_t m_IO_Num;
+static xQueueHandle m_gpio_evt_queue = NULL;
+static const char *PERIPHERAL_IO_TAG = "PERIPHERAL_IO";
+
+static void IRAM_ATTR gpio_isr_handler(void* arg)
+{
+    uint32_t gpio_num = (uint32_t) arg;
+    xQueueSendFromISR(m_gpio_evt_queue, &gpio_num, NULL);
+}
+
+void CheckForPollInInterrupts(){
+    ESP_LOGW(PERIPHERAL_IO_TAG,"Check for interrupts");
+    if(xQueueReceive(m_gpio_evt_queue, &m_IO_Num, portMAX_DELAY)) {
+//        printf("GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
+//        ESP_LOGW(PERIPHERAL_IO_TAG,"GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
+        ESP_LOGW(PERIPHERAL_IO_TAG,"Interrupt in POLL IN Detected. Start Pairing...");
+        SetExtDevPairingStatus(EXT_DEVICE_PAIRING_STARTED);
+    }
+}
 
 void GpioInit()
 {
+    esp_log_level_set(PERIPHERAL_IO_TAG, ESP_LOG_INFO);
 
     gpio_reset_pin(GPIO_PAIR_ACK);
     gpio_reset_pin(GPIO_ESP_GREEN);
@@ -22,6 +48,7 @@ void GpioInit()
     gpio_reset_pin(GPIO_IO_INPUT1);
     gpio_reset_pin(GPIO_IO_OUTPUT1);
     gpio_reset_pin(GPIO_IO_OUTPUT2);
+    gpio_reset_pin(GPIO_POLL_OUT);
 
 
     gpio_set_direction(GPIO_PAIR_ACK, GPIO_MODE_OUTPUT);
@@ -38,8 +65,30 @@ void GpioInit()
     gpio_set_direction(GPIO_ERR_CELL_LOOP, GPIO_MODE_INPUT_OUTPUT);
     gpio_set_direction(GPIO_IO_INPUT1, GPIO_MODE_INPUT);
 
+    gpio_set_direction(GPIO_POLL_OUT, GPIO_MODE_OUTPUT);
+    gpio_set_level(GPIO_POLL_OUT, LOW);
+
     // Set the pair ack pin to low
     gpio_set_level(GPIO_PAIR_ACK, HIGH);
+
+    //zero-initialize the config structure for interrupts.
+    gpio_config_t io_conf = {};
+    //interrupt of rising edge
+    io_conf.intr_type = GPIO_INTR_POSEDGE;
+    //bit mask of the pins
+    io_conf.pin_bit_mask = GPIO_POLL_IN_SEL;
+    //set as input mode
+    io_conf.mode = GPIO_MODE_INPUT;
+    //enable pull-up mode
+    io_conf.pull_up_en = 1;
+    gpio_config(&io_conf);
+
+    //change gpio intrrupt type for one pin
+    gpio_set_intr_type(GPIO_POLL_IN, GPIO_INTR_ANYEDGE);
+
+    //create a queue to handle gpio event from isr
+    m_gpio_evt_queue = xQueueCreate(10, sizeof(uint32_t));
+
 
     // Initialize the gpio ports for serial communication
     RS485_DISABLE();
@@ -54,4 +103,23 @@ void GpioInit()
     LED_GREEN_OFF();
 
 }
+
+void InstallIsrService(){
+    ESP_LOGW(PERIPHERAL_IO_TAG,"InstallIsrService");
+    //install gpio isr service
+    gpio_install_isr_service(ESP_INTR_FLAG_DEFAULT);
+    //hook isr handler for specific gpio pin
+    gpio_isr_handler_add(GPIO_POLL_IN, gpio_isr_handler, (void*) GPIO_POLL_IN);
+
+
+    //remove isr handler for gpio number.
+    gpio_isr_handler_remove(GPIO_POLL_IN);
+    //hook isr handler for specific gpio pin again
+    gpio_isr_handler_add(GPIO_POLL_IN, gpio_isr_handler, (void*) GPIO_POLL_IN);
+
+    printf("Minimum free heap size: %d bytes\n", esp_get_minimum_free_heap_size());
+    ESP_LOGW(PERIPHERAL_IO_TAG,"Minimum free heap size: %d bytes\n", esp_get_minimum_free_heap_size());
+}
+
+
 

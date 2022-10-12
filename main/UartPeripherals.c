@@ -156,7 +156,7 @@ void UartPeripheralCell()
         CommandCharacter(*ptr);
         ptr++;
     }
-    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_CELL_MODULES, 100));
+    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_CELL_MODULES, 1000/portTICK_PERIOD_MS));
     uart_flush(UART_NUM_CELL_MODULES);
 }
 
@@ -186,7 +186,7 @@ void UartPeripheralRadio()
         CommandCharacter(*ptr);
         ptr++;
     }
-    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_RADIO_CHIP, 100));
+    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_RADIO_CHIP, 1000/portTICK_PERIOD_MS));
     uart_flush(UART_NUM_RADIO_CHIP);
 }
 
@@ -218,7 +218,7 @@ void UartPeripheralBpu()
         CommandCharacter(*ptr);
         ptr++;
     }
-    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_EXTERNAL_DEVICE, 100));
+    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_EXTERNAL_DEVICE, 1000/portTICK_PERIOD_MS));
     uart_flush(UART_NUM_EXTERNAL_DEVICE);
 }
 
