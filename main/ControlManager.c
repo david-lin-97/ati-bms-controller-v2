@@ -268,6 +268,7 @@ void CtrlMngrInit(){
     ProcessCommandInit();
     CellDataProcessInit();
     PairingInit();
+    ExternalPairingProcessInit();
     BpuPairingProcessInit();
     m_GetAllCellDataFlag = false;
 
@@ -656,22 +657,23 @@ void ExternalDeviceGetData(){
 
     int outString;
     char *xbuffer;
-    char *argString;
     int numberOfCells;
-    int cellStringParam = 250;
     char *controller_id;
     controller_id = CtrlMngrGetDeviceSrn();
     int rssi = -888;
+    char *status;
 
     numberOfCells = CtrlMngrGetNumberCellsPaired();
     for (uint8_t x = 1; x <= numberOfCells; x++ )
     {
         cellData = CtrlMngrGetCellData(x);
+        status = (cellData.status) ? "ok" : "err";
 
-        outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"results\":{\"controller_id\":\"%s\",\"cell_id\":\"%d\",\"cell\":\"%04d\", "
+        outString = asprintf(&xbuffer,"{\"status\":\"%s\",\"results\":{\"controller_id\":\"%s\",\"cell_id\":\"%02d\",\"cell\":\"%04d\", "
                                          "\"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", "
                                          "\"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", "
                                          "\"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
+                                         status,
                                          controller_id,
                                          cellData.cellid,
                                          cellData.volt,
@@ -696,7 +698,10 @@ void CtrlMngrLoop()
 {
     CellDataProcessLoop();
     PairingProcessOp();
+    ExtDevPairingProcessOp();
     BpuPairingProcessOp();
+
+
 
 }
 
