@@ -88,7 +88,7 @@ static void task8(void *arg)
     while (1)
     {
         CheckForPollInInterrupts();
-        vTaskDelay(2000/portTICK_PERIOD_MS);
+        vTaskDelay(20/portTICK_PERIOD_MS);
     }
 }
 
@@ -98,15 +98,17 @@ void app_main(void)
     CtrlMngrInit();
 
 
-
-    xTaskCreate(task1, "uart_cell", 1024*4, NULL, configMAX_PRIORITIES-2, NULL);
-    xTaskCreate(task2, "uart_radio", 1024*4, NULL, configMAX_PRIORITIES-1, NULL);
-    xTaskCreate(task3, "uart_bpu", 1024*4, NULL, configMAX_PRIORITIES-3, NULL);
-    xTaskCreate(task4, "control_manager", 1024*4, NULL, configMAX_PRIORITIES, NULL);
-    xTaskCreate(task5, "http_manager", 1024*4, NULL, configMAX_PRIORITIES-4, NULL);
-    xTaskCreate(task6, "adc", 1024*2, NULL, configMAX_PRIORITIES-6, NULL);
-    xTaskCreate(task7, "uart_bpu_tx", 1024*2, NULL, configMAX_PRIORITIES-5, NULL);
-    xTaskCreate(task8, "gpio_interrupt", 1024*2, NULL, 1, NULL);
+//    configMAX_PRIORITIES
+//    tskIDLE_PRIORITY
+//    configUSE_TIME_SLICING
+    xTaskCreate(task1, "uart_cell", 1024*4, NULL, 2, NULL);
+    xTaskCreate(task2, "uart_radio", 1024*4, NULL, 4, NULL);
+    xTaskCreate(task3, "uart_bpu", 1024*4, NULL, 1, NULL);
+    xTaskCreate(task4, "control_manager", 1024*4, NULL, 3, NULL);
+    xTaskCreate(task5, "http_manager", 1024*4, NULL, 6, NULL);
+    xTaskCreate(task6, "adc", 1024*2, NULL, 6, NULL);
+    xTaskCreate(task7, "uart_bpu_tx", 1024*2, NULL, 4, NULL);
+    xTaskCreate(task8, "gpio_interrupt", 1024*2, NULL, 5, NULL);
 
     InstallIsrService();
 

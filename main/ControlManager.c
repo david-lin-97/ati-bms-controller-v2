@@ -34,6 +34,7 @@ static bool m_GetAllCellDataFlag;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static char *m_firmwareVer = "0.0.0.1";
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
+static int m_ReqCellId;
 /*
  * Function     : sendControlModToSleep
  * Description  : Puts the control module to deep sleep
@@ -643,11 +644,13 @@ ControllerDeviceInfo_t CtrlMngrGetControlInfo(){
 }
 
 
-void CtrlMngrSetFlagData(){
+void CtrlMngrSetFlagData(int reqCellId){
     m_GetAllCellDataFlag = true;
+    m_ReqCellId = reqCellId;
 }
 
 bool CtrlMngrGetFlagData(){
+
     return m_GetAllCellDataFlag;
 }
 
@@ -663,33 +666,28 @@ void ExternalDeviceGetData(){
     int rssi = -888;
     char *status;
 
-    numberOfCells = CtrlMngrGetNumberCellsPaired();
-    for (uint8_t x = 1; x <= numberOfCells; x++ )
-    {
-        cellData = CtrlMngrGetCellData(x);
-        status = (cellData.status) ? "ok" : "err";
+    cellData = CtrlMngrGetCellData(m_ReqCellId);
+    status = (cellData.status) ? "ok" : "err";
 
-        outString = asprintf(&xbuffer,"{\"status\":\"%s\",\"results\":{\"controller_id\":\"%s\",\"cell_id\":\"%02d\",\"cell\":\"%04d\", "
-                                         "\"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", "
-                                         "\"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", "
-                                         "\"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
-                                         status,
-                                         controller_id,
-                                         cellData.cellid,
-                                         cellData.volt,
-                                         cellData.resistance,
-                                         cellData.current,
-                                         cellData.ntcRes,
-                                         cellData.ntcRes_B,
-                                         cellData.NtcResistanceEXT,
-                                         cellData.NtcResistanceEXT_B,
-                                         cellData.cellShuntStatus,
-                                         cellData.cellAlarmStatus,
-                                         rssi);
+    outString = asprintf(&xbuffer,"{\"status\":\"%s\",\"results\":{\"controller_id\":\"%s\",\"cell_id\":\"%02d\",\"cell\":\"%04d\", "
+                                     "\"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", "
+                                     "\"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", "
+                                     "\"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
+                                     status,
+                                     controller_id,
+                                     cellData.cellid,
+                                     cellData.volt,
+                                     cellData.resistance,
+                                     cellData.current,
+                                     cellData.ntcRes,
+                                     cellData.ntcRes_B,
+                                     cellData.NtcResistanceEXT,
+                                     cellData.NtcResistanceEXT_B,
+                                     cellData.cellShuntStatus,
+                                     cellData.cellAlarmStatus,
+                                     rssi);
 
-        UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
-        vTaskDelay(500/portTICK_PERIOD_MS);
-    }
+    UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
     m_GetAllCellDataFlag = false;
 
 }

@@ -117,7 +117,7 @@ void SetCellModulesToSleep();
 void CtrlMngrAnalysedCellMod();
 
 ControllerDeviceInfo_t CtrlMngrGetControlInfo();
-void CtrlMngrSetFlagData();
+void CtrlMngrSetFlagData(int reqCellId);
 bool CtrlMngrGetFlagData();
 void ExternalDeviceGetData();
 

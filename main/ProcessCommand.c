@@ -1134,9 +1134,6 @@ static void CommandUpdateConfig(void)
         return;
     }
 
-    // Stops the retrieving of cell data from cell modules
-    SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
-
     // Update the configuration parameter
     if ( !CtrlMngrUpdateConfigParam(configtype, param) )
     {
@@ -1151,6 +1148,10 @@ static void CommandUpdateConfig(void)
 
     if (configtype == BMS_CONFIG_END){
         configParam = CtrlMngrGetConfigParam();
+
+        // Stops retrieving of cell data from cell modules
+        SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
+        vTaskDelay(500/portTICK_PERIOD_MS);
 
         for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
         {
@@ -1368,18 +1369,10 @@ static void CommandReqTotalCells(void)
  */
 static void CommandExternalDevReqData(void)
 {
-    CellData_t cellData;
-    int outString;
-    char *xbuffer;
-    char *argString;
     char *controllerId;
-    controllerId = CtrlMngrGetDeviceSrn();
-    int rssi=-888;
     int cellid;
-    char *status;
 
-
-    if ( !GetArg(&argString) ) {
+    if ( !GetArg(&controllerId) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. Invalid parameter.");
         return;
     }
@@ -1389,35 +1382,42 @@ static void CommandExternalDevReqData(void)
         return;
     }
 
-    if (!checkControllerId(argString)){
+    if (!checkControllerId(controllerId)){
+        return;
+    }
+
+    if (cellid > CtrlMngrGetNumberCellsPaired()){
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Requested cell id is beyond the number cells of this controller.");
         return;
     }
 
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"Retrieving data for controller %s and cell id: %d",argString,cellid);
+    ESP_LOGW(PROCESS_COMMAND_TAG,"Retrieving data for controller %s and cell id: %d",controllerId,cellid);
 
-    cellData = CtrlMngrGetCellData(cellid);
-    status = (cellData.status) ? "ok" : "err";
+    CtrlMngrSetFlagData(cellid);
 
-    outString = asprintf(&xbuffer,"{\"status\":\"%s\",\"results\":{\"controller_id\":\"%s\",\"cell_id\":\"%d\",\"cell\":\"%04d\", "
-                                     "\"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", "
-                                     "\"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", "
-                                     "\"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
-                                     status,
-                                     controllerId,
-                                     cellData.cellid,
-                                     cellData.volt,
-                                     cellData.resistance,
-                                     cellData.current,
-                                     cellData.ntcRes,
-                                     cellData.ntcRes_B,
-                                     cellData.NtcResistanceEXT,
-                                     cellData.NtcResistanceEXT_B,
-                                     cellData.cellShuntStatus,
-                                     cellData.cellAlarmStatus,
-                                     rssi);
-
-    UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+//    cellData = CtrlMngrGetCellData2(cellid);
+//    status = (cellData->status) ? "ok" : "err";
+//
+//    outString = asprintf(&xbuffer,"{\"status\":\"%s\",\"results\":{\"controller_id\":\"%s\",\"cell_id\":\"%d\",\"cell\":\"%04d\", "
+//                                     "\"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", "
+//                                     "\"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", "
+//                                     "\"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
+//                                     status,
+//                                     controllerId,
+//                                     cellData->cellid,
+//                                     cellData->volt,
+//                                     cellData->resistance,
+//                                     cellData->current,
+//                                     cellData->ntcRes,
+//                                     cellData->ntcRes_B,
+//                                     cellData->NtcResistanceEXT,
+//                                     cellData->NtcResistanceEXT_B,
+//                                     cellData->cellShuntStatus,
+//                                     cellData->cellAlarmStatus,
+//                                     rssi);
+//
+//    UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
 
 }
 
@@ -1706,7 +1706,7 @@ void ProcessCommandLine(char* commandLine)
   unsigned i;
   char str[4] = { 0, 0, 0, 0 };
 
-  ESP_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandLine: %s", commandLine);
+  ESP_LOGD(PROCESS_COMMAND_TAG, "ProcessCommandLine: %s", commandLine);
 
   for (i = 0; commandTable[i].commandCharacter != 0; i++)
   {
@@ -1804,7 +1804,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
             cellData.bpuStatus,
             cellData.shuntStatus );
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Send upd to cell module: upd %d %d %d",
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Send upd to cell module: upd %d %d %d",
             cellData.cellid,
             cellData.bpuStatus,
             cellData.shuntStatus);
@@ -1818,7 +1818,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
 }
 
 void SetCommandLineIndex(){
-    mCommandLineIndex = 0;
+//    mCommandLineIndex = 0;
 }
 
 
