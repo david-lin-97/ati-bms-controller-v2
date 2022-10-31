@@ -62,7 +62,11 @@ void ExtDevPairingProcessOp(){
     case EXT_DEVICE_PAIRING_STARTED:
         ESP_LOGW(EXTDEV_PAIRING_TAG,"EXT Device pairing started.");
         // Send Pairing request to External Device.
-        ExtDevParingReq();
+        if (ExtDevParingReq()){
+            m_ExtDevPairingState = EXT_DEVICE_PAIRING_WAIT_ACK;
+        }else{
+            m_ExtDevPairingState = EXT_DEVICE_PAIRING_COMPLETED;
+        }
         break;
 
     case EXT_DEVICE_PAIRING_WAIT_ACK:
@@ -70,11 +74,13 @@ void ExtDevPairingProcessOp(){
             ESP_LOGW(EXTDEV_PAIRING_TAG,"Pairing ack timeout from the external device. Perform pairing again.");
             m_ExtDevPairingState = EXT_DEVICE_PAIRING_COMPLETED;
         }else{
+            ESP_LOGW(EXTDEV_PAIRING_TAG,"Waiting for External device acknowledgment");
             m_ExtDevPairingReqTimer++;
         }
         break;
 
     case EXT_DEVICE_PAIRING_ACK:
+        ESP_LOGW(EXTDEV_PAIRING_TAG,"Received External Pairing Ack. Sending signal POLL_OUT.");
         // Set signal to the next controller. POLL OUT HIGH.
         POLL_OUT_SIGNAL();
         m_ExtDevPairingState = EXT_DEVICE_PAIRING_COMPLETED;
