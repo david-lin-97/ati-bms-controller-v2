@@ -73,6 +73,7 @@ static void CommandBroadCastPairingPaired(void);
 static void CommandReqTotalCells(void);
 static void CommandExternalDevReqData(void);
 static void CommandExternalDevPairAck(void);
+static void CommandExternalDevPair(void);
 static void CommandChangeCellId(void);
 static void CommandChangeTotalCellsPaired(void);
 static void CommandDumpFlashMemory(void);
@@ -373,6 +374,7 @@ static const TCommand commandTable[] = {
 	{ "xrp",    CommandUpdateConfig, "configtype param1 param2"},
 	{ "xup",    CommandExternalDevReqData, "None" },
 	{ "xak",    CommandExternalDevPairAck, "None" },
+	{ "xdy",    CommandExternalDevPair, "None" },
 	// Serial command from BPU or and external device
     // Start Engineering commands
 	{ "ecc",    CommandChangeCellId, "<target cell id> <new cell id>" },
@@ -1430,19 +1432,32 @@ static void CommandExternalDevReqData(void)
 static void CommandExternalDevPairAck(void){
 
     char *reqControllerId;
+    char *xbuffer;
+    int outString;
 
     if ( !GetArg(&reqControllerId) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. GetArg()");
         return;
     }
 
-    ESP_LOGI(PROCESS_COMMAND_TAG,"Device serial number in request: %s",reqControllerId);
+    ESP_LOGI(PROCESS_COMMAND_TAG,"Device serial number acknowledged by the external device: %s",reqControllerId);
 
     if (!checkControllerId(reqControllerId)){
         return;
     }
 
+    outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_success\",\"controller_id\":\"%s\"}\r\n",
+            reqControllerId);
+    UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+
     SetExtDevPairingStatus(EXT_DEVICE_PAIRING_ACK);
+
+}
+
+
+static void CommandExternalDevPair(void){
+    ESP_LOGI(PROCESS_COMMAND_TAG,"CommandExternalDevPair");
+    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_TEST);
 
 }
 
