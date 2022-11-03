@@ -16,6 +16,7 @@
 static const char *EXTDEV_PAIRING_TAG = "EXT_DEV_PAIRING";
 Def_ExtDev_PairingStates_e m_ExtDevPairingState;
 uint8_t m_ExtDevPairingReqTimer = 0;
+uint8_t m_ExternalDevicePairingStatus = 0;
 
 
 static bool ExtDevParingReq(){
@@ -25,7 +26,7 @@ static bool ExtDevParingReq(){
    char *controlId;
    controlId = CtrlMngrGetDeviceSrn();
 
-   outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"controller_id\":\"%s\",\"number_of_cells\":\"%d\"}\r\n",
+   outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_request\",\"controller_id\":\"%s\",\"number_of_cells\":\"%d\",\"HW\":\"1\",\"FW\":\"1\"}\r\n",
                              controlId,
                              CtrlMngrGetNumberCellsPaired());
 
@@ -57,8 +58,44 @@ void ExtDevPairingProcessOp(){
 
     case EXT_DEVICE_PAIRING_DISABLE:
         m_ExtDevPairingReqTimer = 0;
+        m_ExternalDevicePairingStatus = 0;
 
         break;
+
+    case EXT_DEVICE_PAIRING_BUTTON_PRESSED:
+        ESP_LOGW(EXTDEV_PAIRING_TAG,"EXT Device pairing waiting for pairing command.");
+        m_ExternalDevicePairingStatus |= EXT_DEVICE_PAIRING_BUTTON_PRESSED;
+
+        if (m_ExternalDevicePairingStatus == EXT_DEVICE_PAIRING_STARTED){
+            SetExtDevPairingStatus(EXT_DEVICE_PAIRING_STARTED);
+            break;
+        }
+
+        if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
+            ESP_LOGW(EXTDEV_PAIRING_TAG,"POLL IN interrupt not received.");
+            SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DISABLE);
+        } else {
+            m_ExtDevPairingReqTimer++;
+        }
+        break;
+
+    case EXT_DEVICE_PAIRING_TEST:
+        ESP_LOGW(EXTDEV_PAIRING_TAG,"EXT Device pairing waiting for button pressed. ");
+        m_ExternalDevicePairingStatus |= EXT_DEVICE_PAIRING_TEST;
+
+        if (m_ExternalDevicePairingStatus == EXT_DEVICE_PAIRING_STARTED){
+            SetExtDevPairingStatus(EXT_DEVICE_PAIRING_STARTED);
+            break;
+        }
+
+        if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
+            ESP_LOGW(EXTDEV_PAIRING_TAG,"xdy command not received.");
+            SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DISABLE);
+        } else {
+            m_ExtDevPairingReqTimer++;
+        }
+        break;
+
     case EXT_DEVICE_PAIRING_STARTED:
         ESP_LOGW(EXTDEV_PAIRING_TAG,"EXT Device pairing started.");
         // Send Pairing request to External Device.
@@ -81,6 +118,7 @@ void ExtDevPairingProcessOp(){
 
     case EXT_DEVICE_PAIRING_ACK:
         ESP_LOGW(EXTDEV_PAIRING_TAG,"Received External Pairing Ack. Sending signal POLL_OUT.");
+        vTaskDelay(500/portTICK_PERIOD_MS);
         // Set signal to the next controller. POLL OUT HIGH.
         POLL_OUT_SIGNAL();
         m_ExtDevPairingState = EXT_DEVICE_PAIRING_COMPLETED;
@@ -88,6 +126,7 @@ void ExtDevPairingProcessOp(){
 
     case EXT_DEVICE_PAIRING_COMPLETED:
     default:
+        ESP_LOGW(EXTDEV_PAIRING_TAG,"Pairing for this controller id is completed.%s",CtrlMngrGetDeviceSrn());
         m_ExtDevPairingState = EXT_DEVICE_PAIRING_DISABLE;
         break;
 

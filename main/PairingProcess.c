@@ -74,7 +74,7 @@ void PairingProcessOp(){
 
     case PAIRING_WAITING_REQUEST:
 
-        ESP_LOGI(PAIRING_PROCESS_TAG, "Waiting for Pairing Request from the cell module, timer: %d", m_pairingReqTimer);
+        ESP_LOGD(PAIRING_PROCESS_TAG, "Waiting for Pairing Request from the cell module, timer: %d", m_pairingReqTimer);
         //Set timer for how long should we wait.....
 
 
