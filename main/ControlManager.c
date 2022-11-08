@@ -20,7 +20,7 @@
 
 #define WAKEUPTIMERINSEC            10
 #define WAKEUPTIMER                 WAKEUPTIMERINSEC*1000000 //microseconds
-#define MAX_CELLFAILURE_COUNT_RESET 15
+#define MAX_CELLFAILURE_COUNT_RESET 10
 
 static ControlStatus_t m_ControlStatus;
 static ControllerDeviceInfo_t m_device;
@@ -689,6 +689,7 @@ void ExternalDeviceGetData(){
 
     UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
     m_GetAllCellDataFlag = false;
+    free(xbuffer);
 
 }
 

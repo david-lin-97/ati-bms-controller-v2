@@ -428,6 +428,8 @@ bool SendBroadCastPairResp(uint8_t cellid)
         return false;
     }
 
+    free(xbuffer);
+
     return true;
 }
 
@@ -441,14 +443,17 @@ bool SendBroadCastStartPair(void)
 {
     int outString;
     char *xbuffer;
+    bool ret = true;
 
     outString = asprintf(&xbuffer,"pst\n\r");
     ESP_LOGI(PROCESS_COMMAND_TAG, "SendBroadcastStartPair: pst");
     if ( !UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) )
     {
-        return false;
+        ret = false;
     }
-    return true;
+
+    free(xbuffer);
+    return ret;
 }
 
 static void CommandHelp(void)
@@ -540,6 +545,7 @@ static void CommandListPeers(void)
 
     outString = asprintf(&xbuffer,"lsd\n\r" );
     UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    free(xbuffer);
 }
 
 /*
@@ -675,6 +681,8 @@ void CommandRadioSetRfidAdr(void)
 
     UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
     m_CommandResult = xbuffer;
+
+    free(xbuffer);
 }
 /*
  * Function     : CommandRadioRfidAdrResp
@@ -724,6 +732,8 @@ void CommandRadioConfigAdr(void)
         outstring = asprintf(&xbuffer, "adr %d %d %d\n\r",conveyor, position, frame );
     }
     UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+
+    free(xbuffer);
 }
 
 /*
@@ -773,6 +783,8 @@ static void CommandChannel(void)
     }
 
     UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+
+    free(xbuffer);
 }
 
 static void CommandIdentifyFlash(void)
@@ -865,6 +877,8 @@ static void CommandRequestData(void)
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
     UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+
+    free(xbuffer);
 }
 
 /*
@@ -1227,6 +1241,7 @@ static void CommandStartPair(void)
     if ( GetIntArg(&(param[0]))){
         outstring = asprintf(&xbuffer,"%s\n\r",pst);
         UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+        free(xbuffer);
     }
 
     char *msg = "Pairing Started\r\n";
@@ -1236,6 +1251,7 @@ static void CommandStartPair(void)
     //vTaskDelay(500/portTICK_PERIOD_MS);
     SetPairingStatus( PAIRING_STARTED );
     SetBpuPairingState(BPU_PAIRING_STARTED);
+
 
 }
 
@@ -1359,6 +1375,8 @@ static void CommandReqTotalCells(void)
 
     UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
 
+    free(xbuffer);
+
 }
 
 
@@ -1373,6 +1391,11 @@ static void CommandExternalDevReqData(void)
 {
     char *controllerId;
     int cellid;
+
+    if (GetPairingStatus()!=PAIRING_DISABLE){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Controller is currently in pairing state. Retrieval of cell data not permitted." );
+        return;
+    }
 
     if ( !GetArg(&controllerId) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. Invalid parameter.");
@@ -1451,6 +1474,8 @@ static void CommandExternalDevPairAck(void){
     UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
 
     SetExtDevPairingStatus(EXT_DEVICE_PAIRING_ACK);
+
+    free(xbuffer);
 
 }
 
@@ -1542,6 +1567,7 @@ static void CommandDumpFlashMemory(void)
     {
         asprintf(&xbuffer,"%s -> %d \r",m_NVM_KeyString[i],nvm[i]);
         strcat(temp,xbuffer);
+        free(xbuffer);
     }
 
     asprintf(&m_CommandResult, "%s",temp);
@@ -1697,6 +1723,8 @@ static void CommandFlashRead(void)
 //    memset(m_CommandResult, NULL, 150);
     char *response = "Read Flash\r\n";
     asprintf(&m_CommandResult, "%s\n\r",response);
+
+    free(xbuffer);
 }
 
 
