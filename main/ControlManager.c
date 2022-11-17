@@ -16,11 +16,12 @@
 #include "ControlManager.h"
 #include "Http.h"
 #include "Adc.h"
+#include <cJSON.h>
 
 
 #define WAKEUPTIMERINSEC            10
 #define WAKEUPTIMER                 WAKEUPTIMERINSEC*1000000 //microseconds
-#define MAX_CELLFAILURE_COUNT_RESET 10
+
 
 static ControlStatus_t m_ControlStatus;
 static ControllerDeviceInfo_t m_device;
@@ -28,13 +29,14 @@ static CellData_t m_CellData[REGRISTERED_CELLS_MAX];
 static CellConfigParam_t m_configParam;
 static uint8_t m_deviceSerialNumFlag;
 static bool m_GetAllCellDataFlag;
+static int m_FromCellId;
+static int m_toCellId;
 
 
 //static CheckCellData_e m_CheckCellData;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static char *m_firmwareVer = "0.0.0.1";
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
-static int m_ReqCellId;
 /*
  * Function     : sendControlModToSleep
  * Description  : Puts the control module to deep sleep
@@ -644,9 +646,10 @@ ControllerDeviceInfo_t CtrlMngrGetControlInfo(){
 }
 
 
-void CtrlMngrSetFlagData(int reqCellId){
+void CtrlMngrSetFlagData(int fromCellId, int toCellId){
     m_GetAllCellDataFlag = true;
-    m_ReqCellId = reqCellId;
+    m_FromCellId = fromCellId;
+    m_toCellId = toCellId;
 }
 
 bool CtrlMngrGetFlagData(){
@@ -656,40 +659,58 @@ bool CtrlMngrGetFlagData(){
 
 void ExternalDeviceGetData(){
 
-    CellData_t cellData;
-
+    CellData_t *cellData;
     int outString;
     char *xbuffer;
-    int numberOfCells;
-    char *controller_id;
-    controller_id = CtrlMngrGetDeviceSrn();
+    char *control_id;
+    control_id = CtrlMngrGetDeviceSrn();
     int rssi = -888;
     char *status;
+    cJSON *root, *data, *cell;
+    char *out;
 
-    cellData = CtrlMngrGetCellData(m_ReqCellId);
-    status = (cellData.status) ? "ok" : "err";
+    root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, "controller_id", cJSON_CreateString(control_id));
+    cJSON_AddItemToObject(root, "results", data = cJSON_CreateArray());
 
-    outString = asprintf(&xbuffer,"{\"status\":\"%s\",\"results\":{\"controller_id\":\"%s\",\"cell_id\":\"%02d\",\"cell\":\"%04d\", "
-                                     "\"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", "
-                                     "\"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", "
-                                     "\"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
-                                     status,
-                                     controller_id,
-                                     cellData.cellid,
-                                     cellData.volt,
-                                     cellData.resistance,
-                                     cellData.current,
-                                     cellData.ntcRes,
-                                     cellData.ntcRes_B,
-                                     cellData.NtcResistanceEXT,
-                                     cellData.NtcResistanceEXT_B,
-                                     cellData.cellShuntStatus,
-                                     cellData.cellAlarmStatus,
-                                     rssi);
+    for (int x = m_FromCellId; x <= m_toCellId; x++){
 
-    UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
-    m_GetAllCellDataFlag = false;
+        cellData = CtrlMngrGetCellData2(x);
+        status = (cellData->status) ? "ok" : "err";
+
+        cJSON_AddItemToArray(data, cell = cJSON_CreateObject());
+
+        cJSON_AddItemToObject(cell, "cell_id", cJSON_CreateNumber(cellData->cellid));
+        cJSON_AddItemToObject(cell, "status", cJSON_CreateString(status));
+        cJSON_AddItemToObject(cell, "cell", cJSON_CreateNumber(cellData->volt));
+        cJSON_AddItemToObject(cell, "resistance", cJSON_CreateNumber(cellData->resistance));
+        cJSON_AddItemToObject(cell, "current", cJSON_CreateNumber(cellData->current));
+        cJSON_AddItemToObject(cell, "ntc_res", cJSON_CreateNumber(cellData->ntcRes));
+        cJSON_AddItemToObject(cell, "ntc_res_ext", cJSON_CreateNumber(cellData->NtcResistanceEXT));
+        cJSON_AddItemToObject(cell, "shunt", cJSON_CreateNumber(cellData->shuntStatus));
+        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateNumber(cellData->cellAlarmStatus));
+        cJSON_AddItemToObject(cell, "rssi", cJSON_CreateNumber(rssi));
+
+    }
+
+    out = cJSON_PrintUnformatted(root);
+    outString = asprintf(&xbuffer,"%s\r\n",out);
+
+    ESP_LOGW(CONTROL_MANAGER_TAG,"Transmitting cell data back to external device");
+
+    if (outString == -1) {
+        ESP_LOGE(CONTROL_MANAGER_TAG,"Invalid data. Not allowed to be sent out in the UART TX.");
+    } else {
+        UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+        ESP_LOGW(CONTROL_MANAGER_TAG,"Transmission complete.");
+    }
+
+    cJSON_Delete(root);
+
+    free(out);
     free(xbuffer);
+
+    m_GetAllCellDataFlag = false;
 
 }
 

@@ -16,12 +16,14 @@
 
 #define CELLBUFFERTRANSMITSIZE                   35 // DON'T CHANGE THIS!!! Changing this needs to change in STM32 as well. under main.h line 134
 #define MAX_FAILURE_COUNT                        6
+#define MAX_CELLFAILURE_COUNT_RESET              9
 
 char *m_CommandResult;
 
 //void TransmitPairingReq();
 void ProcessCommandLine(char*  commandLine);
 void CommandCharacter(uint8_t c);
+void CommandCharacterCell(uint8_t c);
 void ProcessCommandInit();
 bool SendBroadCastPairResp(uint8_t cellid);
 bool SendPairingResp(uint8_t cellid);

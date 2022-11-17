@@ -26,7 +26,7 @@ static bool ExtDevParingReq(){
    char *controlId;
    controlId = CtrlMngrGetDeviceSrn();
 
-   outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_request\",\"controller_id\":\"%s\",\"number_of_cells\":\"%d\",\"HW\":\"1\",\"FW\":\"1\"}\r\n",
+   outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_request\",\"controller_id\":\"%s\",\"number_of_cells\":\"%d\",\"HW\":\"3\",\"FW\":\"1\"}\r\n",
                              controlId,
                              CtrlMngrGetNumberCellsPaired());
 
@@ -62,9 +62,9 @@ void ExtDevPairingProcessOp(){
 
         break;
 
-    case EXT_DEVICE_PAIRING_BUTTON_PRESSED:
+    case EXT_DEVICE_PAIRING_SIGNAL_DETECTED:
         ESP_LOGW(EXTDEV_PAIRING_TAG,"EXT Device pairing waiting for pairing command.");
-        m_ExternalDevicePairingStatus |= EXT_DEVICE_PAIRING_BUTTON_PRESSED;
+        m_ExternalDevicePairingStatus |= EXT_DEVICE_PAIRING_SIGNAL_DETECTED;
 
         if (m_ExternalDevicePairingStatus == EXT_DEVICE_PAIRING_STARTED){
             SetExtDevPairingStatus(EXT_DEVICE_PAIRING_STARTED);

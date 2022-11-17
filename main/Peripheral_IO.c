@@ -28,7 +28,7 @@ void CheckForPollInInterrupts(){
 //        printf("GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
 //        ESP_LOGW(PERIPHERAL_IO_TAG,"GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
         ESP_LOGW(PERIPHERAL_IO_TAG,"Interrupt in POLL IN Detected. Start Pairing...");
-        SetExtDevPairingStatus(EXT_DEVICE_PAIRING_BUTTON_PRESSED);
+        SetExtDevPairingStatus(EXT_DEVICE_PAIRING_SIGNAL_DETECTED);
     }
 }
 

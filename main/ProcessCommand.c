@@ -43,6 +43,9 @@ static const char *PROCESS_COMMAND_TAG = "PROC CMD";
 
 static char mCommandLine[COMMAND_LENGTH+1];
 static unsigned mCommandLineIndex;
+
+static char mCommandLineCell[COMMAND_LENGTH+1];
+static unsigned mCommandLineCellIndex;
 static char *mParsePointer;
 //static uint8_t mCommandTableIndex;
 static uint8_t mRequestedCellId;
@@ -374,7 +377,7 @@ static const TCommand commandTable[] = {
 	{ "xrp",    CommandUpdateConfig, "configtype param1 param2"},
 	{ "xup",    CommandExternalDevReqData, "None" },
 	{ "xak",    CommandExternalDevPairAck, "None" },
-	{ "xdy",    CommandExternalDevPair, "None" },
+	{ "xpr",    CommandExternalDevPair, "None" },
 	// Serial command from BPU or and external device
     // Start Engineering commands
 	{ "ecc",    CommandChangeCellId, "<target cell id> <new cell id>" },
@@ -1385,12 +1388,18 @@ static void CommandReqTotalCells(void)
  * Description  : Requesting all cell data from a control module.
  *              : Origin of request can be from, External device (either RS-232 or RS-485) or web service api.
  * Parameters   : param1: Control module serial ID (or MAC address)
+ *                param2: bpu status
+ *                param3: from cell id to retrieve
+ *                param4: to cell id to retrieve.
+ *                NOTE: if param3 and param4 is not present, then we retrieve all cell modules.
  * Returns      : Returns cell data in json format.
  */
 static void CommandExternalDevReqData(void)
 {
     char *controllerId;
-    int cellid;
+    int bpuStatus;
+
+    int fromCellId, toCellId;
 
     if (GetPairingStatus()!=PAIRING_DISABLE){
         ESP_LOGW(PROCESS_COMMAND_TAG, "Controller is currently in pairing state. Retrieval of cell data not permitted." );
@@ -1402,24 +1411,35 @@ static void CommandExternalDevReqData(void)
         return;
     }
 
-    if (!GetIntArg(&(cellid))){
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Incorrect cellid parameter");
-        return;
-    }
-
     if (!checkControllerId(controllerId)){
         return;
     }
 
-    if (cellid > CtrlMngrGetNumberCellsPaired()){
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Requested cell id is beyond the number cells of this controller.");
-        return;
+    if ( !GetIntArg(&(bpuStatus))){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameter. No Bpu Status");
+    }
+
+    if ( !GetIntArg(&(fromCellId)) || !GetIntArg(&(toCellId))) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Retrieving all cell modules in this controller.");
+        fromCellId = 1;
+        toCellId = CtrlMngrGetNumberCellsPaired();
+    } else {
+        if (fromCellId > toCellId){
+            ESP_LOGW(PROCESS_COMMAND_TAG, "toCellId should be greater than fromCellId. fromCellId: %d, toCellId: %d",fromCellId,toCellId );
+            return;
+        }
+
+        if (toCellId > CtrlMngrGetNumberCellsPaired()){
+            ESP_LOGW(PROCESS_COMMAND_TAG, "toCellId is greater than the total number of cells connected to this controller.");
+            return;
+        }
     }
 
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"Retrieving data for controller %s and cell id: %d",controllerId,cellid);
 
-    CtrlMngrSetFlagData(cellid);
+    ESP_LOGW(PROCESS_COMMAND_TAG,"External device retrieving cell data from %d to %d.", fromCellId,toCellId );
+
+    CtrlMngrSetFlagData(fromCellId, toCellId);
 
 //    cellData = CtrlMngrGetCellData2(cellid);
 //    status = (cellData->status) ? "ok" : "err";
@@ -1798,6 +1818,42 @@ void CommandCharacter(uint8_t c)
     if (mCommandLineIndex < COMMAND_LENGTH) {
         mCommandLine[mCommandLineIndex++] = c;
         mCommandLine[mCommandLineIndex] = 0; // Ensure command line is terminated
+    }
+    break;
+  }
+}
+
+/*
+ * Function     : CommandCharacter
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
+void CommandCharacterCell(uint8_t c)
+{
+  switch(c)
+  {
+  case '\n':
+    break;
+
+  case '\r':
+    mCommandLineCell[mCommandLineCellIndex] = 0; // Ensure command line is terminated
+    ProcessCommandLine(mCommandLineCell);
+    mCommandLineCellIndex = 0;
+    break;
+
+  case '\b':
+    if (mCommandLineCellIndex != 0) {
+        mCommandLineCellIndex--;
+        mCommandLineCell[mCommandLineCellIndex] = 0; // Ensure command line is terminated
+    }
+    break;
+
+  default:
+//  ESP_LOGD(PROCESS_COMMAND_TAG, "default cmdline: %s", mCommandLine);
+    if (mCommandLineCellIndex < COMMAND_LENGTH) {
+        mCommandLineCell[mCommandLineCellIndex++] = c;
+        mCommandLineCell[mCommandLineCellIndex] = 0; // Ensure command line is terminated
     }
     break;
   }

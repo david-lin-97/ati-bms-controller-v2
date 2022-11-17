@@ -34,11 +34,7 @@ static void task2(void *arg)
 
 static void task3(void *arg)
 {
-    while (1)
-    {
-        UartPeripheralBpu();
-        vTaskDelay(10/portTICK_PERIOD_MS);
-    }
+    UartEventTask();
 }
 
 static void task4(void *arg)
@@ -107,7 +103,7 @@ void app_main(void)
     xTaskCreate(task4, "control_manager", 1024*4, NULL, 3, NULL);
     xTaskCreate(task5, "http_manager", 1024*4, NULL, 6, NULL);
     xTaskCreate(task6, "adc", 1024*2, NULL, 6, NULL);
-    xTaskCreate(task7, "uart_bpu_tx", 1024*2, NULL, 4, NULL);
+    xTaskCreate(task7, "uart_bpu_tx", 1024*6, NULL, 4, NULL);
     xTaskCreate(task8, "gpio_interrupt", 1024*2, NULL, 5, NULL);
 
     InstallIsrService();

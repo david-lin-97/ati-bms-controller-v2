@@ -33,6 +33,7 @@
 #define RS232_RXD_PIN      (GPIO_NUM_11)
 
 #define BAUDRATE_115200    (115200)
+#define BAUDRATE_57600     (57600)
 #define BAUDRATE_9600      (9600)
 
 // Timeout threshold for UART = number of symbols (~10 tics) with unchanged state on receive pin
@@ -41,7 +42,13 @@
 #define RS485_PACKET_READ_TICS        (100 / portTICK_RATE_MS)
 #define RS232_PACKET_READ_TICS        (200 / portTICK_PERIOD_MS)
 
+#define PATTERN_CHR_NUM    (3)
+
 static const int RX_BUF_SIZE = 1024;
+static const int TX_BUF_SIZE_BPU = 1024;
+
+static QueueHandle_t uart0_queue;
+
 
 static const char *UART_TAG = "UART_TAG";
 //static const char *UART_BPU_TAG = "UART_BPU_TASK2";
@@ -95,7 +102,7 @@ void uartDeviceInit(void) {
             };
 
         // Configure UART parameters
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE, 0, 0, NULL, 0) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE, TX_BUF_SIZE_BPU, 0, NULL, 0) );
         ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
         // Set UART pins
         ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS485_TX_PIN, RS485_RX_PIN, RS485_TXnRX, UART_PIN_NO_CHANGE) );
@@ -111,7 +118,7 @@ void uartDeviceInit(void) {
     else //RS232
     {
         const uart_config_t uart_bpu_config = {
-            .baud_rate = BAUDRATE_9600,
+            .baud_rate = BAUDRATE_57600,
             .data_bits = UART_DATA_8_BITS,
             .parity = UART_PARITY_DISABLE,
             .stop_bits = UART_STOP_BITS_1,
@@ -120,9 +127,15 @@ void uartDeviceInit(void) {
             };
 
 
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE, 0, 0, NULL, 0) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, 20, &uart0_queue, 0) );
         ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
         ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS232_TXD_PIN, RS232_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
+
+        //Set uart pattern detect function.
+        uart_enable_pattern_det_baud_intr(UART_NUM_EXTERNAL_DEVICE, '+', PATTERN_CHR_NUM, 9, 0, 0);
+
+        //Reset the pattern queue length to record at most 20 pattern positions.
+        uart_pattern_queue_reset(UART_NUM_EXTERNAL_DEVICE, 20);
 
         // GPIO Pin to enable RS232 Circuitry
         RS232_ENABLE();
@@ -153,10 +166,10 @@ void UartPeripheralCell()
     for ( int i = 0; i < rxBytes; i++ )
     {
         ESP_LOGD(UART_TAG, "Reading CELL uart read bytes: *ptr -> %c", *ptr);
-        CommandCharacter(*ptr);
+        CommandCharacterCell(*ptr);
         ptr++;
     }
-    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_CELL_MODULES, 1000/portTICK_PERIOD_MS));
+//    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_CELL_MODULES, 1000/portTICK_PERIOD_MS));
     uart_flush(UART_NUM_CELL_MODULES);
 }
 
@@ -186,8 +199,9 @@ void UartPeripheralRadio()
         CommandCharacter(*ptr);
         ptr++;
     }
-    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_RADIO_CHIP, 1000/portTICK_PERIOD_MS));
+//    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_RADIO_CHIP, 1000/portTICK_PERIOD_MS));
     uart_flush(UART_NUM_RADIO_CHIP);
+
 }
 
 /*
@@ -196,15 +210,15 @@ void UartPeripheralRadio()
  * Parameters   :
  * Returns      :
  */
-void UartPeripheralBpu()
+static void UartPeripheralBpu(uint8_t *uartDataBpu, size_t size  )
 {
-    uint8_t uartDataBpu[RX_BUF_SIZE+1];
+//    uint8_t uartDataBpu[RX_BUF_SIZE+1];
     uint8_t *ptr;
     int rxBytes;
 
     rxBytes = m_ControlDeviceInfo.serialType == SERIAL_RS485 ?
-            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, RX_BUF_SIZE, RS485_PACKET_READ_TICS):
-            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, RX_BUF_SIZE, RS232_PACKET_READ_TICS);
+            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, size, RS485_PACKET_READ_TICS):
+            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, RX_BUF_SIZE, portMAX_DELAY);
 
     ptr = uartDataBpu;
 
@@ -218,7 +232,7 @@ void UartPeripheralBpu()
         CommandCharacter(*ptr);
         ptr++;
     }
-    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_EXTERNAL_DEVICE, 1000/portTICK_PERIOD_MS));
+
     uart_flush(UART_NUM_EXTERNAL_DEVICE);
 }
 
@@ -230,24 +244,130 @@ void UartPeripheralBpu()
  */
 bool UartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType_t uartNum){
 
-    char *sentMsg;
+//    char *sentMsg;
     char *error_msg = "Error";
     bool ret;
 
-    sentMsg = (char*)msg;
+//    sentMsg = (char*)msg;
 
-    if ( status == ERROR_TRANSMIT_MSG ){
-        sentMsg = error_msg;
-        size = strlen(sentMsg);
-    }
+//    if ( status == ERROR_TRANSMIT_MSG ){
+//        sentMsg = error_msg;
+//        size = strlen(sentMsg);
+//    }
 
-    if ( uart_write_bytes(uartNum, (uint8_t*)sentMsg, size) != size ){
+    if ( uart_write_bytes(uartNum, (uint8_t*)msg, size) != size ){
         ret = false;
-        ESP_LOGE(UART_TAG, "Failed to send the command in the UART line. Command message: %s",sentMsg);
+        ESP_LOGE(UART_TAG, "Failed to send the command in the UART line. Command message: %s", msg);
     }else{
         ret = true;
     }
+
+    if (uartNum == UART_NUM_EXTERNAL_DEVICE){
+        ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_EXTERNAL_DEVICE, portMAX_DELAY));
+        ESP_ERROR_CHECK(uart_flush_input(UART_NUM_EXTERNAL_DEVICE));
+    }
+
     return ret;
+}
+
+void UartEventTask(){
+
+    ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
+
+    uart_event_t event;
+    size_t buffered_size;
+    uint8_t* dtmp = (uint8_t*) malloc(RX_BUF_SIZE);
+    uint8_t *ptr;
+    int rxBytes;
+
+    while (1)
+    {
+        ESP_LOGI(UART_TAG, "Waiting for event. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
+        //Waiting for UART event.
+        if(xQueueReceive(uart0_queue, (void * )&event, (TickType_t)portMAX_DELAY)) {
+            bzero(dtmp, RX_BUF_SIZE);
+            ESP_LOGI(UART_TAG, "uart[%d] event:", UART_NUM_EXTERNAL_DEVICE);
+            switch(event.type) {
+            //Event of UART receving data
+               /*We'd better handler data event fast, there would be much more data events than
+               other types of events. If we take too much time on data event, the queue might
+               be full.*/
+               case UART_DATA:
+
+//                   ESP_LOGW(UART_TAG, "[UART DATA SIZE]: %d", event.size);
+                   rxBytes = uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, dtmp, event.size, portMAX_DELAY);
+                   ESP_LOGW(UART_TAG, "[UART DATA]: %s", dtmp);
+
+                   ptr = dtmp;
+
+                   for ( int i = 0; i < event.size; i++ )
+                   {
+                       CommandCharacter(*ptr);
+                       ptr++;
+                   }
+
+                   uart_flush(UART_NUM_EXTERNAL_DEVICE);
+
+                   break;
+               //Event of HW FIFO overflow detected
+               case UART_FIFO_OVF:
+                   ESP_LOGE(UART_TAG, "hw fifo overflow");
+                   // If fifo overflow happened, you should consider adding flow control for your application.
+                   // The ISR has already reset the rx FIFO,
+                   // As an example, we directly flush the rx buffer here in order to read more data.
+                   uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
+                   xQueueReset(uart0_queue);
+                   break;
+               //Event of UART ring buffer full
+               case UART_BUFFER_FULL:
+                   ESP_LOGE(UART_TAG, "ring buffer full");
+                   // If buffer full happened, you should consider increasing your buffer size
+                   // As an example, we directly flush the rx buffer here in order to read more data.
+                   uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
+                   xQueueReset(uart0_queue);
+                   break;
+               //Event of UART RX break detected
+               case UART_BREAK:
+                   ESP_LOGE(UART_TAG, "uart rx break. Check ex. Baudrate settings.");
+                   break;
+               //Event of UART parity check error
+               case UART_PARITY_ERR:
+                   ESP_LOGE(UART_TAG, "uart parity error");
+                   break;
+               //Event of UART frame error
+               case UART_FRAME_ERR:
+                   ESP_LOGE(UART_TAG, "uart frame error");
+                   break;
+               //UART_PATTERN_DET
+               case UART_PATTERN_DET:
+                   ESP_LOGE(UART_TAG, "UART PATTERN DETECTED");
+                   uart_get_buffered_data_len(UART_NUM_EXTERNAL_DEVICE, &buffered_size);
+                   int pos = uart_pattern_pop_pos(UART_NUM_EXTERNAL_DEVICE);
+                   ESP_LOGI(UART_TAG, "[UART PATTERN DETECTED] pos: %d, buffered size: %d", pos, buffered_size);
+                   if (pos == -1) {
+                       // There used to be a UART_PATTERN_DET event, but the pattern position queue is full so that it can not
+                       // record the position. We should set a larger queue size.
+                       // As an example, we directly flush the rx buffer here.
+                       uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
+                   } else {
+                       uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, dtmp, pos, 100 / portTICK_PERIOD_MS);
+                       uint8_t pat[PATTERN_CHR_NUM + 1];
+                       memset(pat, 0, sizeof(pat));
+                       uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, pat, PATTERN_CHR_NUM, 100 / portTICK_PERIOD_MS);
+                       ESP_LOGI(UART_TAG, "read data: %s", dtmp);
+                       ESP_LOGI(UART_TAG, "read pat : %s", pat);
+                   }
+                   break;
+               //Others
+               default:
+                   ESP_LOGE(UART_TAG, "UART DEFAULT. uart event type: %d", event.type);
+                   break;
+            }
+        }
+    }
+    free(dtmp);
+    dtmp = NULL;
+    vTaskDelete(NULL);
 }
 
 
