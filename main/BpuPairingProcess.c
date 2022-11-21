@@ -75,7 +75,7 @@ void BpuPairingProcessOp()
         case BPU_PAIRING_WAITING_BROADCAST_REQUEST:
         {
 
-            ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Waiting for Broadcast Pairing Request");
+            ESP_LOGD(BPU_PAIRING_PROCESS_TAG, "Waiting for Broadcast Pairing Request");
 
             if (!m_BpuBroadcastPairReqTimeout--) {
                 ESP_LOGW(BPU_PAIRING_PROCESS_TAG, "Broadcast Pairing Request (BPR) timed-out. Exit BPU pairing process.");

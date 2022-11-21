@@ -45,12 +45,8 @@ void PairingInit(){
  */
 void PairingProcessOp(){
 
-
     CellData_t *cellDataInfo;
 
-//    if ( GetPairingStatus() == PAIRING_STARTED || GetPairingStatus() == PAIRING_WAITING_REQUEST || GetPairingStatus() == PAIRING_REQUESTED  )
-//    {
-//    }
 
     switch ( m_PairingStatus )
     {
@@ -78,7 +74,7 @@ void PairingProcessOp(){
 
     case PAIRING_WAITING_REQUEST:
 
-        ESP_LOGI(PAIRING_PROCESS_TAG, "Waiting for Pairing Request from the cell module, timer: %d", m_pairingReqTimer);
+        ESP_LOGD(PAIRING_PROCESS_TAG, "Waiting for Pairing Request from the cell module, timer: %d", m_pairingReqTimer);
         //Set timer for how long should we wait.....
 
 

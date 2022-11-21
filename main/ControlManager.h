@@ -27,6 +27,7 @@
 #include "BpuPairingProcess.h"
 #include "ProcessCommand.h"
 #include "CellDataProcess.h"
+#include "ExternalPairingProcess.h"
 
 
 #define REGRISTERED_CELLS_MAX                              64
@@ -116,5 +117,8 @@ void SetCellModulesToSleep();
 void CtrlMngrAnalysedCellMod();
 
 ControllerDeviceInfo_t CtrlMngrGetControlInfo();
+void CtrlMngrSetFlagData(int fromCellId, int toCellId);
+bool CtrlMngrGetFlagData();
+void ExternalDeviceGetData();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

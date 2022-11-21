@@ -14,6 +14,7 @@
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
+#include "freertos/queue.h"
 
 
 #define GPIO_nEN_RS485                           GPIO_NUM_0
@@ -24,8 +25,12 @@
 #define GPIO_IO_OUTPUT1                          GPIO_NUM_21
 #define GPIO_IO_INPUT1                           GPIO_NUM_35
 #define GPIO_AUTO_TERN                           GPIO_NUM_36
+#define GPIO_POLL_OUT                            GPIO_NUM_37
+#define GPIO_POLL_IN                             GPIO_NUM_38
+#define GPIO_POLL_IN_SEL                         (1ULL<<GPIO_NUM_38)
 #define GPIO_ESP_GREEN                           GPIO_NUM_46
 #define GPIO_ESP_RED                             GPIO_NUM_45
+
 
 
 #define HIGH                                     1
@@ -59,8 +64,12 @@
 #define ERR_CELL_LOOP_DISABLE()                  gpio_set_level(GPIO_ERR_CELL_LOOP, LOW)
 #define IS_ERR_CELL_LOOP_ENABLE()                gpio_get_level(GPIO_ERR_CELL_LOOP) // RETURNS HIGH if ENABLE
 
+#define POLL_OUT_SIGNAL()                        do { (gpio_set_level(GPIO_POLL_OUT, LOW)); (vTaskDelay(1000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_POLL_OUT, HIGH)); } while(0)
+
 
 void GpioInit();
+void InstallIsrService();
+void CheckForPollInInterrupts();
 
 
 #endif /* MAIN_PERIPHERAL_IO_H_ */
