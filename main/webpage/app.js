@@ -10,6 +10,7 @@ var wifiConnectInterval = null;
 $(document).ready(function(){
 	/*getUpdateStatus();
 	startDHTSensorInterval();*/
+	hideStaticIpLabelDefault();
 	getConnectInfo();
 	$("#connect_wifi").on("click", function(){
 		checkCredentials();
@@ -77,13 +78,17 @@ function connectWifi()
 	// Get the SSID and password
 	selectedSSID = $("#connect_ssid").val();
 	pwd = $("#connect_pass").val();
+	isStaticEnabled = $("#Static_Enabled_id").val();	
+	staticip = $("#static_id").val();
+	netmask = $("#netmask_id").val();
+	gateway = $("#gateway_id").val();
 	
 	$.ajax({
 		url: '/wifiConnect.json',
 		dataType: 'json',
 		method: 'POST',
 		cache: false,
-		headers: {'my-connect-ssid': selectedSSID, 'my-connect-pwd': pwd},
+		headers: {'my-connect-ssid': selectedSSID, 'my-connect-pwd': pwd, 'my-connect-static_ip':staticip, 'my-connect-netmask':netmask, 'my-connect-gateway':gateway },
 		data: {'timestamp': Date.now()}
 	});
 	
@@ -140,6 +145,40 @@ function showPassword()
 }
 
 /**
+ * Shows / Hide the static ip, subnet mask and gateway
+ */
+function showStaticIpLabel(checked)
+{
+		if (checked === true){
+			$("#static_id").fadeIn();
+			$("#netmask_id").fadeIn();
+			$("#gateway_id").fadeIn();
+		} else {
+			$("#static_id").fadeOut();
+			$("#netmask_id").fadeOut();
+			$("#gateway_id").fadeOut();
+		}
+}
+/**
+ * Hide the static ip, subnet mask and gateway by default
+ */
+function hideStaticIpLabelDefault()
+{
+	$("#static_id").fadeOut();
+	$("#netmask_id").fadeOut();
+	$("#gateway_id").fadeOut();		
+}
+
+/**
+ * Static ip address checkbox.
+ */
+function staticIpAddressEnable()
+{
+	var y = document.querySelector('dhcp_enable_checkbox_id') !== null;
+	console.log(y);		
+}
+
+/**
  * Gets the connection information for displaying on the web page.
  */
 function getConnectInfo()
@@ -157,6 +196,10 @@ function getConnectInfo()
 		
 		$("#gateway_label").html("Gateway: ");
 		$("#wifi_connect_gw").text(data["gw"]);
+		
+		$("#controller_id_label").html("Controller Id: ");
+		$("#controller_id").text(data["ci"]);
+		
 		
 		document.getElementById('disconnect_wifi').style.display = 'block';
 	});

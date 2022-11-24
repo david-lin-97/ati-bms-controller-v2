@@ -41,6 +41,10 @@ h4 {
 	display:inline;
 }
 
+#controller_id_label, #controller_id {
+	display:inline;
+}
+
 #ip_address_label, #netmask_label, #gateway_label {
 	display:inline;
 }
@@ -64,6 +68,11 @@ h4 {
 #wifi_connect_gw {
 	color: #1d3557;
 }
+
+#controller_id {
+	color: #1d3557;
+}
+
 
 #disconnect_wifi {
 	display: none;

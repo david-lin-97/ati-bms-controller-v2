@@ -11,7 +11,7 @@
 #include "esp_netif.h"
 
 // WiFi application settings
-#define WIFI_AP_SSID                "SociousAP"         // AP name
+#define WIFI_AP_SSID                "SociusAP"         // AP name
 #define WIFI_AP_PASSWORD            "password"              // AP password
 #define WIFI_AP_CHANNEL             1                   // AP channel
 #define WIFI_AP_SSID_HIDDEN         0                   // AP visibility
@@ -40,7 +40,10 @@ typedef enum wifi_app_message
     WIFI_APP_MSG_CONNECTING_FROM_HTTP_SERVER,
     WIFI_APP_MSG_STA_CONNECTED_GOT_IP,
     WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT,
+    WIFI_APP_MSG_LOAD_SAVED_CREDENTIALS,
     WIFI_APP_MSG_STA_DISCONNECTED,
+    WIFI_APP_MSG_CHECK_WIFI_MODE,
+    WIFI_APP_MSG_START_AP_FROM_USER_STA_DISCONNECT,
 } wifi_app_message_e;
 
 /**
@@ -51,6 +54,15 @@ typedef struct wifi_app_queue_message
 {
     wifi_app_message_e msgID;
 } wifi_app_queue_message_t;
+
+
+typedef struct wifi_static_ip_settings
+{
+    char m_staticIp[IP4ADDR_STRLEN_MAX];
+    char m_staticNetMask[IP4ADDR_STRLEN_MAX];
+    char m_staticGateway[IP4ADDR_STRLEN_MAX];
+
+}wifi_static_ip_settings_t;
 
 /**
  * Sends a message to the queue
@@ -69,6 +81,11 @@ void wifi_app_start(void);
  * Gets the wifi configuration
  */
 wifi_config_t* wifi_app_get_wifi_config(void);
+
+void SetReceivedStaticIp(char *staticIp, char *staticNetMask, char *staticGateway);
+wifi_static_ip_settings_t *wifi_app_get_wifi_static_ip(void);
+void SetStaticIpFlag(bool set);
+bool GetStaticIpFlag();
 
 
 #endif /* MAIN_WIFI_APP_H_ */

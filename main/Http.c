@@ -80,22 +80,27 @@ static void http_server_monitor(void *parameter)
             {
                 case HTTP_MSG_WIFI_CONNECT_INIT:
                     ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_INIT");
-
                     g_wifi_connect_status = HTTP_WIFI_STATUS_CONNECTING;
 
                     break;
 
                 case HTTP_MSG_WIFI_CONNECT_SUCCESS:
                     ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_SUCCESS");
-
                     g_wifi_connect_status = HTTP_WIFI_STATUS_CONNECT_SUCCESS;
 
                     break;
 
                 case HTTP_MSG_WIFI_CONNECT_FAIL:
                     ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_FAIL");
-
                     g_wifi_connect_status = HTTP_WIFI_STATUS_CONNECT_FAILED;
+
+                    break;
+
+                case HTTP_MSG_WIFI_USER_DISCONNECT:
+                    ESP_LOGI(HTTP_TAG, "HTTP_MSG_WIFI_USER_DISCONNECT");
+                    g_wifi_connect_status = HTTP_WIFI_STATUS_DISCONNECTED;
+
+                    wifi_app_send_message(WIFI_APP_MSG_START_AP_FROM_USER_STA_DISCONNECT);
 
                     break;
 
@@ -479,8 +484,11 @@ static esp_err_t http_server_wifi_connect_json_handler(httpd_req_t *req)
 {
     ESP_LOGW(HTTP_TAG, "/wifiConnect.json requested");
 
-    size_t len_ssid = 0, len_pass = 0;
+    size_t len_ssid = 0, len_pass = 0, len_staticIp = 0, len_netMask=0, len_gateway=0;
     char *ssid_str = NULL, *pass_str = NULL;
+    char *staticIp = NULL;
+    char *staticNetMask = NULL;
+    char *staticGateway = NULL;
 
     // Get SSID header
     len_ssid = httpd_req_get_hdr_value_len(req, "my-connect-ssid") + 1;
@@ -489,7 +497,7 @@ static esp_err_t http_server_wifi_connect_json_handler(httpd_req_t *req)
         ssid_str = malloc(len_ssid);
         if (httpd_req_get_hdr_value_str(req, "my-connect-ssid", ssid_str, len_ssid) == ESP_OK)
         {
-            ESP_LOGW(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-ssid: %s", ssid_str);
+            ESP_LOGI(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-ssid: %s", ssid_str);
         }
     }
 
@@ -500,8 +508,57 @@ static esp_err_t http_server_wifi_connect_json_handler(httpd_req_t *req)
         pass_str = malloc(len_pass);
         if (httpd_req_get_hdr_value_str(req, "my-connect-pwd", pass_str, len_pass) == ESP_OK)
         {
-            ESP_LOGW(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-pwd: %s", pass_str);
+            ESP_LOGI(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-pwd: %s", pass_str);
         }
+    }
+
+    // Static IP address enabled.
+    len_staticIp = httpd_req_get_hdr_value_len(req, "my-connect-static_ip") + 1;
+
+    if (len_staticIp > 1){
+        SetStaticIpFlag(true);
+        // Get static ip header
+//        len_staticIp = httpd_req_get_hdr_value_len(req, "my-connect-static_ip") + 1;
+        if (len_staticIp > 1)
+        {
+            staticIp = malloc(len_staticIp);
+            if (httpd_req_get_hdr_value_str(req, "my-connect-static_ip", staticIp, len_staticIp) == ESP_OK)
+            {
+                ESP_LOGI(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-static_ip: %s", staticIp);
+            }
+        }
+
+
+        // Get static netmask header
+        len_netMask = httpd_req_get_hdr_value_len(req, "my-connect-netmask") + 1;
+        if (len_netMask > 1)
+        {
+            staticNetMask = malloc(len_netMask);
+            if (httpd_req_get_hdr_value_str(req, "my-connect-netmask", staticNetMask, len_netMask) == ESP_OK)
+            {
+                ESP_LOGI(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-netmask: %s", staticNetMask);
+            }
+        }
+
+        // Get static gateway header
+        len_gateway = httpd_req_get_hdr_value_len(req, "my-connect-gateway") + 1;
+        if (len_gateway > 1)
+        {
+            staticGateway = malloc(len_gateway);
+            if (httpd_req_get_hdr_value_str(req, "my-connect-gateway", staticGateway, len_gateway) == ESP_OK)
+            {
+                ESP_LOGI(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-gateway: %s", staticGateway);
+            }
+        }
+
+        SetReceivedStaticIp(staticIp, staticNetMask, staticGateway);
+
+        free(staticIp);
+        free(staticNetMask);
+        free(staticGateway);
+    } else {
+        ESP_LOGW(HTTP_TAG,"No data found in the static ip field. DHCP is configured.");
+        SetStaticIpFlag(false);
     }
 
     // Update the Wifi networks configuration and let the wifi application know
@@ -513,6 +570,8 @@ static esp_err_t http_server_wifi_connect_json_handler(httpd_req_t *req)
 
     free(ssid_str);
     free(pass_str);
+
+
 
     return ESP_OK;
 }
@@ -530,6 +589,7 @@ static esp_err_t http_server_wifi_connect_status_json_handler(httpd_req_t *req)
     char statusJSON[100];
 
     sprintf(statusJSON, "{\"wifi_connect_status\":%d}", g_wifi_connect_status);
+    ESP_LOGW(HTTP_TAG,"%s",statusJSON);
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, statusJSON, strlen(statusJSON));
@@ -553,6 +613,8 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
     char netmask[IP4ADDR_STRLEN_MAX];
     char gw[IP4ADDR_STRLEN_MAX];
 
+    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",g_wifi_connect_status);
+
     if (g_wifi_connect_status == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
     {
         wifi_ap_record_t wifi_data;
@@ -565,7 +627,12 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
         esp_ip4addr_ntoa(&ip_info.netmask, netmask, IP4ADDR_STRLEN_MAX);
         esp_ip4addr_ntoa(&ip_info.gw, gw, IP4ADDR_STRLEN_MAX);
 
-        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\"}", ip, netmask, gw, ssid);
+        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"ci\":\"%s\"}", ip, netmask, gw, ssid, CtrlMngrGetDeviceSrn());
+        ESP_LOGW(HTTP_TAG, "%s",ipInfoJSON);
+
+        ESP_LOGW(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");
+        wifi_app_send_message(WIFI_APP_MSG_CHECK_WIFI_MODE);
+
     }
 
     httpd_resp_set_type(req, "application/json");
@@ -636,8 +703,8 @@ static httpd_handle_t start_webserver(void)
     config.lru_purge_enable = true;
 
     // Start the httpd server
-    ESP_LOGW(HTTP_TAG, "Starting server on port: '%d'", config.server_port);
-    ESP_LOGW(HTTP_TAG, "MAC address: %s",CtrlMngrGetDeviceSrn() );
+    ESP_LOGI(HTTP_TAG, "Starting server on port: '%d'", config.server_port);
+    ESP_LOGI(HTTP_TAG, "MAC address: %s",CtrlMngrGetDeviceSrn() );
 
     // Create HTTP server monitor task
     xTaskCreatePinnedToCore(&http_server_monitor, "http_server_monitor", HTTP_SERVER_MONITOR_STACK_SIZE, NULL, HTTP_SERVER_MONITOR_PRIORITY, &task_http_server_monitor, HTTP_SERVER_MONITOR_CORE_ID);
@@ -660,7 +727,7 @@ static httpd_handle_t start_webserver(void)
     config.recv_wait_timeout = 10;
     config.send_wait_timeout = 10;
 
-    ESP_LOGW(HTTP_TAG,
+    ESP_LOGD(HTTP_TAG,
             "http_server_configure: Starting server on port: '%d' with task priority: '%d'",
             config.server_port,
             config.task_priority);
@@ -799,28 +866,7 @@ void http_init(void)
     static httpd_handle_t server = NULL;
     char *pSerial = CtrlMngrGetDeviceSrn();
 
-//    ESP_ERROR_CHECK(esp_netif_init());
-//    ESP_ERROR_CHECK(esp_event_loop_create_default());
-
     strcat(m_DeviceInfo, pSerial);
-
-    /* This helper function configures Wi-Fi or Ethernet, as selected in menuconfig.
-     * Read "Establishing Wi-Fi or Ethernet Connection" section in
-     * examples/protocols/README.md for more information about this function.
-     */
-//    wifi_app_start();
-
-    /* Register event handlers to stop the server when Wi-Fi or Ethernet is disconnected,
-     * and re-start it upon connection.
-     */
-#ifdef CONFIG_ESP_CONNECT_WIFI
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_AP_STAIPASSIGNED, &connect_handler, &server));
-    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_AP_STADISCONNECTED, &disconnect_handler, &server));
-#endif // CONFIG_ESP_CONNECT_WIFI
-#ifdef CONFIG_ESP_CONNECT_ETHERNET
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_GOT_IP, &connect_handler, &server));
-    ESP_ERROR_CHECK(esp_event_handler_register(ETH_EVENT, ETHERNET_EVENT_DISCONNECTED, &disconnect_handler, &server));
-#endif // CONFIG_ESP_CONNECT_ETHERNET
 
     /* Start the server for the first time */
     server = start_webserver();
