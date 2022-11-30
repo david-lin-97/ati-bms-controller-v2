@@ -1435,8 +1435,6 @@ static void CommandExternalDevReqData(void)
         }
     }
 
-
-
     ESP_LOGW(PROCESS_COMMAND_TAG,"External device retrieving cell data from %d to %d.", fromCellId,toCellId );
 
     CtrlMngrSetFlagData(fromCellId, toCellId);

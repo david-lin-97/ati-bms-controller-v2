@@ -16,32 +16,96 @@
 #include "esp_eth.h"
 #include "esp_tls_crypto.h"
 #include <esp_http_server.h>
+#include <Wifi.h>
 
 #include "Http.h"
 #include "ProcessCommand.h"
-#include "Connect.h"
+#include "tasks_common.h"
+
 
 /* A simple example that demonstrates how to create GET and POST
  * handlers for the web server.
  */
 
 #define CELLBUFFERTRANSMITSIZE                   30
+#define HTTPD_401      "401 UNAUTHORIZED"           /*!< HTTP Response 401 */
 
-//uint8_t mac[6];
 char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
-//char *m_DeviceSerialNumber;
-//char m_Serial[13];
+
 
 static const char *HTTP_TAG = "HTTP";
-
-#if CONFIG_ESP_BASIC_AUTH
+// Wifi connect status
+static int g_wifi_connect_status = NONE;
+// Queue handle used to manipulate the main queue of events
+static QueueHandle_t http_server_monitor_queue_handle;
+// HTTP server monitor task handle
+static TaskHandle_t task_http_server_monitor = NULL;
 
 typedef struct {
     char    *username;
     char    *password;
 } basic_auth_info_t;
 
-#define HTTPD_401      "401 UNAUTHORIZED"           /*!< HTTP Response 401 */
+// Embedded files: JQuery, index.html, app.css, app.js and favicon.ico files
+extern const uint8_t jquery_3_3_1_min_js_start[]    asm("_binary_jquery_3_3_1_min_js_start");
+extern const uint8_t jquery_3_3_1_min_js_end[]      asm("_binary_jquery_3_3_1_min_js_end");
+extern const uint8_t index_html_start[]             asm("_binary_index_html_start");
+extern const uint8_t index_html_end[]               asm("_binary_index_html_end");
+extern const uint8_t app_css_start[]                asm("_binary_app_css_start");
+extern const uint8_t app_css_end[]                  asm("_binary_app_css_end");
+extern const uint8_t app_js_start[]                 asm("_binary_app_js_start");
+extern const uint8_t app_js_end[]                   asm("_binary_app_js_end");
+//extern const uint8_t favicon_ico_start[]            asm("_binary_favicon_ico_start");
+//extern const uint8_t favicon_ico_end[]              asm("_binary_favicon_ico_end");
+
+
+/**
+ * HTTP server monitor task used to track events of the HTTP server
+ * @param pvParameters parameter which can be passed to the task.
+ */
+static void http_server_monitor(void *parameter)
+{
+    http_server_queue_message_t msg;
+
+    for (;;)
+    {
+        if (xQueueReceive(http_server_monitor_queue_handle, &msg, portMAX_DELAY))
+        {
+            switch (msg.msgID)
+            {
+                case HTTP_MSG_WIFI_CONNECT_INIT:
+                    ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_INIT");
+                    g_wifi_connect_status = HTTP_WIFI_STATUS_CONNECTING;
+
+                    break;
+
+                case HTTP_MSG_WIFI_CONNECT_SUCCESS:
+                    ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_SUCCESS");
+                    g_wifi_connect_status = HTTP_WIFI_STATUS_CONNECT_SUCCESS;
+
+                    break;
+
+                case HTTP_MSG_WIFI_CONNECT_FAIL:
+                    ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_FAIL");
+                    g_wifi_connect_status = HTTP_WIFI_STATUS_CONNECT_FAILED;
+
+                    break;
+
+                case HTTP_MSG_WIFI_USER_DISCONNECT:
+                    ESP_LOGI(HTTP_TAG, "HTTP_MSG_WIFI_USER_DISCONNECT");
+                    g_wifi_connect_status = HTTP_WIFI_STATUS_DISCONNECTED;
+
+                    wifi_app_send_message(WIFI_APP_MSG_START_AP_FROM_USER_STA_DISCONNECT);
+
+                    break;
+
+                default:
+                    break;
+            }
+        }
+    }
+}
+
 
 static char *http_auth_basic(const char *username, const char *password)
 {
@@ -73,7 +137,7 @@ static esp_err_t checkAuthentication(httpd_req_t *req){
     char*  buf;
     size_t buf_len;
     basic_auth_info_t *basic_auth_info = req->user_ctx;
-    ESP_LOGI(HTTP_TAG, "Check Authorization:");
+    ESP_LOGW(HTTP_TAG, "Check Authorization:");
 
     buf_len = httpd_req_get_hdr_value_len(req, "Authorization") + 1;
     if (buf_len > 1) {
@@ -84,7 +148,7 @@ static esp_err_t checkAuthentication(httpd_req_t *req){
         }
 
         if (httpd_req_get_hdr_value_str(req, "Authorization", buf, buf_len) == ESP_OK) {
-            ESP_LOGI(HTTP_TAG, "Received Authorization: %s", buf);
+            ESP_LOGW(HTTP_TAG, "Received Authorization: %s", buf);
         } else {
             ESP_LOGE(HTTP_TAG, "No auth value received");
         }
@@ -107,7 +171,7 @@ static esp_err_t checkAuthentication(httpd_req_t *req){
             free(auth_credentials);
             return ESP_FAIL;
         } else {
-            ESP_LOGI(HTTP_TAG, "Authenticated!");
+            ESP_LOGW(HTTP_TAG, "Authenticated!");
             httpd_resp_set_status(req, HTTPD_200);
             httpd_resp_set_type(req, "application/json");
             httpd_resp_set_hdr(req, "Connection", "keep-alive");
@@ -137,13 +201,13 @@ static esp_err_t post_handler(httpd_req_t *req)
         char *commandLine;
 
         buf_len = httpd_req_get_url_query_len(req) + 1;
-        ESP_LOGI(HTTP_TAG, "Query length => %d", buf_len);
+        ESP_LOGW(HTTP_TAG, "Query length => %d", buf_len);
 
         if (buf_len > 1) {
             querybuf = malloc(buf_len);
             if (httpd_req_get_url_query_str(req, querybuf, buf_len) == ESP_OK)
             {
-                ESP_LOGI(HTTP_TAG, "Found URL query => %s", querybuf);
+                ESP_LOGW(HTTP_TAG, "Found URL query => %s", querybuf);
                 char command[4];
                 char param1[16];
                 char param2[16];
@@ -152,38 +216,38 @@ static esp_err_t post_handler(httpd_req_t *req)
                 /* Get value of expected key from query string */
                 if (httpd_query_key_value(querybuf, "command", command, sizeof(command)) == ESP_OK)
                 {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter: command = %s", command);
+                    ESP_LOGW(HTTP_TAG, "Found URL query parameter: command = %s", command);
                 }
                 if (httpd_query_key_value(querybuf, "param1", param1, sizeof(param1)) == ESP_OK)
                 {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 1 = %s", param1);
+                    ESP_LOGW(HTTP_TAG, "Found URL query parameter 1 = %s", param1);
                 } else {
                     param1[0] = NULL;
                 }
                 if (httpd_query_key_value(querybuf, "param2", param2, sizeof(param2)) == ESP_OK)
                 {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 2 = %s", param2);
+                    ESP_LOGW(HTTP_TAG, "Found URL query parameter 2 = %s", param2);
                 } else {
                     param2[0] = NULL;
                 }
                 if (httpd_query_key_value(querybuf, "param3", param3, sizeof(param3)) == ESP_OK)
                 {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 3 = %s", param3);
+                    ESP_LOGW(HTTP_TAG, "Found URL query parameter 3 = %s", param3);
                 } else {
                     param3[0] = NULL;
                 }
                 if (httpd_query_key_value(querybuf, "param4", param4, sizeof(param4)) == ESP_OK)
                 {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 4 = %s", param4);
+                    ESP_LOGW(HTTP_TAG, "Found URL query parameter 4 = %s", param4);
                 } else {
                     param4[0] = NULL;
                 }
 
                 int count = asprintf(&commandLine,"%s %s %s %s %s \r\n", command, param1, param2, param3, param4);
-                ESP_LOGI(HTTP_TAG, "CommandLine = %s", commandLine);
-                ESP_LOGI(HTTP_TAG, "count = %d", count);
+                ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
+                ESP_LOGW(HTTP_TAG, "count = %d", count);
                 ProcessCommandLine(commandLine);
-                ESP_LOGI(HTTP_TAG, "Command Result = %s", m_CommandResult);
+                ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
                 httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));
             }
             free(querybuf);
@@ -235,25 +299,25 @@ static esp_err_t get_cell_handler(httpd_req_t *req)
         //memset(response, 0, CELLBUFFERTRANSMITSIZE);
 
         buf_len = httpd_req_get_url_query_len(req) + 1;
-        ESP_LOGI(HTTP_TAG, "Query length => %d", buf_len);
+        ESP_LOGW(HTTP_TAG, "Query length => %d", buf_len);
 
         if (buf_len > 1) {
             querybuf = malloc(buf_len);
             if (httpd_req_get_url_query_str(req, querybuf, buf_len) == ESP_OK)
             {
-                ESP_LOGI(HTTP_TAG, "Found URL query => %s", querybuf);
+                ESP_LOGW(HTTP_TAG, "Found URL query => %s", querybuf);
                 /* Get value of expected key from query string */
                 if (httpd_query_key_value(querybuf, "id", cellId, sizeof(cellId)) == ESP_OK)
                 {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter: cellId = %s", cellId);
+                    ESP_LOGW(HTTP_TAG, "Found URL query parameter: cellId = %s", cellId);
                     char *command = "rcd";
                     int count = snprintf(commandLine, CELLBUFFERTRANSMITSIZE, "%s %s\r\n", command, cellId);
-                    ESP_LOGI(HTTP_TAG, "CommandLine = %s", commandLine);
+                    ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
                     ProcessCommandLine(commandLine);
-                    ESP_LOGI(HTTP_TAG, "Command Result = %s", m_CommandResult);
+                    ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
                     httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));
                 } else {
-                    //ESP_LOGI(HTTP_TAG, "Command Result = %s", m_CommandResult);
+                    //ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
                     httpd_resp_send(req, "No cell id provided", 21);
                     return ESP_FAIL;
                 }
@@ -298,9 +362,9 @@ static esp_err_t post_file_handler(httpd_req_t *req)
             remaining -= ret;
 
             /* Log data received */
-            ESP_LOGI(HTTP_TAG, "=========== RECEIVED DATA ==========");
-            ESP_LOGI(HTTP_TAG, "%.*s", ret, buf);
-            ESP_LOGI(HTTP_TAG, "====================================");
+            ESP_LOGW(HTTP_TAG, "=========== RECEIVED DATA ==========");
+            ESP_LOGW(HTTP_TAG, "%.*s", ret, buf);
+            ESP_LOGW(HTTP_TAG, "====================================");
         }
         // End response
         //httpd_resp_send_chunk(req, NULL, 0);
@@ -345,6 +409,246 @@ esp_err_t http_404_error_handler(httpd_req_t *req, httpd_err_code_t err)
     return ESP_FAIL;
 }
 
+/**
+ * Jquery get handler is requested when accessing the web page.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_jquery_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "Jquery requested");
+
+    httpd_resp_set_type(req, "application/javascript");
+    httpd_resp_send(req, (const char *)jquery_3_3_1_min_js_start, jquery_3_3_1_min_js_end - jquery_3_3_1_min_js_start);
+
+    return ESP_OK;
+}
+
+/**
+ * Sends the index.html page.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_index_html_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "index.html requested");
+
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_send(req, (const char *)index_html_start, index_html_end - index_html_start);
+
+    return ESP_OK;
+}
+
+/**
+ * app.css get handler is requested when accessing the web page.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_app_css_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "app.css requested");
+
+    httpd_resp_set_type(req, "text/css");
+    httpd_resp_send(req, (const char *)app_css_start, app_css_end - app_css_start);
+
+    return ESP_OK;
+}
+
+/**
+ * app.js get handler is requested when accessing the web page.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_app_js_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "app.js requested");
+
+    httpd_resp_set_type(req, "application/javascript");
+    httpd_resp_send(req, (const char *)app_js_start, app_js_end - app_js_start);
+
+    return ESP_OK;
+}
+
+/**
+ * wifiConnect.json handler is invoked after the connect button is pressed
+ * and handles receiving the SSID and password entered by the user
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_wifi_connect_json_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "/wifiConnect.json requested");
+
+    size_t len_ssid = 0, len_pass = 0, len_staticIp = 0, len_netMask=0, len_gateway=0;
+    char *ssid_str = NULL, *pass_str = NULL;
+    char *staticIp = NULL;
+    char *staticNetMask = NULL;
+    char *staticGateway = NULL;
+
+    // Get SSID header
+    len_ssid = httpd_req_get_hdr_value_len(req, "my-connect-ssid") + 1;
+    if (len_ssid > 1)
+    {
+        ssid_str = malloc(len_ssid);
+        if (httpd_req_get_hdr_value_str(req, "my-connect-ssid", ssid_str, len_ssid) == ESP_OK)
+        {
+            ESP_LOGI(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-ssid: %s", ssid_str);
+        }
+    }
+
+    // Get Password header
+    len_pass = httpd_req_get_hdr_value_len(req, "my-connect-pwd") + 1;
+    if (len_pass > 1)
+    {
+        pass_str = malloc(len_pass);
+        if (httpd_req_get_hdr_value_str(req, "my-connect-pwd", pass_str, len_pass) == ESP_OK)
+        {
+            ESP_LOGI(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-pwd: %s", pass_str);
+        }
+    }
+
+    // Static IP address enabled.
+    len_staticIp = httpd_req_get_hdr_value_len(req, "my-connect-static_ip") + 1;
+
+    if (len_staticIp > 1){
+        SetStaticIpFlag(true);
+        // Get static ip header
+//        len_staticIp = httpd_req_get_hdr_value_len(req, "my-connect-static_ip") + 1;
+        if (len_staticIp > 1)
+        {
+            staticIp = malloc(len_staticIp);
+            if (httpd_req_get_hdr_value_str(req, "my-connect-static_ip", staticIp, len_staticIp) == ESP_OK)
+            {
+                ESP_LOGI(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-static_ip: %s", staticIp);
+            }
+        }
+
+
+        // Get static netmask header
+        len_netMask = httpd_req_get_hdr_value_len(req, "my-connect-netmask") + 1;
+        if (len_netMask > 1)
+        {
+            staticNetMask = malloc(len_netMask);
+            if (httpd_req_get_hdr_value_str(req, "my-connect-netmask", staticNetMask, len_netMask) == ESP_OK)
+            {
+                ESP_LOGI(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-netmask: %s", staticNetMask);
+            }
+        }
+
+        // Get static gateway header
+        len_gateway = httpd_req_get_hdr_value_len(req, "my-connect-gateway") + 1;
+        if (len_gateway > 1)
+        {
+            staticGateway = malloc(len_gateway);
+            if (httpd_req_get_hdr_value_str(req, "my-connect-gateway", staticGateway, len_gateway) == ESP_OK)
+            {
+                ESP_LOGI(HTTP_TAG, "http_server_wifi_connect_json_handler: Found header => my-connect-gateway: %s", staticGateway);
+            }
+        }
+
+        SetReceivedStaticIp(staticIp, staticNetMask, staticGateway);
+
+        free(staticIp);
+        free(staticNetMask);
+        free(staticGateway);
+    } else {
+        ESP_LOGW(HTTP_TAG,"No data found in the static ip field. DHCP is configured.");
+        SetStaticIpFlag(false);
+    }
+
+    // Update the Wifi networks configuration and let the wifi application know
+    wifi_config_t* wifi_config = wifi_app_get_wifi_config();
+    memset(wifi_config, 0x00, sizeof(wifi_config_t));
+    memcpy(wifi_config->sta.ssid, ssid_str, len_ssid);
+    memcpy(wifi_config->sta.password, pass_str, len_pass);
+    wifi_app_send_message(WIFI_APP_MSG_CONNECTING_FROM_HTTP_SERVER);
+
+    free(ssid_str);
+    free(pass_str);
+
+    return ESP_OK;
+}
+
+
+/**
+ * wifiConnectStatus handler updates the connection status for the web page.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_wifi_connect_status_json_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "/wifiConnectStatus requested");
+
+    char statusJSON[100];
+
+    sprintf(statusJSON, "{\"wifi_connect_status\":%d}", g_wifi_connect_status);
+    ESP_LOGW(HTTP_TAG,"%s",statusJSON);
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, statusJSON, strlen(statusJSON));
+
+    return ESP_OK;
+}
+
+/**
+ * wifiConnectInfo.json handler updates the web page with connection information.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "/wifiConnectInfo.json requested");
+
+    char ipInfoJSON[200];
+    memset(ipInfoJSON, 0, sizeof(ipInfoJSON));
+
+    char ip[IP4ADDR_STRLEN_MAX];
+    char netmask[IP4ADDR_STRLEN_MAX];
+    char gw[IP4ADDR_STRLEN_MAX];
+
+    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",g_wifi_connect_status);
+
+    if (g_wifi_connect_status == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
+    {
+        wifi_ap_record_t wifi_data;
+        ESP_ERROR_CHECK(esp_wifi_sta_get_ap_info(&wifi_data));
+        char *ssid = (char*)wifi_data.ssid;
+
+        esp_netif_ip_info_t ip_info;
+        ESP_ERROR_CHECK(esp_netif_get_ip_info(esp_netif_sta, &ip_info));
+        esp_ip4addr_ntoa(&ip_info.ip, ip, IP4ADDR_STRLEN_MAX);
+        esp_ip4addr_ntoa(&ip_info.netmask, netmask, IP4ADDR_STRLEN_MAX);
+        esp_ip4addr_ntoa(&ip_info.gw, gw, IP4ADDR_STRLEN_MAX);
+
+        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"ci\":\"%s\"}", ip, netmask, gw, ssid, CtrlMngrGetDeviceSrn());
+        ESP_LOGW(HTTP_TAG, "%s",ipInfoJSON);
+
+        ESP_LOGW(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");
+        wifi_app_send_message(WIFI_APP_MSG_CHECK_WIFI_MODE);
+
+    }
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, ipInfoJSON, strlen(ipInfoJSON));
+
+    return ESP_OK;
+}
+
+/**
+ * wifiDisconnect.json handler responds by sending a message to the Wifi application to disconnect.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_wifi_disconnect_json_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "wifiDisconect.json requested");
+
+    wifi_app_send_message(WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT);
+
+    return ESP_OK;
+}
+
+
 static void httpd_register_basic_auth(httpd_handle_t server)
 {
     basic_auth_info_t *basic_auth_info = calloc(1, sizeof(basic_auth_info_t));
@@ -364,73 +668,135 @@ static void httpd_register_basic_auth(httpd_handle_t server)
         //httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, http_404_error_handler);
     }
 }
-#endif
-
-/* An HTTP GET handler */
-static esp_err_t get_handler(httpd_req_t *req)
-{
-    /* Send response with body set as the
-     * string passed in user context*/
-    const char *resp_str = (const char*) req->user_ctx;
-    httpd_resp_send(req, resp_str, HTTPD_RESP_USE_STRLEN);
-    return ESP_OK;
-}
-
-static const httpd_uri_t get = {
-    .uri       = "/",
-    .method    = HTTP_GET,
-    .handler   = get_handler,
-    .user_ctx  = "Socius Technology - BCM V4"
-};
 
 static httpd_handle_t start_webserver(void)
 {
-    httpd_handle_t server = NULL;
+    httpd_handle_t http_server_handle = NULL;
+
+    // Generate the default configuration
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.lru_purge_enable = true;
 
     // Start the httpd server
     ESP_LOGI(HTTP_TAG, "Starting server on port: '%d'", config.server_port);
     ESP_LOGI(HTTP_TAG, "MAC address: %s",CtrlMngrGetDeviceSrn() );
-    if (httpd_start(&server, &config) == ESP_OK) {
+
+    // Create HTTP server monitor task
+    xTaskCreatePinnedToCore(&http_server_monitor, "http_server_monitor", HTTP_SERVER_MONITOR_STACK_SIZE, NULL, HTTP_SERVER_MONITOR_PRIORITY, &task_http_server_monitor, HTTP_SERVER_MONITOR_CORE_ID);
+
+    // Create the message queue
+    http_server_monitor_queue_handle = xQueueCreate(3, sizeof(http_server_queue_message_t));
+
+    config.core_id = HTTP_SERVER_TASK_CORE_ID;
+
+    // Adjust the default priority to 1 less than the wifi application task
+    config.task_priority = HTTP_SERVER_TASK_PRIORITY;
+
+    // Bump up the stack size (default is 4096)
+    config.stack_size = HTTP_SERVER_TASK_STACK_SIZE;
+
+    // Increase uri handlers
+    config.max_uri_handlers = 20;
+
+    // Increase the timeout limits
+    config.recv_wait_timeout = 10;
+    config.send_wait_timeout = 10;
+
+    ESP_LOGD(HTTP_TAG,
+            "http_server_configure: Starting server on port: '%d' with task priority: '%d'",
+            config.server_port,
+            config.task_priority);
+
+
+    if (httpd_start(&http_server_handle, &config) == ESP_OK) {
         // Set URI handlers
-        ESP_LOGI(HTTP_TAG, "Registering URI handler");
-        httpd_register_uri_handler(server, &get);
-        #if CONFIG_ESP_BASIC_AUTH
-        httpd_register_basic_auth(server);
-        #endif
-        return server;
+//        ESP_LOGW(HTTP_TAG, "Registering URI handler");
+//        httpd_register_uri_handler(http_server_handle, &get);
+
+
+
+        // register query handler
+        httpd_uri_t jquery_js = {
+                .uri = "/jquery-3.3.1.min.js",
+                .method = HTTP_GET,
+                .handler = http_server_jquery_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &jquery_js);
+
+        // register index.html handler
+        httpd_uri_t index_html = {
+                .uri = "/",
+                .method = HTTP_GET,
+                .handler = http_server_index_html_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &index_html);
+
+        // register app.css handler
+        httpd_uri_t app_css = {
+                .uri = "/app.css",
+                .method = HTTP_GET,
+                .handler = http_server_app_css_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &app_css);
+
+        // register app.js handler
+        httpd_uri_t app_js = {
+                .uri = "/app.js",
+                .method = HTTP_GET,
+                .handler = http_server_app_js_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &app_js);
+
+
+
+        // register wifiConnect.json handler
+        httpd_uri_t wifi_connect_json = {
+                .uri = "/wifiConnect",
+                .method = HTTP_POST,
+                .handler = http_server_wifi_connect_json_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &wifi_connect_json);
+
+
+        // register wifiConnectStatus.json handler
+        httpd_uri_t wifi_connect_status_json = {
+                .uri = "/wifiConnectStatus",
+                .method = HTTP_POST,
+                .handler = http_server_wifi_connect_status_json_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &wifi_connect_status_json);
+
+        // register wifiConnectInfo.json handler
+        httpd_uri_t wifi_connect_info_json = {
+                .uri = "/wifiConnectInfo",
+                .method = HTTP_GET,
+                .handler = http_server_get_wifi_connect_info_json_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &wifi_connect_info_json);
+
+        // register wifiDisconnect.json handler
+        httpd_uri_t wifi_disconnect_json = {
+                .uri = "/wifiDisconnect",
+                .method = HTTP_DELETE,
+                .handler = http_server_wifi_disconnect_json_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &wifi_disconnect_json);
+
+        httpd_register_basic_auth(http_server_handle);
+
+        return http_server_handle;
     }
 
-    ESP_LOGI(HTTP_TAG, "Error starting server!");
+    ESP_LOGW(HTTP_TAG, "Error starting http_server_handle!");
     return NULL;
-}
-
-static void stop_webserver(httpd_handle_t server)
-{
-    // Stop the httpd server
-    httpd_stop(server);
-}
-
-static void disconnect_handler(void* arg, esp_event_base_t event_base,
-                               int32_t event_id, void* event_data)
-{
-    httpd_handle_t* server = (httpd_handle_t*) arg;
-    if (*server) {
-        ESP_LOGI(HTTP_TAG, "Stopping webserver");
-        stop_webserver(*server);
-        *server = NULL;
-    }
-}
-
-static void connect_handler(void* arg, esp_event_base_t event_base,
-                            int32_t event_id, void* event_data)
-{
-    httpd_handle_t* server = (httpd_handle_t*) arg;
-    if (*server == NULL) {
-        ESP_LOGI(HTTP_TAG, "Starting webserver");
-        *server = start_webserver();
-    }
 }
 
 
@@ -439,31 +805,17 @@ void http_init(void)
     static httpd_handle_t server = NULL;
     char *pSerial = CtrlMngrGetDeviceSrn();
 
-    ESP_ERROR_CHECK(esp_netif_init());
-    ESP_ERROR_CHECK(esp_event_loop_create_default());
-
     strcat(m_DeviceInfo, pSerial);
-
-    /* This helper function configures Wi-Fi or Ethernet, as selected in menuconfig.
-     * Read "Establishing Wi-Fi or Ethernet Connection" section in
-     * examples/protocols/README.md for more information about this function.
-     */
-    ESP_ERROR_CHECK(connect());
-
-    /* Register event handlers to stop the server when Wi-Fi or Ethernet is disconnected,
-     * and re-start it upon connection.
-     */
-#ifdef CONFIG_ESP_CONNECT_WIFI
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &connect_handler, &server));
-    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, &disconnect_handler, &server));
-#endif // CONFIG_ESP_CONNECT_WIFI
-#ifdef CONFIG_ESP_CONNECT_ETHERNET
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_GOT_IP, &connect_handler, &server));
-    ESP_ERROR_CHECK(esp_event_handler_register(ETH_EVENT, ETHERNET_EVENT_DISCONNECTED, &disconnect_handler, &server));
-#endif // CONFIG_ESP_CONNECT_ETHERNET
 
     /* Start the server for the first time */
     server = start_webserver();
+}
+
+BaseType_t http_server_monitor_send_message(http_server_message_e msgID)
+{
+    http_server_queue_message_t msg;
+    msg.msgID = msgID;
+    return xQueueSend(http_server_monitor_queue_handle, &msg, portMAX_DELAY);
 }
 
 

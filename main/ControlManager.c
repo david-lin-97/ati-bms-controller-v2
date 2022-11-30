@@ -17,6 +17,7 @@
 #include "Http.h"
 #include "Adc.h"
 #include <cJSON.h>
+#include <Wifi.h>
 
 
 #define WAKEUPTIMERINSEC            10
@@ -249,6 +250,7 @@ static void loadFlashMemory()
     m_device.in1Config                    = temp[NVM_IO_INPUT1_CONFIG];
     m_device.out1Config                   = temp[NVM_IO_OUTPUT1_CONFIG];
     m_device.out2Config                   = temp[NVM_IO_OUTPUT2_CONFIG];
+    SetStaticIpFlag(temp[NVM_STATIC_IP_SETTING_FLAG]);
 
 }
 
