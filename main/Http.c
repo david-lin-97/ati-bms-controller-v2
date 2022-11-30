@@ -16,12 +16,11 @@
 #include "esp_eth.h"
 #include "esp_tls_crypto.h"
 #include <esp_http_server.h>
+#include <Wifi.h>
 
 #include "Http.h"
 #include "ProcessCommand.h"
-#include "wifi_app.h"
 #include "tasks_common.h"
-//#include "Connect.h"
 
 
 /* A simple example that demonstrates how to create GET and POST
@@ -31,10 +30,8 @@
 #define CELLBUFFERTRANSMITSIZE                   30
 #define HTTPD_401      "401 UNAUTHORIZED"           /*!< HTTP Response 401 */
 
-//uint8_t mac[6];
 char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
-//char *m_DeviceSerialNumber;
-//char m_Serial[13];
+
 
 static const char *HTTP_TAG = "HTTP";
 // Wifi connect status
@@ -43,8 +40,6 @@ static int g_wifi_connect_status = NONE;
 static QueueHandle_t http_server_monitor_queue_handle;
 // HTTP server monitor task handle
 static TaskHandle_t task_http_server_monitor = NULL;
-
-#if CONFIG_ESP_BASIC_AUTH
 
 typedef struct {
     char    *username;
@@ -571,8 +566,6 @@ static esp_err_t http_server_wifi_connect_json_handler(httpd_req_t *req)
     free(ssid_str);
     free(pass_str);
 
-
-
     return ESP_OK;
 }
 
@@ -675,24 +668,6 @@ static void httpd_register_basic_auth(httpd_handle_t server)
         //httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, http_404_error_handler);
     }
 }
-#endif
-
-/* An HTTP GET handler */
-static esp_err_t get_handler(httpd_req_t *req)
-{
-    /* Send response with body set as the
-     * string passed in user context*/
-    const char *resp_str = (const char*) req->user_ctx;
-    httpd_resp_send(req, resp_str, HTTPD_RESP_USE_STRLEN);
-    return ESP_OK;
-}
-
-//static const httpd_uri_t get = {
-//    .uri       = "/",
-//    .method    = HTTP_GET,
-//    .handler   = get_handler,
-//    .user_ctx  = "Socius Technology - BCM V4 Test Only"
-//};
 
 static httpd_handle_t start_webserver(void)
 {
@@ -780,7 +755,7 @@ static httpd_handle_t start_webserver(void)
 
         // register wifiConnect.json handler
         httpd_uri_t wifi_connect_json = {
-                .uri = "/wifiConnect.json",
+                .uri = "/wifiConnect",
                 .method = HTTP_POST,
                 .handler = http_server_wifi_connect_json_handler,
                 .user_ctx = NULL
@@ -799,7 +774,7 @@ static httpd_handle_t start_webserver(void)
 
         // register wifiConnectInfo.json handler
         httpd_uri_t wifi_connect_info_json = {
-                .uri = "/wifiConnectInfo.json",
+                .uri = "/wifiConnectInfo",
                 .method = HTTP_GET,
                 .handler = http_server_get_wifi_connect_info_json_handler,
                 .user_ctx = NULL
@@ -808,7 +783,7 @@ static httpd_handle_t start_webserver(void)
 
         // register wifiDisconnect.json handler
         httpd_uri_t wifi_disconnect_json = {
-                .uri = "/wifiDisconnect.json",
+                .uri = "/wifiDisconnect",
                 .method = HTTP_DELETE,
                 .handler = http_server_wifi_disconnect_json_handler,
                 .user_ctx = NULL
@@ -817,47 +792,11 @@ static httpd_handle_t start_webserver(void)
 
         httpd_register_basic_auth(http_server_handle);
 
-
-
         return http_server_handle;
     }
 
     ESP_LOGW(HTTP_TAG, "Error starting http_server_handle!");
     return NULL;
-}
-
-static void stop_webserver(httpd_handle_t server)
-{
-    // Stop the httpd server
-    httpd_stop(server);
-
-    if (task_http_server_monitor)
-    {
-        vTaskDelete(task_http_server_monitor);
-        ESP_LOGW(HTTP_TAG, "http_server_stop: stopping HTTP server monitor");
-        task_http_server_monitor = NULL;
-    }
-}
-
-static void disconnect_handler(void* arg, esp_event_base_t event_base,
-                               int32_t event_id, void* event_data)
-{
-    httpd_handle_t* server = (httpd_handle_t*) arg;
-    if (*server) {
-        ESP_LOGW(HTTP_TAG, "Stopping webserver");
-        stop_webserver(*server);
-        *server = NULL;
-    }
-}
-
-static void connect_handler(void* arg, esp_event_base_t event_base,
-                            int32_t event_id, void* event_data)
-{
-    httpd_handle_t* server = (httpd_handle_t*) arg;
-    if (*server == NULL) {
-        ESP_LOGW(HTTP_TAG, "Starting webserver");
-        *server = start_webserver();
-    }
 }
 
 

@@ -5,8 +5,8 @@
  *      Author: Marc.Lozarita
  */
 
-#ifndef MAIN_WIFI_APP_H_
-#define MAIN_WIFI_APP_H_
+#ifndef MAIN_WIFI_H_
+#define MAIN_WIFI_H_
 
 #include "esp_netif.h"
 
@@ -88,4 +88,4 @@ void SetStaticIpFlag(bool set);
 bool GetStaticIpFlag();
 
 
-#endif /* MAIN_WIFI_APP_H_ */
+#endif /* MAIN_WIFI_H_ */

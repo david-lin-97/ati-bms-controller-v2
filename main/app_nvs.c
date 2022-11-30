@@ -8,12 +8,12 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <Wifi.h>
 
 #include "esp_log.h"
 #include "nvs_flash.h"
 
 #include "app_nvs.h"
-#include "wifi_app.h"
 
 // Tag for logging to the monitor
 static const char TAG[] = "wifi_nvs";
@@ -247,47 +247,4 @@ esp_err_t app_nvs_clear_sta_creds(void)
 	printf("app_nvs_clear_sta_creds: returned ESP_OK\n");
 	return ESP_OK;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 

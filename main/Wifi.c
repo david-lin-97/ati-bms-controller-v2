@@ -5,6 +5,8 @@
  *      Author: Marc.Lozarita
  */
 
+#include "Wifi.h"
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
@@ -14,15 +16,12 @@
 #include "esp_wifi.h"
 #include "lwip/netdb.h"
 
-#include "wifi_app.h"
 #include "tasks_common.h"
 #include "Http.h"
 #include "tasks_common.h"
 #include "app_nvs.h"
 #include "ControlManager.h"
 #include "Flash.h"
-
-#define STATIC_IP_ADDRESS_SETTINGS               1
 
 //#define STATIC_IP_ADDR                "192.168.0.174"
 //#define STATIC_NETMASK_ADDR           "255.255.255.0"
@@ -256,7 +255,7 @@ static void wifi_app_default_wifi_init(void)
 /**
  * Configures the WiFi access point settings and assigns the static IP to the SoftAP.
  */
-static void wifi_app_soft_ap_config(wifi_mode_t wifiMode)
+static void wifi_app_soft_ap_config()
 {
     // SoftAP - WiFi access point configuration
     int ssidlen;
@@ -289,7 +288,7 @@ static void wifi_app_soft_ap_config(wifi_mode_t wifiMode)
     ESP_ERROR_CHECK(esp_netif_set_ip_info(esp_netif_ap, &ap_ip_info));          ///> Statically configure the network interface
     ESP_ERROR_CHECK(esp_netif_dhcps_start(esp_netif_ap));                       ///> Start the AP DHCP server (for connecting stations e.g. your mobile device)
 
-    ESP_ERROR_CHECK(esp_wifi_set_mode(wifiMode));                                ///> Setting the mode as Access Point / Station Mode OR Accesspoint only.
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));                                ///> Setting the mode as Access Point / Station Mode OR Accesspoint only.
     ESP_ERROR_CHECK(esp_wifi_set_config(ESP_IF_WIFI_AP, &ap_config));           ///> Set our configuration
     ESP_ERROR_CHECK(esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_AP_BANDWIDTH));     ///> Our default bandwidth 20 MHz
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_STA_POWER_SAVE));                      ///> Power save set to "NONE"
@@ -322,7 +321,7 @@ static void wifi_app_task(void *pvParameters)
     wifi_app_default_wifi_init();
 
     // SoftAP config
-    wifi_app_soft_ap_config(WIFI_MODE_APSTA);
+    wifi_app_soft_ap_config();
 
     // Start WiFi
     ESP_ERROR_CHECK(esp_wifi_start());
@@ -464,7 +463,7 @@ static void wifi_app_task(void *pvParameters)
 
                     if (wifiMode == WIFI_MODE_STA){
                         ESP_LOGW(TAG, "Starting WIFI_MODE_APSTA");
-                        wifi_app_soft_ap_config(WIFI_MODE_APSTA);
+                        wifi_app_soft_ap_config();
                         ESP_ERROR_CHECK(esp_wifi_start());
                     }
 

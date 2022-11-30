@@ -84,7 +84,7 @@ function connectWifi()
 	gateway = $("#gateway_id").val();
 	
 	$.ajax({
-		url: '/wifiConnect.json',
+		url: '/wifiConnect',
 		dataType: 'json',
 		method: 'POST',
 		cache: false,
@@ -183,7 +183,7 @@ function staticIpAddressEnable()
  */
 function getConnectInfo()
 {
-	$.getJSON('/wifiConnectInfo.json', function(data)
+	$.getJSON('/wifiConnectInfo', function(data)
 	{
 		$("#connected_ap_label").html("Connected to: ");
 		$("#connected_ap").text(data["ap"]);
@@ -203,6 +203,8 @@ function getConnectInfo()
 		
 		document.getElementById('disconnect_wifi').style.display = 'block';
 	});
+	
+	
 }
 
 /**
@@ -211,7 +213,7 @@ function getConnectInfo()
 function disconnectWifi()
 {
 	$.ajax({
-		url: '/wifiDisconnect.json',
+		url: '/wifiDisconnect',
 		dataType: 'json',
 		method: 'DELETE',
 		cache: false,
@@ -220,27 +222,3 @@ function disconnectWifi()
 	// Update the web page
 	setTimeout("location.reload(true);", 2000);
 }
-
-
-
-
-
-
-
-
-
-
-    
-
-
-
-
-
-
-
-
-
-
-    
-
-
