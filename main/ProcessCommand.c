@@ -330,7 +330,7 @@ void SendCellToSleep(uint8_t cellid, bool sleepStatus)
     cellData = CtrlMngrGetCellData2(cellid);
 
     ESP_LOGW(PROCESS_COMMAND_TAG, "send sleep cmd to cell id: %d", cellid);
-    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
 
     cellData->cellSleepStatus = true;
     SetOneCellModuleToSleep(true);
@@ -407,7 +407,7 @@ bool SendPairingResp(uint8_t cellid)
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "prp %d\n\r", cellid);
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "SendPairingResp: %s", xbuffer);
-    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
 
     return true;
 
@@ -426,7 +426,7 @@ bool SendBroadCastPairResp(uint8_t cellid)
 
     outString = asprintf(&xbuffer,"brp %d\n\r", cellid );
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandSendPairResponse: %s", xbuffer);
-    if ( !UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) )
+    if ( !UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_RADIO_CHIP) )
     {
         return false;
     }
@@ -450,7 +450,7 @@ bool SendBroadCastStartPair(void)
 
     outString = asprintf(&xbuffer,"pst\n\r");
     ESP_LOGI(PROCESS_COMMAND_TAG, "SendBroadcastStartPair: pst");
-    if ( !UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) )
+    if ( !UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_RADIO_CHIP) )
     {
         ret = false;
     }
@@ -471,7 +471,7 @@ static void CommandHelp(void)
         memset(xbuffer, 0, sizeof(xbuffer)/sizeof(char));
         snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %s %s \n\r",commandTable[i].commandCharacter, ptrStyle, commandTable[i].help );
 
-        UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+        UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
 
         char *msg = "Requested hlp\n\r";
         asprintf(&m_CommandResult,"%s",msg );
@@ -511,7 +511,7 @@ static void CommandReset(void)
             for (int x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++){
                 ESP_LOGW(PROCESS_COMMAND_TAG, "CommandReset cellid %d", x);
                 snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", x );
-                UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+                UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
                 vTaskDelay(2000/portTICK_PERIOD_MS);
             }
         }else{
@@ -522,7 +522,7 @@ static void CommandReset(void)
             asprintf(&m_CommandResult, "%s %d\n\r", msg, param[0] );
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", param[0] );
-            UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
         }
     }
 }
@@ -535,7 +535,7 @@ static void CommandResetRadio(void)
     char *msg = "Requested reset of MSP430";
     asprintf(&m_CommandResult,"%s \n\r", msg );
     char *rst = "rst\r\n";
-    UartTransmitMessage((uint8_t*)rst, 5, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)rst, 5,  UART_NUM_RADIO_CHIP);
 }
 
 static void CommandListPeers(void)
@@ -547,7 +547,7 @@ static void CommandListPeers(void)
     asprintf(&m_CommandResult,"%s \n\r", msg );
 
     outString = asprintf(&xbuffer,"lsd\n\r" );
-    UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_RADIO_CHIP);
     free(xbuffer);
 }
 
@@ -635,7 +635,7 @@ static void CommandDeviceInfo(void)
     asprintf(&m_CommandResult, "%s\n\r",msg);
 
     char *nfo = "nfo\r\n";
-    UartTransmitMessage((uint8_t*)nfo, strlen(nfo), OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)nfo, strlen(nfo),  UART_NUM_RADIO_CHIP);
 }
 
 //TODO: Do we need to return the version via webservice?
@@ -653,7 +653,7 @@ static void CommandVersionInfo(void)
         asprintf(&m_CommandResult,"ati-bms-control-module version: %s \n\r",fwVer);
    }else{
        snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "ver %d\n\r", cellid);
-       UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+       UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
    }
 
 }
@@ -682,7 +682,7 @@ void CommandRadioSetRfidAdr(void)
         outstring = asprintf(&xbuffer,"srn %"PRId64"\n\r",deviceid);
     }
 
-    UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
     m_CommandResult = xbuffer;
 
     free(xbuffer);
@@ -734,7 +734,7 @@ void CommandRadioConfigAdr(void)
         // Setting radio rf address
         outstring = asprintf(&xbuffer, "adr %d %d %d\n\r",conveyor, position, frame );
     }
-    UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
 
     free(xbuffer);
 }
@@ -785,7 +785,7 @@ static void CommandChannel(void)
         outstring = asprintf(&xbuffer,"%s %d %d\n\r",msg, param[0], param[1] );
     }
 
-    UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
 
     free(xbuffer);
 }
@@ -806,7 +806,7 @@ static void CommandIdentifyFlash(void)
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "idt %d %d\n\r", param[0], param[1]);
 
-    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
 
     char *msg = "Identify led command.";
     asprintf(&m_CommandResult,"%s %s\n\r",msg, xbuffer);
@@ -879,7 +879,7 @@ static void CommandRequestData(void)
 
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
-    UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
 
     free(xbuffer);
 }
@@ -1079,42 +1079,42 @@ static void CommandRequestParameter(void)
         {
             ESP_LOGI(PROCESS_COMMAND_TAG, "Updating configuration parameter.");
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d\n\r", y, BMS_CELL_CFG_CELL_VOLT, configParam->maxCellVoltage, configParam->minCellVoltage );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_CRTL_VOLT, configParam->maxCellBalanceThreshold, configParam->minCellBalanceThreshold );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_NTC_RES, configParam->maxNtcRes, configParam->minNtcRes );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_SHNT_RTC, configParam->maxShuntNtc, configParam->minShuntNtc );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_CELL_RES, configParam->maxCellRes, 0 );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_VOLT_HYST, configParam->cellVoltHyst, configParam->cellVoltHyst );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_NTC_HYST, configParam->NtcResHyst, configParam->NtcResHyst );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_LOW_BATT, configParam->sleepVoltageThreshold, configParam->sleepVoltageThreshold );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
         }
@@ -1158,12 +1158,12 @@ static void CommandUpdateConfig(void)
     {
        ESP_LOGE(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory ",configtype);
        outString = asprintf(&bpubuff,"{\"status\":\"err\",\"controller_id\":\"%s\"}\r\n",controllerId);
-       UartTransmitMessage((uint8_t *)bpubuff, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+       UartTransmitMessage((uint8_t *)bpubuff, outString,  UART_NUM_EXTERNAL_DEVICE);
        return;
     }
 
     outString = asprintf(&bpubuff,"{\"status\":\"ok\",\"controller_id\":\"%s\"}\r\n",controllerId);
-    UartTransmitMessage((uint8_t *)bpubuff, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+    UartTransmitMessage((uint8_t *)bpubuff, outString,  UART_NUM_EXTERNAL_DEVICE);
 
     if (configtype == BMS_CONFIG_END){
         configParam = CtrlMngrGetConfigParam();
@@ -1176,42 +1176,42 @@ static void CommandUpdateConfig(void)
         {
             ESP_LOGI(PROCESS_COMMAND_TAG, "Updating configuration parameter.");
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d\n\r", y, BMS_CELL_CFG_CELL_VOLT, configParam->maxCellVoltage, configParam->minCellVoltage );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_CRTL_VOLT, configParam->maxCellBalanceThreshold, configParam->minCellBalanceThreshold );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_NTC_RES, configParam->maxNtcRes, configParam->minNtcRes );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_SHNT_RTC, configParam->maxShuntNtc, configParam->minShuntNtc );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_CELL_RES, configParam->maxCellRes, 0 );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_VOLT_HYST, configParam->cellVoltHyst, configParam->cellVoltHyst );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_NTC_HYST, configParam->NtcResHyst, configParam->NtcResHyst );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_LOW_BATT, configParam->sleepVoltageThreshold, configParam->sleepVoltageThreshold );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(10/portTICK_PERIOD_MS);
         }
@@ -1243,7 +1243,7 @@ static void CommandStartPair(void)
 
     if ( GetIntArg(&(param[0]))){
         outstring = asprintf(&xbuffer,"%s\n\r",pst);
-        UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+        UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
         free(xbuffer);
     }
 
@@ -1376,7 +1376,7 @@ static void CommandReqTotalCells(void)
                           controlId,
                           CtrlMngrGetNumberCellsPaired());
 
-    UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+    UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_EXTERNAL_DEVICE);
 
     free(xbuffer);
 
@@ -1460,7 +1460,7 @@ static void CommandExternalDevReqData(void)
 //                                     cellData->cellAlarmStatus,
 //                                     rssi);
 //
-//    UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+//    UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_EXTERNAL_DEVICE);
 
 }
 
@@ -1489,7 +1489,7 @@ static void CommandExternalDevPairAck(void){
 
     outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_success\",\"controller_id\":\"%s\"}\r\n",
             reqControllerId);
-    UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+    UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_EXTERNAL_DEVICE);
 
     SetExtDevPairingStatus(EXT_DEVICE_PAIRING_ACK);
 
@@ -1527,7 +1527,7 @@ static void CommandChangeCellId(void)
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "ecc %d %d\n\r", currentCellId, newCellId);
 
-    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
 
 }
 
@@ -1610,7 +1610,7 @@ static void CommandEraseCellModuleFlash(void)
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "eef %d \n\r", cellId);
 
-    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
 
 }
 
@@ -1664,7 +1664,7 @@ static void CommandGetCellResRef(void)
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "egf %d\n\r", cellId);
 
-    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
 
 }
 
@@ -1675,7 +1675,7 @@ static void CommandSleepRadioChip(void)
     asprintf(&m_CommandResult, "%s\n\r",msg);
 
     char *rsl = "rsl\r\n";
-    UartTransmitMessage((uint8_t*)rsl, 5, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)rsl, 5,  UART_NUM_RADIO_CHIP);
 
 }
 
@@ -1716,7 +1716,7 @@ static void CommandFlashWrite(void)
     outstring = snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"%s %s %s\n\r",msg, address, data );
 
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRadioDebug: %s",xbuffer);
-    UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
 
 //    memset(m_CommandResult, NULL, 150);
     char *response = "Read Write\r\n";
@@ -1736,7 +1736,7 @@ static void CommandFlashRead(void)
     outstring = asprintf(&xbuffer,"%s %s\n\r", msg, address );
 
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandFlashRead: %s",xbuffer);
-    UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
 
 //    memset(m_CommandResult, NULL, 150);
     char *response = "Read Flash\r\n";
@@ -1906,7 +1906,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
             cellData.bpuStatus,
             cellData.shuntStatus);
 
-    if ( !UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES) )
+    if ( !UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Failed to send command to cell id %d", cellId);
     }

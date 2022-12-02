@@ -102,7 +102,7 @@ void uartDeviceInit(void) {
             };
 
         // Configure UART parameters
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE, TX_BUF_SIZE_BPU, 0, NULL, 0) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, 20, &uart0_queue, 0) );
         ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
         // Set UART pins
         ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS485_TX_PIN, RS485_RX_PIN, RS485_TXnRX, UART_PIN_NO_CHANGE) );
@@ -132,10 +132,10 @@ void uartDeviceInit(void) {
         ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS232_TXD_PIN, RS232_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
 
         //Set uart pattern detect function.
-        uart_enable_pattern_det_baud_intr(UART_NUM_EXTERNAL_DEVICE, '+', PATTERN_CHR_NUM, 9, 0, 0);
+//        uart_enable_pattern_det_baud_intr(UART_NUM_EXTERNAL_DEVICE, '+', PATTERN_CHR_NUM, 9, 0, 0);
 
         //Reset the pattern queue length to record at most 20 pattern positions.
-        uart_pattern_queue_reset(UART_NUM_EXTERNAL_DEVICE, 20);
+//        uart_pattern_queue_reset(UART_NUM_EXTERNAL_DEVICE, 20);
 
         // GPIO Pin to enable RS232 Circuitry
         RS232_ENABLE();
@@ -242,18 +242,9 @@ static void UartPeripheralBpu(uint8_t *uartDataBpu, size_t size  )
  * Parameters   :
  * Returns      :
  */
-bool UartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType_t uartNum){
+bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum){
 
-//    char *sentMsg;
-    char *error_msg = "Error";
     bool ret;
-
-//    sentMsg = (char*)msg;
-
-//    if ( status == ERROR_TRANSMIT_MSG ){
-//        sentMsg = error_msg;
-//        size = strlen(sentMsg);
-//    }
 
     if ( uart_write_bytes(uartNum, (uint8_t*)msg, size) != size ){
         ret = false;
@@ -270,6 +261,12 @@ bool UartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType
     return ret;
 }
 
+/*
+ * Function     : UartEventTask
+ * Description  : Receiving data through a serial line from the External device either RS-232 or RS-485 protocol.
+ * Parameters   : None
+ * Returns      : None
+ */
 void UartEventTask(){
 
     ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
@@ -341,22 +338,24 @@ void UartEventTask(){
                //UART_PATTERN_DET
                case UART_PATTERN_DET:
                    ESP_LOGE(UART_TAG, "UART PATTERN DETECTED");
-                   uart_get_buffered_data_len(UART_NUM_EXTERNAL_DEVICE, &buffered_size);
-                   int pos = uart_pattern_pop_pos(UART_NUM_EXTERNAL_DEVICE);
-                   ESP_LOGI(UART_TAG, "[UART PATTERN DETECTED] pos: %d, buffered size: %d", pos, buffered_size);
-                   if (pos == -1) {
-                       // There used to be a UART_PATTERN_DET event, but the pattern position queue is full so that it can not
-                       // record the position. We should set a larger queue size.
-                       // As an example, we directly flush the rx buffer here.
-                       uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
-                   } else {
-                       uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, dtmp, pos, 100 / portTICK_PERIOD_MS);
-                       uint8_t pat[PATTERN_CHR_NUM + 1];
-                       memset(pat, 0, sizeof(pat));
-                       uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, pat, PATTERN_CHR_NUM, 100 / portTICK_PERIOD_MS);
-                       ESP_LOGI(UART_TAG, "read data: %s", dtmp);
-                       ESP_LOGI(UART_TAG, "read pat : %s", pat);
-                   }
+                   // Comment out for now since we are not handling pattern detection. If in the future, we will handle pattern detection then
+                   // we can enable this case.
+//                   uart_get_buffered_data_len(UART_NUM_EXTERNAL_DEVICE, &buffered_size);
+//                   int pos = uart_pattern_pop_pos(UART_NUM_EXTERNAL_DEVICE);
+//                   ESP_LOGI(UART_TAG, "[UART PATTERN DETECTED] pos: %d, buffered size: %d", pos, buffered_size);
+//                   if (pos == -1) {
+//                       // There used to be a UART_PATTERN_DET event, but the pattern position queue is full so that it can not
+//                       // record the position. We should set a larger queue size.
+//                       // As an example, we directly flush the rx buffer here.
+//                       uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
+//                   } else {
+//                       uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, dtmp, pos, 100 / portTICK_PERIOD_MS);
+//                       uint8_t pat[PATTERN_CHR_NUM + 1];
+//                       memset(pat, 0, sizeof(pat));
+//                       uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, pat, PATTERN_CHR_NUM, 100 / portTICK_PERIOD_MS);
+//                       ESP_LOGI(UART_TAG, "read data: %s", dtmp);
+//                       ESP_LOGI(UART_TAG, "read pat : %s", pat);
+//                   }
                    break;
                //Others
                default:

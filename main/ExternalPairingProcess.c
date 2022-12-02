@@ -30,7 +30,7 @@ static bool ExtDevParingReq(){
                              controlId,
                              CtrlMngrGetNumberCellsPaired());
 
-   UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+   UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL_DEVICE);
    return true;
 }
 /*

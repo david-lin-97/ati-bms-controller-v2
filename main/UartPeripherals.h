@@ -26,12 +26,6 @@ typedef enum{
 }ProcessNumType_t;
 
 
-typedef enum{
-    ERROR_TRANSMIT_MSG,
-    OK_TRANSMIT_MSG
-}Msg_type_t;
-
-
 void uartDeviceInit();
 
 void UartPeripheralRadio();
@@ -40,6 +34,6 @@ void UartPeripheralCell();
 void UartEventTask();
 
 
-bool UartTransmitMessage(uint8_t *msg, int size, Msg_type_t status, Uart_NumType_t uartNum);
+bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum);
 
 #endif /* MAIN_UARTPERIPHERALS_H_ */

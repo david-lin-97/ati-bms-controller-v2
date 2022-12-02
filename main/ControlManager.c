@@ -69,7 +69,7 @@ static bool sendRadioChipToSleep()
     outString = asprintf(&xbuffer,"rsl \n\r" );
     ESP_LOGI(CONTROL_MANAGER_TAG, "sendRadioChipToSleep: %s", xbuffer);
 
-    if ( !UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP) ){
+    if ( !UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_RADIO_CHIP) ){
         return false;
     }
     return true;
@@ -80,7 +80,7 @@ static void resetCellId(uint8_t cellId){
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     ESP_LOGW(CONTROL_MANAGER_TAG, "CellId %d not responding. Cell will be automatically reset", cellId);
     snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", cellId );
-    UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, OK_TRANSMIT_MSG, UART_NUM_CELL_MODULES);
+    UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
 }
 
 static void setRadioConfigAddress()
@@ -93,7 +93,7 @@ static void setRadioConfigAddress()
 
     // Setting radio rf address
     outstring = asprintf(&xbuffer, "adr %d %d %d\n\r",conveyor, position, frame );
-    UartTransmitMessage((uint8_t*)xbuffer, outstring, OK_TRANSMIT_MSG, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)xbuffer, outstring, UART_NUM_RADIO_CHIP);
 }
 
 
@@ -703,7 +703,7 @@ void ExternalDeviceGetData(){
     if (outString == -1) {
         ESP_LOGE(CONTROL_MANAGER_TAG,"Invalid data. Not allowed to be sent out in the UART TX.");
     } else {
-        UartTransmitMessage((uint8_t *)xbuffer, outString, OK_TRANSMIT_MSG, UART_NUM_EXTERNAL_DEVICE);
+        UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL_DEVICE);
         ESP_LOGW(CONTROL_MANAGER_TAG,"Transmission complete.");
     }
 
