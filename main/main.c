@@ -13,6 +13,7 @@
 #include "Http.h"
 #include "Adc.h"
 #include "Wifi.h"
+#include "esp_ota_ops.h"
 
 
 static void task1(void *arg)
@@ -110,5 +111,15 @@ void app_main(void)
     xTaskCreate(task8, "gpio_interrupt", 1024*2, NULL, 5, NULL);
 
     InstallIsrService();
+
+    esp_ota_img_states_t state;
+    const esp_partition_t *update_partition = esp_ota_get_running_partition();
+    esp_ota_get_state_partition(update_partition, &state);
+
+    if (state == ESP_OTA_IMG_PENDING_VERIFY){
+        //TODO: Implement a quick self test function to determine if the firmware needs a rollback or not.
+        esp_ota_mark_app_valid_cancel_rollback();
+    }
+
 
 }

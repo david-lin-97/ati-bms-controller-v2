@@ -27,8 +27,8 @@
 #define MAX_CONNECTION_RETRIES      5                   // Retry number on disconnect
 
 // netif object for the Station and Access Point
-extern esp_netif_t* esp_netif_sta;
-extern esp_netif_t* esp_netif_ap;
+extern esp_netif_t* gEspNetIfSta;
+extern esp_netif_t* mEspNetIfAp;
 
 /**
  * Message IDs for the WiFi application task

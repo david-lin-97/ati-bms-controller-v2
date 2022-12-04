@@ -37,6 +37,13 @@ h4 {
 	color: red;
 }
 
+#latest_firmware, #latest_firmware_label {
+	display:inline;
+}
+#latest_firmware {
+	color: #1d3557;
+}
+
 #connected_ap_label, #connected_ap {
 	display:inline;
 }

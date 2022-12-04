@@ -5,9 +5,9 @@
  *      Author: Ryan.Thomas
  */
 
-#include <esp_wifi.h>
+#include "esp_wifi.h"
 #include <esp_event.h>
-#include <esp_log.h>
+#include "esp_log.h"
 #include <esp_system.h>
 #include <nvs_flash.h>
 #include <sys/param.h>
@@ -15,12 +15,14 @@
 #include "esp_netif.h"
 #include "esp_eth.h"
 #include "esp_tls_crypto.h"
-#include <esp_http_server.h>
+#include "esp_http_server.h"
 #include <Wifi.h>
+#include "esp_ota_ops.h"
+#include "sys/param.h"
 
 #include "Http.h"
 #include "ProcessCommand.h"
-#include "tasks_common.h"
+#include "tasksCommon.h"
 
 
 /* A simple example that demonstrates how to create GET and POST
@@ -35,11 +37,28 @@ char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
 
 static const char *HTTP_TAG = "HTTP";
 // Wifi connect status
-static int g_wifi_connect_status = NONE;
+static int mWifiConnectStatus = NONE;
+// Firmware update status
+static int mFwUpdateStatus = OTA_UPDATE_PENDING;
+
 // Queue handle used to manipulate the main queue of events
-static QueueHandle_t http_server_monitor_queue_handle;
+static QueueHandle_t mHttpServerMonitorQueueHandle;
 // HTTP server monitor task handle
-static TaskHandle_t task_http_server_monitor = NULL;
+static TaskHandle_t mTaskHttpServerMonitor = NULL;
+
+/**
+ * ESP32 timer configuration passed to esp_timer_create.
+ */
+const esp_timer_create_args_t fw_update_reset_args = {
+        .callback = &http_server_fw_update_reset_callback,
+        .arg = NULL,
+        .dispatch_method = ESP_TIMER_TASK,
+        .name = "mFwUpdateReset"
+};
+
+esp_timer_handle_t mFwUpdateReset;
+
+
 
 typedef struct {
     char    *username;
@@ -60,6 +79,26 @@ extern const uint8_t app_js_end[]                   asm("_binary_app_js_end");
 
 
 /**
+ * Checks the g_fw_update_status and creates the fw_update_reset timer if g_fw_update_status is true.
+ */
+static void http_server_fw_update_reset_timer(void)
+{
+    if (mFwUpdateStatus == OTA_UPDATE_SUCCESSFUL)
+    {
+        ESP_LOGI(HTTP_TAG, "http_server_fw_update_reset_timer: FW updated successful starting FW update reset timer");
+
+        // Give the web page a chance to receive an acknowledge back and initialize the timer
+        ESP_ERROR_CHECK(esp_timer_create(&fw_update_reset_args, &mFwUpdateReset));
+        ESP_ERROR_CHECK(esp_timer_start_once(mFwUpdateReset, 8000000));
+    }
+    else
+    {
+        ESP_LOGI(HTTP_TAG, "http_server_fw_update_reset_timer: FW update unsuccessful");
+    }
+}
+
+
+/**
  * HTTP server monitor task used to track events of the HTTP server
  * @param pvParameters parameter which can be passed to the task.
  */
@@ -69,35 +108,48 @@ static void http_server_monitor(void *parameter)
 
     for (;;)
     {
-        if (xQueueReceive(http_server_monitor_queue_handle, &msg, portMAX_DELAY))
+        if (xQueueReceive(mHttpServerMonitorQueueHandle, &msg, portMAX_DELAY))
         {
             switch (msg.msgID)
             {
                 case HTTP_MSG_WIFI_CONNECT_INIT:
                     ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_INIT");
-                    g_wifi_connect_status = HTTP_WIFI_STATUS_CONNECTING;
+                    mWifiConnectStatus = HTTP_WIFI_STATUS_CONNECTING;
 
                     break;
 
                 case HTTP_MSG_WIFI_CONNECT_SUCCESS:
                     ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_SUCCESS");
-                    g_wifi_connect_status = HTTP_WIFI_STATUS_CONNECT_SUCCESS;
+                    mWifiConnectStatus = HTTP_WIFI_STATUS_CONNECT_SUCCESS;
 
                     break;
 
                 case HTTP_MSG_WIFI_CONNECT_FAIL:
                     ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_FAIL");
-                    g_wifi_connect_status = HTTP_WIFI_STATUS_CONNECT_FAILED;
+                    mWifiConnectStatus = HTTP_WIFI_STATUS_CONNECT_FAILED;
 
                     break;
 
                 case HTTP_MSG_WIFI_USER_DISCONNECT:
                     ESP_LOGI(HTTP_TAG, "HTTP_MSG_WIFI_USER_DISCONNECT");
-                    g_wifi_connect_status = HTTP_WIFI_STATUS_DISCONNECTED;
+                    mWifiConnectStatus = HTTP_WIFI_STATUS_DISCONNECTED;
 
                     wifi_app_send_message(WIFI_APP_MSG_START_AP_FROM_USER_STA_DISCONNECT);
 
                     break;
+
+                case HTTP_MSG_OTA_UPDATE_SUCCESSFUL:
+                   ESP_LOGI(HTTP_TAG, "HTTP_MSG_OTA_UPDATE_SUCCESSFUL");
+                   mFwUpdateStatus = OTA_UPDATE_SUCCESSFUL;
+                   http_server_fw_update_reset_timer();
+
+                   break;
+
+               case HTTP_MSG_OTA_UPDATE_FAILED:
+                   ESP_LOGI(HTTP_TAG, "HTTP_MSG_OTA_UPDATE_FAILED");
+                   mFwUpdateStatus = OTA_UPDATE_FAILED;
+
+                   break;
 
                 default:
                     break;
@@ -469,6 +521,126 @@ static esp_err_t http_server_app_js_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+
+/**
+ * Receives the .bin file fia the web page and handles the firmware update
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK, otherwise ESP_FAIL if timeout occurs and the update cannot be started.
+ */
+esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
+{
+    esp_ota_handle_t ota_handle;
+
+    char ota_buff[1024];
+    int content_length = req->content_len;
+    int content_received = 0;
+    int recv_len;
+    bool is_req_body_started = false;
+    bool flash_successful = false;
+
+    const esp_partition_t *update_partition = esp_ota_get_next_update_partition(NULL);
+
+    do
+    {
+        // Read the data for the request
+        if ((recv_len = httpd_req_recv(req, ota_buff, MIN(content_length, sizeof(ota_buff)))) < 0)
+        {
+            // Check if timeout occurred
+            if (recv_len == HTTPD_SOCK_ERR_TIMEOUT)
+            {
+                ESP_LOGW(HTTP_TAG, "http_server_OTA_update_handler: Socket Timeout");
+                continue; ///> Retry receiving if timeout occurred
+            }
+            ESP_LOGW(HTTP_TAG, "http_server_OTA_update_handler: OTA other Error %d", recv_len);
+            return ESP_FAIL;
+        }
+        printf("http_server_OTA_update_handler: OTA RX: %d of %d\r", content_received, content_length);
+
+        // Is this the first data we are receiving
+        // If so, it will have the information in the header that we need.
+        if (!is_req_body_started)
+        {
+            is_req_body_started = true;
+
+            // Get the location of the .bin file content (remove the web form data)
+            char *body_start_p = strstr(ota_buff, "\r\n\r\n") + 4;  // TODO: define this and take the strlen.
+            int body_part_len = recv_len - (body_start_p - ota_buff);
+
+            printf("http_server_OTA_update_handler: OTA file size: %d\r\n", content_length);
+
+            esp_err_t err = esp_ota_begin(update_partition, OTA_SIZE_UNKNOWN, &ota_handle);
+            if (err != ESP_OK)
+            {
+                printf("http_server_OTA_update_handler: Error with OTA begin, cancelling OTA\r\n");
+                return ESP_FAIL;
+            }
+            else
+            {
+                printf("http_server_OTA_update_handler: Writing to partition subtype %d at offset 0x%x\r\n", update_partition->subtype, update_partition->address);
+            }
+
+            // Write this first part of the data
+            esp_ota_write(ota_handle, body_start_p, body_part_len);
+            content_received += body_part_len;
+        }
+        else
+        {
+            // Write OTA data
+            esp_ota_write(ota_handle, ota_buff, recv_len);
+            content_received += recv_len;
+        }
+
+    } while (recv_len > 0 && content_received < content_length);
+
+    if (esp_ota_end(ota_handle) == ESP_OK)
+    {
+        // Lets update the partition
+        if (esp_ota_set_boot_partition(update_partition) == ESP_OK)
+        {
+            const esp_partition_t *boot_partition = esp_ota_get_boot_partition();
+            ESP_LOGW(HTTP_TAG, "http_server_OTA_update_handler: Next boot partition subtype %d at offset 0x%x", boot_partition->subtype, boot_partition->address);
+            flash_successful = true;
+        }
+        else
+        {
+            ESP_LOGW(HTTP_TAG, "http_server_OTA_update_handler: FLASHED ERROR!!!");
+        }
+    }
+    else
+    {
+        ESP_LOGW(HTTP_TAG, "http_server_OTA_update_handler: esp_ota_end ERROR!!!");
+    }
+
+    // We won't update the global variables throughout the file, so send the message about the status
+    if (flash_successful) { http_server_monitor_send_message(HTTP_MSG_OTA_UPDATE_SUCCESSFUL); } else { http_server_monitor_send_message(HTTP_MSG_OTA_UPDATE_FAILED); }
+
+    return ESP_OK;
+}
+
+/**
+ * OTA status handler responds with the firmware update status after the OTA update is started
+ * and responds with the compile time/date when the page is first requested
+ * @param req HTTP request for which the uri needs to be handled
+ * @return ESP_OK
+ */
+esp_err_t http_server_OTA_status_handler(httpd_req_t *req)
+{
+
+    const esp_app_desc_t *ver;
+    ver = esp_ota_get_app_description();
+    char otaJSON[1000];
+
+    ESP_LOGW(HTTP_TAG, "OTAstatus requested");
+
+    sprintf(otaJSON, "{\"ota_update_status\":%d,\"firware_ver\":\"%s\",\"compile_date\":\"%s-%s\"}", mFwUpdateStatus, ver->version, ver->date, ver->time);
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, otaJSON, strlen(otaJSON));
+
+    return ESP_OK;
+}
+
+
 /**
  * wifiConnect.json handler is invoked after the connect button is pressed
  * and handles receiving the SSID and password entered by the user
@@ -581,7 +753,7 @@ static esp_err_t http_server_wifi_connect_status_json_handler(httpd_req_t *req)
 
     char statusJSON[100];
 
-    sprintf(statusJSON, "{\"wifi_connect_status\":%d}", g_wifi_connect_status);
+    sprintf(statusJSON, "{\"wifi_connect_status\":%d}", mWifiConnectStatus);
     ESP_LOGW(HTTP_TAG,"%s",statusJSON);
 
     httpd_resp_set_type(req, "application/json");
@@ -606,16 +778,16 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
     char netmask[IP4ADDR_STRLEN_MAX];
     char gw[IP4ADDR_STRLEN_MAX];
 
-    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",g_wifi_connect_status);
+    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",mWifiConnectStatus);
 
-    if (g_wifi_connect_status == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
+    if (mWifiConnectStatus == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
     {
         wifi_ap_record_t wifi_data;
         ESP_ERROR_CHECK(esp_wifi_sta_get_ap_info(&wifi_data));
         char *ssid = (char*)wifi_data.ssid;
 
         esp_netif_ip_info_t ip_info;
-        ESP_ERROR_CHECK(esp_netif_get_ip_info(esp_netif_sta, &ip_info));
+        ESP_ERROR_CHECK(esp_netif_get_ip_info(gEspNetIfSta, &ip_info));
         esp_ip4addr_ntoa(&ip_info.ip, ip, IP4ADDR_STRLEN_MAX);
         esp_ip4addr_ntoa(&ip_info.netmask, netmask, IP4ADDR_STRLEN_MAX);
         esp_ip4addr_ntoa(&ip_info.gw, gw, IP4ADDR_STRLEN_MAX);
@@ -682,10 +854,10 @@ static httpd_handle_t start_webserver(void)
     ESP_LOGI(HTTP_TAG, "MAC address: %s",CtrlMngrGetDeviceSrn() );
 
     // Create HTTP server monitor task
-    xTaskCreatePinnedToCore(&http_server_monitor, "http_server_monitor", HTTP_SERVER_MONITOR_STACK_SIZE, NULL, HTTP_SERVER_MONITOR_PRIORITY, &task_http_server_monitor, HTTP_SERVER_MONITOR_CORE_ID);
+    xTaskCreatePinnedToCore(&http_server_monitor, "http_server_monitor", HTTP_SERVER_MONITOR_STACK_SIZE, NULL, HTTP_SERVER_MONITOR_PRIORITY, &mTaskHttpServerMonitor, HTTP_SERVER_MONITOR_CORE_ID);
 
     // Create the message queue
-    http_server_monitor_queue_handle = xQueueCreate(3, sizeof(http_server_queue_message_t));
+    mHttpServerMonitorQueueHandle = xQueueCreate(3, sizeof(http_server_queue_message_t));
 
     config.core_id = HTTP_SERVER_TASK_CORE_ID;
 
@@ -751,6 +923,24 @@ static httpd_handle_t start_webserver(void)
         };
         httpd_register_uri_handler(http_server_handle, &app_js);
 
+        // register OTAupdate handler
+        httpd_uri_t OTA_update = {
+                .uri = "/OTAupdate",
+                .method = HTTP_POST,
+                .handler = http_server_OTA_update_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &OTA_update);
+
+        // register OTAstatus handler
+        httpd_uri_t OTA_status = {
+                .uri = "/OTAstatus",
+                .method = HTTP_POST,
+                .handler = http_server_OTA_status_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &OTA_status);
+
 
 
         // register wifiConnect.json handler
@@ -815,7 +1005,13 @@ BaseType_t http_server_monitor_send_message(http_server_message_e msgID)
 {
     http_server_queue_message_t msg;
     msg.msgID = msgID;
-    return xQueueSend(http_server_monitor_queue_handle, &msg, portMAX_DELAY);
+    return xQueueSend(mHttpServerMonitorQueueHandle, &msg, portMAX_DELAY);
+}
+
+void http_server_fw_update_reset_callback(void *arg)
+{
+    ESP_LOGI(HTTP_TAG, "http_server_fw_update_reset_callback: Timer timed-out, restarting the device");
+    esp_restart();
 }
 
 

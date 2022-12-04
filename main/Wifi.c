@@ -16,9 +16,8 @@
 #include "esp_wifi.h"
 #include "lwip/netdb.h"
 
-#include "tasks_common.h"
+#include "tasksCommon.h"
 #include "Http.h"
-#include "tasks_common.h"
 #include "app_nvs.h"
 #include "ControlManager.h"
 #include "Flash.h"
@@ -41,28 +40,28 @@
 static const char TAG [] = "wifi_app";
 
 // Used for returning the WiFi configuration
-static wifi_config_t *wifi_config = NULL;
-static wifi_static_ip_settings_t *m_wifi_static_ip_settings = NULL;
+static wifi_config_t *mWifiConfig = NULL;
+static wifi_static_ip_settings_t *mWifiStaticIpSettings = NULL;
 
 static bool m_StaticIpFlag = false; // TODO: Default is static ip address. This should be saved to nvs.
 
 // Used to track the number for retries when a connection attempt fails
-static int g_retry_number;
+static int mRetryNumber;
 
 /**
  * Wifi application event group handle and status bits
  */
-static EventGroupHandle_t wifi_app_event_group;
+static EventGroupHandle_t mWifiAppEventGroup;
 const int WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT         = BIT0;
 const int WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT          = BIT1;
 const int WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT        = BIT2;
 
 // Queue handle used to manipulate the main queue of events
-static QueueHandle_t wifi_app_queue_handle;
+static QueueHandle_t mWifiAppQueueHandle;
 
 // netif objects for the station and access point
-esp_netif_t* esp_netif_sta = NULL;
-esp_netif_t* esp_netif_ap  = NULL;
+esp_netif_t* gEspNetIfSta = NULL;
+esp_netif_t* mEspNetIfAp  = NULL;
 
 
 static esp_err_t set_dns_server(esp_netif_t *netif, uint32_t addr, esp_netif_dns_type_t type)
@@ -78,7 +77,7 @@ static esp_err_t set_dns_server(esp_netif_t *netif, uint32_t addr, esp_netif_dns
 
 wifi_static_ip_settings_t *wifi_app_get_wifi_static_ip(void)
 {
-    return m_wifi_static_ip_settings;
+    return mWifiStaticIpSettings;
 }
 
 static void set_static_ip(esp_netif_t *netif)
@@ -180,7 +179,7 @@ static void wifi_app_event_handler(void *arg, esp_event_base_t event_base, int32
                 ESP_LOGW(TAG, "WIFI_EVENT_STA_CONNECTED");
                 if (m_StaticIpFlag){
                     ESP_LOGW(TAG, "Configure to be a static ip address.");
-                    set_static_ip(esp_netif_sta);
+                    set_static_ip(gEspNetIfSta);
                 }
                 break;
 
@@ -191,10 +190,10 @@ static void wifi_app_event_handler(void *arg, esp_event_base_t event_base, int32
                 *wifi_event_sta_disconnected = *((wifi_event_sta_disconnected_t*)event_data);
                 printf("WIFI_EVENT_STA_DISCONNECTED, reason code %d\n", wifi_event_sta_disconnected->reason);
 
-                if (g_retry_number < MAX_CONNECTION_RETRIES)
+                if (mRetryNumber < MAX_CONNECTION_RETRIES)
                 {
                     esp_wifi_connect();
-                    g_retry_number ++;
+                    mRetryNumber ++;
                 }
                 else
                 {
@@ -248,8 +247,8 @@ static void wifi_app_default_wifi_init(void)
     wifi_init_config_t wifi_init_config = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&wifi_init_config));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
-    esp_netif_sta = esp_netif_create_default_wifi_sta();
-    esp_netif_ap = esp_netif_create_default_wifi_ap();
+    gEspNetIfSta = esp_netif_create_default_wifi_sta();
+    mEspNetIfAp = esp_netif_create_default_wifi_ap();
 }
 
 /**
@@ -281,12 +280,12 @@ static void wifi_app_soft_ap_config()
     esp_netif_ip_info_t ap_ip_info;
     memset(&ap_ip_info, 0x00, sizeof(ap_ip_info));
 
-    esp_netif_dhcps_stop(esp_netif_ap);                 ///> must call this first
+    esp_netif_dhcps_stop(mEspNetIfAp);                 ///> must call this first
     inet_pton(AF_INET, WIFI_AP_IP, &ap_ip_info.ip);     ///> Assign access point's static IP, GW, and netmask
     inet_pton(AF_INET, WIFI_AP_GATEWAY, &ap_ip_info.gw);
     inet_pton(AF_INET, WIFI_AP_NETMASK, &ap_ip_info.netmask);
-    ESP_ERROR_CHECK(esp_netif_set_ip_info(esp_netif_ap, &ap_ip_info));          ///> Statically configure the network interface
-    ESP_ERROR_CHECK(esp_netif_dhcps_start(esp_netif_ap));                       ///> Start the AP DHCP server (for connecting stations e.g. your mobile device)
+    ESP_ERROR_CHECK(esp_netif_set_ip_info(mEspNetIfAp, &ap_ip_info));          ///> Statically configure the network interface
+    ESP_ERROR_CHECK(esp_netif_dhcps_start(mEspNetIfAp));                       ///> Start the AP DHCP server (for connecting stations e.g. your mobile device)
 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));                                ///> Setting the mode as Access Point / Station Mode OR Accesspoint only.
     ESP_ERROR_CHECK(esp_wifi_set_config(ESP_IF_WIFI_AP, &ap_config));           ///> Set our configuration
@@ -331,7 +330,7 @@ static void wifi_app_task(void *pvParameters)
 
     for (;;)
     {
-        if (xQueueReceive(wifi_app_queue_handle, &msg, portMAX_DELAY))
+        if (xQueueReceive(mWifiAppQueueHandle, &msg, portMAX_DELAY))
         {
             switch (msg.msgID)
             {
@@ -343,7 +342,7 @@ static void wifi_app_task(void *pvParameters)
                     {
                         ESP_LOGI(TAG, "Loaded station configuration");
                         wifi_app_connect_sta();
-                        xEventGroupSetBits(wifi_app_event_group, WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT);
+                        xEventGroupSetBits(mWifiAppEventGroup, WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT);
                     }
                     else
                     {
@@ -364,13 +363,13 @@ static void wifi_app_task(void *pvParameters)
                 case WIFI_APP_MSG_CONNECTING_FROM_HTTP_SERVER:
                     ESP_LOGW(TAG, "WIFI_APP_MSG_CONNECTING_FROM_HTTP_SERVER");
 
-                    xEventGroupSetBits(wifi_app_event_group, WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT);
+                    xEventGroupSetBits(mWifiAppEventGroup, WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT);
 
                     // Attempt a connection
                     wifi_app_connect_sta();
 
                     // Set current number of retries to zero
-                    g_retry_number = 0;
+                    mRetryNumber = 0;
 
                     // Let the HTTP server know about the connection attempt
                     http_server_monitor_send_message(HTTP_MSG_WIFI_CONNECT_INIT);
@@ -382,10 +381,10 @@ static void wifi_app_task(void *pvParameters)
                     ESP_LOGW(TAG, "WIFI_APP_MSG_STA_CONNECTED_GOT_IP");
                     http_server_monitor_send_message(HTTP_MSG_WIFI_CONNECT_SUCCESS);
 
-                    eventBits = xEventGroupGetBits(wifi_app_event_group);
+                    eventBits = xEventGroupGetBits(mWifiAppEventGroup);
                     if (eventBits & WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT) ///> Save STA creds only if connecting from the http server (not loaded from NVS)
                     {
-                        xEventGroupClearBits(wifi_app_event_group, WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT); ///> Clear the bits, in case we want to disconnect and reconnect, then start again
+                        xEventGroupClearBits(mWifiAppEventGroup, WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT); ///> Clear the bits, in case we want to disconnect and reconnect, then start again
                     }
                     else
                     {
@@ -394,7 +393,7 @@ static void wifi_app_task(void *pvParameters)
 
                     if (eventBits & WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT)
                     {
-                        xEventGroupClearBits(wifi_app_event_group, WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT);
+                        xEventGroupClearBits(mWifiAppEventGroup, WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT);
                     }
 
                     break;
@@ -402,9 +401,9 @@ static void wifi_app_task(void *pvParameters)
                 case WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT:
                     ESP_LOGI(TAG, "WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT");
 
-                    xEventGroupSetBits(wifi_app_event_group, WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT);
+                    xEventGroupSetBits(mWifiAppEventGroup, WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT);
 
-                    g_retry_number = MAX_CONNECTION_RETRIES;
+                    mRetryNumber = MAX_CONNECTION_RETRIES;
                     ESP_ERROR_CHECK(esp_wifi_disconnect());
                     app_nvs_clear_sta_creds();
 
@@ -413,23 +412,23 @@ static void wifi_app_task(void *pvParameters)
                 case WIFI_APP_MSG_STA_DISCONNECTED:
                     ESP_LOGI(TAG, "WIFI_APP_MSG_STA_DISCONNECTED");
 
-                    eventBits = xEventGroupGetBits(wifi_app_event_group);
+                    eventBits = xEventGroupGetBits(mWifiAppEventGroup);
                     if (eventBits & WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT)
                     {
                         ESP_LOGI(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: ATTEMPT USING SAVED CREDENTIALS");
-                        xEventGroupClearBits(wifi_app_event_group, WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT);
+                        xEventGroupClearBits(mWifiAppEventGroup, WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT);
                         app_nvs_clear_sta_creds();
                     }
                     else if (eventBits & WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT)
                     {
                         ESP_LOGI(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: ATTEMPT FROM THE HTTP SERVER");
-                        xEventGroupClearBits(wifi_app_event_group, WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT);
+                        xEventGroupClearBits(mWifiAppEventGroup, WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT);
                         http_server_monitor_send_message(HTTP_MSG_WIFI_CONNECT_FAIL);
                     }
                     else if (eventBits & WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT)
                     {
                         ESP_LOGI(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: USER REQUESTED DISCONNECTION");
-                        xEventGroupClearBits(wifi_app_event_group, WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT);
+                        xEventGroupClearBits(mWifiAppEventGroup, WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT);
                         http_server_monitor_send_message(HTTP_MSG_WIFI_USER_DISCONNECT);
                     }
                     else
@@ -482,12 +481,12 @@ BaseType_t wifi_app_send_message(wifi_app_message_e msgID)
 {
     wifi_app_queue_message_t msg;
     msg.msgID = msgID;
-    return xQueueSend(wifi_app_queue_handle, &msg, portMAX_DELAY);
+    return xQueueSend(mWifiAppQueueHandle, &msg, portMAX_DELAY);
 }
 
 wifi_config_t* wifi_app_get_wifi_config(void)
 {
-    return wifi_config;
+    return mWifiConfig;
 }
 
 
@@ -502,18 +501,18 @@ void wifi_app_start(void)
     esp_log_level_set("wifi", ESP_LOG_NONE);
 
     // Allocate memory for the wifi configuration
-    wifi_config = (wifi_config_t*)malloc(sizeof(wifi_config_t));
-    memset(wifi_config, 0x00, sizeof(wifi_config_t));
+    mWifiConfig = (wifi_config_t*)malloc(sizeof(wifi_config_t));
+    memset(mWifiConfig, 0x00, sizeof(wifi_config_t));
 
     // Allocate memory for the static ip settings
-    m_wifi_static_ip_settings = (wifi_static_ip_settings_t*)malloc(sizeof(wifi_static_ip_settings_t));
-    memset(m_wifi_static_ip_settings, 0x00, sizeof(wifi_static_ip_settings_t));
+    mWifiStaticIpSettings = (wifi_static_ip_settings_t*)malloc(sizeof(wifi_static_ip_settings_t));
+    memset(mWifiStaticIpSettings, 0x00, sizeof(wifi_static_ip_settings_t));
 
     // Create message queue
-    wifi_app_queue_handle = xQueueCreate(3, sizeof(wifi_app_queue_message_t));
+    mWifiAppQueueHandle = xQueueCreate(3, sizeof(wifi_app_queue_message_t));
 
     // Create Wifi application event group
-    wifi_app_event_group = xEventGroupCreate();
+    mWifiAppEventGroup = xEventGroupCreate();
 
     // Start the WiFi application task
     xTaskCreatePinnedToCore(&wifi_app_task, "wifi_app_task", WIFI_APP_TASK_STACK_SIZE, NULL, WIFI_APP_TASK_PRIORITY, NULL, WIFI_APP_TASK_CORE_ID);

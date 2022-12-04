@@ -18,6 +18,9 @@
 #include "Adc.h"
 #include <cJSON.h>
 #include <Wifi.h>
+//#include "esp_system.h"
+//#include "esp_app_format.h"
+#include "esp_ota_ops.h"
 
 
 #define WAKEUPTIMERINSEC            10
@@ -316,6 +319,12 @@ void CtrlMngrInit(){
         CommandRadioSetRfidAdr();
         setRadioConfigAddress();
     }
+
+    const esp_app_desc_t *ver;
+    ver = esp_ota_get_app_description();
+
+    ESP_LOGI(CONTROL_MANAGER_TAG, "Firmware version: %s, Compile Date: %s, Time: %s",ver->version, ver->date, ver->time);
+
 }
 /*
  * Function     : CtrlMngrGetDeviceSrn
