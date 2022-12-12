@@ -313,6 +313,10 @@ void CtrlMngrInit(){
     if (m_device.currentSensorType == 0xff){
         m_device.currentSensorType = CURRENT_TYPE_200_AMP;
     }
+
+    char *nfo = "nfo\r\n";
+    UartTransmitMessage((uint8_t*)nfo, strlen(nfo),  UART_NUM_RADIO_CHIP);
+
     if (m_deviceSerialNumFlag == 0xff){
         ESP_LOGW(CONTROL_MANAGER_TAG, "Set RFID Address of %s to msp430 chip.", m_device.controlSerialNumber);
         //Send srn command to msp430 chip to set the
@@ -675,7 +679,7 @@ void ExternalDeviceGetData(){
     char *xbuffer;
     char *control_id;
     control_id = CtrlMngrGetDeviceSrn();
-    int rssi = -888;
+    int rssi = 0; // For serial communication, rssi level is set to 0.
     char *status;
     cJSON *root, *data, *cell;
     char *out;
@@ -698,8 +702,8 @@ void ExternalDeviceGetData(){
         cJSON_AddItemToObject(cell, "current", cJSON_CreateNumber(cellData->current));
         cJSON_AddItemToObject(cell, "ntc_res", cJSON_CreateNumber(cellData->ntcRes));
         cJSON_AddItemToObject(cell, "ntc_res_ext", cJSON_CreateNumber(cellData->NtcResistanceEXT));
-        cJSON_AddItemToObject(cell, "shunt", cJSON_CreateNumber(cellData->shuntStatus));
-        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateNumber(cellData->cellAlarmStatus));
+        cJSON_AddItemToObject(cell, "shunt", cJSON_CreateString(cellData->shuntStatus ? "Enabled" : "Disabled"));
+        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(!cellData->cellAlarmStatus ? "Enabled" : "Disabled"));
         cJSON_AddItemToObject(cell, "rssi", cJSON_CreateNumber(rssi));
 
     }
@@ -707,13 +711,13 @@ void ExternalDeviceGetData(){
     out = cJSON_PrintUnformatted(root);
     outString = asprintf(&xbuffer,"%s\r\n",out);
 
-    ESP_LOGW(CONTROL_MANAGER_TAG,"Transmitting cell data back to external device");
+    ESP_LOGI(CONTROL_MANAGER_TAG,"Transmitting cell data back to external device");
 
     if (outString == -1) {
         ESP_LOGE(CONTROL_MANAGER_TAG,"Invalid data. Not allowed to be sent out in the UART TX.");
     } else {
         UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL_DEVICE);
-        ESP_LOGW(CONTROL_MANAGER_TAG,"Transmission complete.");
+        ESP_LOGI(CONTROL_MANAGER_TAG,"Transmission complete.");
     }
 
     cJSON_Delete(root);

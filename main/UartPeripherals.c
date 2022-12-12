@@ -42,22 +42,16 @@
 #define RS485_PACKET_READ_TICS        (100 / portTICK_RATE_MS)
 #define RS232_PACKET_READ_TICS        (200 / portTICK_PERIOD_MS)
 
-#define PATTERN_CHR_NUM    (3)
-
 static const int RX_BUF_SIZE = 1024;
 static const int TX_BUF_SIZE_BPU = 1024;
-
 static QueueHandle_t uart0_queue;
-
-
 static const char *UART_TAG = "UART_TAG";
-//static const char *UART_BPU_TAG = "UART_BPU_TASK2";
-
 static ControllerDeviceInfo_t m_ControlDeviceInfo;
+
 
 void uartDeviceInit(void) {
 
-
+    esp_err_t esp_err;
     m_ControlDeviceInfo = CtrlMngrGetControlInfo();
 
     esp_log_level_set(UART_TAG, ESP_LOG_INFO);
@@ -91,6 +85,7 @@ void uartDeviceInit(void) {
     // Selection if RS485 or RS232 to be used.
     if (m_ControlDeviceInfo.serialType == SERIAL_RS485)
     {
+
         const uart_config_t uart_bpu_config = {
             .baud_rate = BAUDRATE_115200,
             .data_bits = UART_DATA_8_BITS,
@@ -101,8 +96,10 @@ void uartDeviceInit(void) {
             .source_clk = UART_SCLK_APB,
             };
 
+        ESP_LOGW(UART_TAG,"Device configured for RS-485 and baudrate set to: %d", uart_bpu_config.baud_rate);
+
         // Configure UART parameters
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, 20, &uart0_queue, 0) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, 50, &uart0_queue, 0) );
         ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
         // Set UART pins
         ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS485_TX_PIN, RS485_RX_PIN, RS485_TXnRX, UART_PIN_NO_CHANGE) );
@@ -126,16 +123,12 @@ void uartDeviceInit(void) {
             .source_clk = UART_SCLK_APB,
             };
 
+        ESP_LOGW(UART_TAG,"Device configured for RS-232 and baudrate set to: %d", uart_bpu_config.baud_rate);
 
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, 20, &uart0_queue, 0) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, 50, &uart0_queue, 0) );
+//        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, 0, NULL, 0) );
         ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
         ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS232_TXD_PIN, RS232_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
-
-        //Set uart pattern detect function.
-//        uart_enable_pattern_det_baud_intr(UART_NUM_EXTERNAL_DEVICE, '+', PATTERN_CHR_NUM, 9, 0, 0);
-
-        //Reset the pattern queue length to record at most 20 pattern positions.
-//        uart_pattern_queue_reset(UART_NUM_EXTERNAL_DEVICE, 20);
 
         // GPIO Pin to enable RS232 Circuitry
         RS232_ENABLE();
@@ -153,7 +146,7 @@ void UartPeripheralCell()
     uint8_t uartDataCell[RX_BUF_SIZE+1];
     uint8_t *ptr;
 
-    memset(uartDataCell, 0, (RX_BUF_SIZE+1));
+    memset(uartDataCell, 0, (sizeof(uint8_t)*(RX_BUF_SIZE+1)));
 
     const int rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, uartDataCell, RX_BUF_SIZE, ( RS232_PACKET_READ_TICS ));
 
@@ -169,7 +162,7 @@ void UartPeripheralCell()
         CommandCharacterCell(*ptr);
         ptr++;
     }
-//    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_CELL_MODULES, 1000/portTICK_PERIOD_MS));
+
     uart_flush(UART_NUM_CELL_MODULES);
 }
 
@@ -183,6 +176,8 @@ void UartPeripheralRadio()
 {
     uint8_t uartDataRadio[RX_BUF_SIZE+1];
     uint8_t *ptr;
+
+    memset(uartDataRadio, 0, (sizeof(uint8_t)*(RX_BUF_SIZE+1)));
 
     const int rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, uartDataRadio, RX_BUF_SIZE, ( RS232_PACKET_READ_TICS ));
 
@@ -199,7 +194,7 @@ void UartPeripheralRadio()
         CommandCharacter(*ptr);
         ptr++;
     }
-//    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_RADIO_CHIP, 1000/portTICK_PERIOD_MS));
+
     uart_flush(UART_NUM_RADIO_CHIP);
 
 }
@@ -210,31 +205,30 @@ void UartPeripheralRadio()
  * Parameters   :
  * Returns      :
  */
-static void UartPeripheralBpu(uint8_t *uartDataBpu, size_t size  )
-{
-//    uint8_t uartDataBpu[RX_BUF_SIZE+1];
-    uint8_t *ptr;
-    int rxBytes;
-
-    rxBytes = m_ControlDeviceInfo.serialType == SERIAL_RS485 ?
-            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, size, RS485_PACKET_READ_TICS):
-            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, RX_BUF_SIZE, portMAX_DELAY);
-
-    ptr = uartDataBpu;
-
-//    ESP_LOGW(UART_TAG, "Receive data from the BPU uart peripheral: %c", (int)uartDataBpu);
-
-    uartDataBpu[rxBytes] = 0;
-    SetCommandLineIndex();
-
-    for ( int i = 0; i < rxBytes; i++ )
-    {
-        CommandCharacter(*ptr);
-        ptr++;
-    }
-
-    uart_flush(UART_NUM_EXTERNAL_DEVICE);
-}
+//static void UartPeripheralBpu(uint8_t *uartDataBpu, size_t size  )
+//{
+//    uint8_t *ptr;
+//    int rxBytes;
+//
+//    rxBytes = m_ControlDeviceInfo.serialType == SERIAL_RS485 ?
+//            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, size, RS485_PACKET_READ_TICS):
+//            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, RX_BUF_SIZE, portMAX_DELAY);
+//
+//    ptr = uartDataBpu;
+//
+////    ESP_LOGW(UART_TAG, "Receive data from the BPU uart peripheral: %c", (int)uartDataBpu);
+//
+//    uartDataBpu[rxBytes] = 0;
+//    SetCommandLineIndex();
+//
+//    for ( int i = 0; i < rxBytes; i++ )
+//    {
+//        CommandCharacter(*ptr);
+//        ptr++;
+//    }
+//
+//    uart_flush(UART_NUM_EXTERNAL_DEVICE);
+//}
 
 /*
  * Function     : uartTransmitMessage
@@ -272,18 +266,17 @@ void UartEventTask(){
     ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
 
     uart_event_t event;
-    size_t buffered_size;
     uint8_t* dtmp = (uint8_t*) malloc(RX_BUF_SIZE);
     uint8_t *ptr;
     int rxBytes;
 
     while (1)
     {
-        ESP_LOGI(UART_TAG, "Waiting for event. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
+        ESP_LOGD(UART_TAG, "Waiting for event. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
         //Waiting for UART event.
         if(xQueueReceive(uart0_queue, (void * )&event, (TickType_t)portMAX_DELAY)) {
-            bzero(dtmp, RX_BUF_SIZE);
-            ESP_LOGI(UART_TAG, "uart[%d] event:", UART_NUM_EXTERNAL_DEVICE);
+            memset(dtmp,0,sizeof(uint8_t)*RX_BUF_SIZE);
+            ESP_LOGD(UART_TAG, "uart[%d] event: %d", UART_NUM_EXTERNAL_DEVICE,event.type);
             switch(event.type) {
             //Event of UART receving data
                /*We'd better handler data event fast, there would be much more data events than
@@ -293,7 +286,7 @@ void UartEventTask(){
 
 //                   ESP_LOGW(UART_TAG, "[UART DATA SIZE]: %d", event.size);
                    rxBytes = uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, dtmp, event.size, portMAX_DELAY);
-                   ESP_LOGW(UART_TAG, "[UART DATA]: %s", dtmp);
+                   ESP_LOGD(UART_TAG, "[UART DATA]: %s", dtmp);
 
                    ptr = dtmp;
 

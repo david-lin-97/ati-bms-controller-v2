@@ -32,6 +32,7 @@
 #define HELPSIZE                                 200
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
+#define RSP_DELAY                                100
 
 
 
@@ -1178,44 +1179,46 @@ static void CommandUpdateConfig(void)
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d\n\r", y, BMS_CELL_CFG_CELL_VOLT, configParam->maxCellVoltage, configParam->minCellVoltage );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_CRTL_VOLT, configParam->maxCellBalanceThreshold, configParam->minCellBalanceThreshold );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_NTC_RES, configParam->maxNtcRes, configParam->minNtcRes );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_SHNT_RTC, configParam->maxShuntNtc, configParam->minShuntNtc );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_CELL_RES, configParam->maxCellRes, 0 );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_VOLT_HYST, configParam->cellVoltHyst, configParam->cellVoltHyst );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_NTC_HYST, configParam->NtcResHyst, configParam->NtcResHyst );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_LOW_BATT, configParam->sleepVoltageThreshold, configParam->sleepVoltageThreshold );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
         }
     }
+
+    asprintf(&m_CommandResult,"Configuration successful\n\r");
 
     // Resumes retrieval of cell data from cell modules
     SetCellDataProcessStatus(GETCELLDATA_UPD);
@@ -1435,7 +1438,7 @@ static void CommandExternalDevReqData(void)
         }
     }
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"External device retrieving cell data from %d to %d.", fromCellId,toCellId );
+    ESP_LOGD(PROCESS_COMMAND_TAG,"External device retrieving cell data from %d to %d.", fromCellId,toCellId );
 
     CtrlMngrSetFlagData(fromCellId, toCellId);
 
