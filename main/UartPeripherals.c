@@ -282,9 +282,12 @@ void UartEventTask(){
                be full.*/
                case UART_DATA:
 
-//                   ESP_LOGW(UART_TAG, "[UART DATA SIZE]: %d", event.size);
                    rxBytes = uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, dtmp, event.size, portMAX_DELAY);
                    ESP_LOGD(UART_TAG, "[UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
+                   if (rxBytes < 3) {
+                       ESP_LOGW(UART_TAG, "Ignore received data. Invalid data size. Data: %s, rxBytes: %d", dtmp, rxBytes);
+                       break;
+                   }
 
                    ptr = dtmp;
                    dtmp[rxBytes]=0;
