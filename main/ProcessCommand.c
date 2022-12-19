@@ -1143,10 +1143,13 @@ static void CommandUpdateConfig(void)
     char *reqControllerId;
     char *controllerId;
 
+    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandUpdateConfig, xrp command.");
+
     controllerId = CtrlMngrGetDeviceSrn();
 
     if ( !GetArg(&reqControllerId) || !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestParameter, Invalid parameters");
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdateConfig, Invalid parameters. reqControllerId: %s, configtype: %d, param[0]: %d, param[1]: %d",
+                reqControllerId, configtype, param[0], param[1]);
         return;
     }
 
@@ -1915,10 +1918,6 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     }
 
     return true;
-}
-
-void SetCommandLineIndex(){
-//    mCommandLineIndex = 0;
 }
 
 

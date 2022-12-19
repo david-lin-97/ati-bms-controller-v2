@@ -44,14 +44,13 @@
 
 static const int RX_BUF_SIZE = 1024;
 static const int TX_BUF_SIZE_BPU = 1024;
-static QueueHandle_t uart0_queue;
+static QueueHandle_t uartExternalQueue;
 static const char *UART_TAG = "UART_TAG";
 static ControllerDeviceInfo_t m_ControlDeviceInfo;
 
 
 void uartDeviceInit(void) {
 
-    esp_err_t esp_err;
     m_ControlDeviceInfo = CtrlMngrGetControlInfo();
 
     esp_log_level_set(UART_TAG, ESP_LOG_INFO);
@@ -92,22 +91,23 @@ void uartDeviceInit(void) {
             .parity = UART_PARITY_DISABLE,
             .stop_bits = UART_STOP_BITS_1,
             .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-            .rx_flow_ctrl_thresh = 122, // Do we need this since HW flow control is disabled????
-            .source_clk = UART_SCLK_APB,
+//            .rx_flow_ctrl_thresh = 122, // Do we need this since HW flow control is disabled????
+//            .source_clk = UART_SCLK_APB,
             };
 
         ESP_LOGW(UART_TAG,"Device configured for RS-485 and baudrate set to: %d", uart_bpu_config.baud_rate);
 
         // Configure UART parameters
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, 50, &uart0_queue, 0) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, sizeof(QueueHandle_t), &uartExternalQueue, 0) );
         ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
         // Set UART pins
         ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS485_TX_PIN, RS485_RX_PIN, RS485_TXnRX, UART_PIN_NO_CHANGE) );
         // Set RS485 half duplex mode
         ESP_ERROR_CHECK(uart_set_mode(UART_NUM_EXTERNAL_DEVICE, UART_MODE_RS485_HALF_DUPLEX));
+        ESP_ERROR_CHECK(uart_pattern_queue_reset(UART_NUM_EXTERNAL_DEVICE, 50));
 
         // Set read timeout of UART TOUT feature
-        ESP_ERROR_CHECK(uart_set_rx_timeout(UART_NUM_EXTERNAL_DEVICE, RS485_READ_TOUT));
+//        ESP_ERROR_CHECK(uart_set_rx_timeout(UART_NUM_EXTERNAL_DEVICE, 0));
 
         // GPIO Pin to enable RS485 Circuitry
         RS485_ENABLE();
@@ -125,10 +125,10 @@ void uartDeviceInit(void) {
 
         ESP_LOGW(UART_TAG,"Device configured for RS-232 and baudrate set to: %d", uart_bpu_config.baud_rate);
 
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, 50, &uart0_queue, 0) );
-//        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, 0, NULL, 0) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, sizeof(QueueHandle_t), &uartExternalQueue, 0) );
         ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
         ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS232_TXD_PIN, RS232_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
+        ESP_ERROR_CHECK(uart_pattern_queue_reset(UART_NUM_EXTERNAL_DEVICE, 50));
 
         // GPIO Pin to enable RS232 Circuitry
         RS232_ENABLE();
@@ -154,7 +154,6 @@ void UartPeripheralCell()
     ESP_LOGD(UART_TAG, "Receive data from the STM32 uart peripheral: %c", (int)uartDataCell);
 
     uartDataCell[rxBytes] = 0;
-    SetCommandLineIndex();
 
     for ( int i = 0; i < rxBytes; i++ )
     {
@@ -186,7 +185,6 @@ void UartPeripheralRadio()
     ESP_LOGD(UART_TAG, "Receive data from the MSP uart peripheral: %c", (int)uartDataRadio);
 
     uartDataRadio[rxBytes] = 0;
-    SetCommandLineIndex();
 
     for ( int i = 0; i < rxBytes; i++ )
     {
@@ -274,7 +272,7 @@ void UartEventTask(){
     {
         ESP_LOGD(UART_TAG, "Waiting for event. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
         //Waiting for UART event.
-        if(xQueueReceive(uart0_queue, (void * )&event, (TickType_t)portMAX_DELAY)) {
+        if(xQueueReceive(uartExternalQueue, (void * )&event, (TickType_t)portMAX_DELAY)) {
             memset(dtmp,0,sizeof(uint8_t)*RX_BUF_SIZE);
             ESP_LOGD(UART_TAG, "uart[%d] event: %d", UART_NUM_EXTERNAL_DEVICE,event.type);
             switch(event.type) {
@@ -286,9 +284,10 @@ void UartEventTask(){
 
 //                   ESP_LOGW(UART_TAG, "[UART DATA SIZE]: %d", event.size);
                    rxBytes = uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, dtmp, event.size, portMAX_DELAY);
-                   ESP_LOGD(UART_TAG, "[UART DATA]: %s", dtmp);
+                   ESP_LOGD(UART_TAG, "[UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
 
                    ptr = dtmp;
+                   dtmp[rxBytes]=0;
 
                    for ( int i = 0; i < event.size; i++ )
                    {
@@ -296,7 +295,8 @@ void UartEventTask(){
                        ptr++;
                    }
 
-                   uart_flush(UART_NUM_EXTERNAL_DEVICE);
+                   uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
+                   xQueueReset(uartExternalQueue);
 
                    break;
                //Event of HW FIFO overflow detected
@@ -306,7 +306,7 @@ void UartEventTask(){
                    // The ISR has already reset the rx FIFO,
                    // As an example, we directly flush the rx buffer here in order to read more data.
                    uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
-                   xQueueReset(uart0_queue);
+                   xQueueReset(uartExternalQueue);
                    break;
                //Event of UART ring buffer full
                case UART_BUFFER_FULL:
@@ -314,7 +314,7 @@ void UartEventTask(){
                    // If buffer full happened, you should consider increasing your buffer size
                    // As an example, we directly flush the rx buffer here in order to read more data.
                    uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
-                   xQueueReset(uart0_queue);
+                   xQueueReset(uartExternalQueue);
                    break;
                //Event of UART RX break detected
                case UART_BREAK:
