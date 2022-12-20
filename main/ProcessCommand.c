@@ -280,7 +280,7 @@ static bool checkControllerId(char* reqId){
 
     if(strcmp(reqId, controllerId) != 0)
     {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed incorrect Serial numbers. Actual is: %s. Expected is %s", controllerId, reqId);
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed incorrect Serial numbers. Expected is: %s. Received is %s", controllerId, reqId);
         return false;
     }
     return true;
@@ -473,22 +473,38 @@ static void CommandHelp(void)
 
 /*
  * Function     : CommandReset
- * Description  : rst no parameter will reset the ESP32
- *                rst with param == 100, will reset all the cell modules
- *                rst with param (ex. 1,3,6 etc), will reset the specific cell id.
- * Parameters   : None
+ * Description  : This command can reset the following.
+ *                - Resets the ESP32 chip
+ *                - Reset a specific cell module.
+ *                - Resets all cell modules connected to this controller module.
+ *
+ * Parameters   : param1 Controller Id (remove param2 to reset the ESP32)
+ *              : param2 Cell id to reset. Set to 0 if all cell id will be reset.
  * Returns      : None
  */
 static void CommandReset(void)
 {
     int param[1];
     char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
+
+    // Suspend the control module from retrieving data from the cell modules.
+    SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
+
 
     // No parameter means reset the ESP 32 chip
     if ( !GetIntArg(&(param[0]) )){
 
-        // Suspend the control module from retrieving data from the cell modules.
-        SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
+
         for ( int x = 5; x > 0;x-- )
         {
             ESP_LOGW(PROCESS_COMMAND_TAG, "ESP to reset in %d",x);
@@ -498,14 +514,14 @@ static void CommandReset(void)
         esp_restart();
     } else {
 
-        if (param[0] == 100){
+        if (param[0] == 0){
 
             ESP_LOGW(PROCESS_COMMAND_TAG, "Resetting all cell modules");
             for (int x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++){
-                ESP_LOGW(PROCESS_COMMAND_TAG, "CommandReset cellid %d", x);
+                ESP_LOGD(PROCESS_COMMAND_TAG, "CommandReset cellid %d", x);
                 snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", x );
                 UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                vTaskDelay(2000/portTICK_PERIOD_MS);
+                vTaskDelay(1000/portTICK_PERIOD_MS);
             }
         }else{
 
@@ -518,10 +534,28 @@ static void CommandReset(void)
             UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
         }
     }
+
+    SetCellDataProcessStatus(GETCELLDATA_UPD);
 }
 
+/*
+ * Function     : CommandResetRadio
+ * Description  : This command resets the radio module (MSP430 chip)
+ * Parameters   : param1 Controller Id
+ * Returns      : None
+ */
 static void CommandResetRadio(void)
 {
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId) ){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+        return;
+    }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandResetRadio");
 
@@ -535,9 +569,19 @@ static void CommandListPeers(void)
 {
     int outString;
     char *xbuffer;
+    char *reqControllerId;
 
     char *msg = "Requested list peers";
     asprintf(&m_CommandResult,"%s \n\r", msg );
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     outString = asprintf(&xbuffer,"lsd\n\r" );
     UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_RADIO_CHIP);
@@ -555,10 +599,22 @@ static void CommandListPeers(void)
 static void CommandAdcSetCurrentSensorType(void)
 {
     int currentSensorType;
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
+
     if (!GetIntArg(&(currentSensorType) )){
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAdcSetCurrentSensorType: Missing parameter");
         return;
     }
+
     if ( currentSensorType != CURRENT_TYPE_25_AMP  ||
          currentSensorType != CURRENT_TYPE_50_AMP  ||
          currentSensorType != CURRENT_TYPE_100_AMP ||
@@ -590,6 +646,16 @@ static void CommandAdcGetCurrentBaseline(void)
 {
     uint16_t adc_baseline =0, adc_voltage =0;
     char *errorMsg;
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     if ( AdcEvalCurrentBaseline(&adc_baseline, &adc_voltage) )
     {
@@ -625,6 +691,17 @@ void CommandResetResponse(void)
 static void CommandDeviceInfo(void)
 {
     char *msg = "ESP32 device\r\n";
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
+
     asprintf(&m_CommandResult, "%s\n\r",msg);
 
     char *nfo = "nfo\r\n";
@@ -638,6 +715,18 @@ static void CommandVersionInfo(void)
     int cellid;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     const esp_app_desc_t *ver;
+
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
+
     ver = esp_ota_get_app_description();
 
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
@@ -697,11 +786,10 @@ static void CommandRadioRfidAdrResp(void)
     }
 
     if ( result == 1 ){
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Setting of RFID Address completed.");
-//        CtrlMngrWriteToFlash(NVM_DEVICE_SERIAL_NUMBER_FLAG, 1);
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Setting RFID Address completed.");
         FlashWrite(m_NVM_KeyString[NVM_DEVICE_SERIAL_NUMBER_FLAG], 1);
     }else{
-        ESP_LOGE(PROCESS_COMMAND_TAG,"Setting of RFID Address not correct. Try resending srn command again.");
+        ESP_LOGE(PROCESS_COMMAND_TAG,"Setting RFID Address not correct. Try re-sending srn command again.");
     }
 }
 
@@ -718,6 +806,16 @@ void CommandRadioConfigAdr(void)
     int frame = 0;
     int outstring;
     char *xbuffer;
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     if (!GetIntArg(&conveyor) || !GetIntArg(&position) || !GetIntArg(&frame)){
         // Retrieving the current radio rf address
@@ -733,7 +831,7 @@ void CommandRadioConfigAdr(void)
 
 /*
  * Function     : CommandRadioConfigAdrRsp
- * Description  : rad command. a response command from adr
+ * Description  : rad command. a response command from adr coming from radio module.
  * Parameters   : None
  * Returns      : None
  */
@@ -768,6 +866,16 @@ static void CommandChannel(void)
     int param[2], outstring;
     char *xbuffer;
     char *msg = "chn";
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     if ( !GetIntArg(&(param[0])) ) {
         outstring = asprintf(&xbuffer,"%s\n\r",msg );
@@ -786,6 +894,16 @@ static void CommandIdentifyFlash(void)
 {
     int param[2];
     char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash.");
 
@@ -887,6 +1005,16 @@ static void CommandRequestCellData(void)
     int param[1];
     CellData_t *cellData;
 
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Requesting Cell Data.");
 
@@ -930,7 +1058,7 @@ static void CommandRequestCellData(void)
 
 /*
  * Function     : CommandUpdResponse
- * Description  : rpd command. A response by the cell module. This contains cell data
+ * Description  : rpd command. A response from the cell module. This contains cell data
  *                to be stored in the control module.
  * Parameters   :
  * Returns      :
@@ -1236,6 +1364,16 @@ static void CommandStartPair(void)
     char *xbuffer;
     char *pst = "pst";
     int param[1];
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
 
@@ -1258,7 +1396,7 @@ static void CommandStartPair(void)
 
 /*
  * Function     : CommandPairingRequest
- * Description  :
+ * Description  : Command from Cell modules.
  * Parameters   :
  * Returns      :
  */
@@ -1384,7 +1522,8 @@ static void CommandReqTotalCells(void)
 /*
  * Function     : CommandExternalDevReqData
  * Description  : Requesting all cell data from a control module.
- *              : Origin of request can be from, External device (either RS-232 or RS-485) or web service api.
+ *              : Origin of request can be from, External device (either RS-232 or RS-485).
+ *              : For http server request, use rcd command.
  * Parameters   : param1: Control module serial ID (or MAC address)
  *                param2: bpu status
  *                param3: from cell id to retrieve
@@ -1472,8 +1611,7 @@ static void CommandExternalDevReqData(void)
         cellData->bpuStatus = bpuStatus;
     }
 
-//    out = cJSON_PrintUnformatted(root);
-    out = cJSON_Print(root);
+    out = cJSON_PrintUnformatted(root);
     outString = asprintf(&xbuffer,"%s\r\n",out);
 
     ESP_LOGW(PROCESS_COMMAND_TAG,"Transmitting cell data back to external device");
@@ -1528,7 +1666,7 @@ static void CommandExternalDevPairAck(void){
     int outString;
 
     if ( !GetArg(&reqControllerId) ) {
-        ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. GetArg()");
+        ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. Missing controller id.");
         return;
     }
 
@@ -1548,7 +1686,13 @@ static void CommandExternalDevPairAck(void){
 
 }
 
-
+/*
+ * Function     : CommandExternalDevPair
+ * Description  : Notify the system that bpu has sent a pairing request to controller modules.
+ *                At this state, controller id is still unknown to bpu.
+ * Parameters   :
+ * Returns      :
+ */
 static void CommandExternalDevPair(void){
     ESP_LOGI(PROCESS_COMMAND_TAG,"CommandExternalDevPair");
     SetExtDevPairingStatus(EXT_DEVICE_PAIRING_TEST);
@@ -1569,6 +1713,16 @@ static void CommandChangeCellId(void)
     int currentCellId;
     int newCellId;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     if ( !GetIntArg(&(currentCellId) ) || !GetIntArg(&(newCellId)) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
@@ -1594,7 +1748,16 @@ static void CommandChangeTotalCellsPaired()
 {
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandChangeTotalCellsPaired");
     int newTotalPairedCells;
+    char *reqControllerId;
 
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     if ( !GetIntArg(&(newTotalPairedCells)) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
@@ -1607,7 +1770,7 @@ static void CommandChangeTotalCellsPaired()
 
 /*
  * Function     : CommandReadFlash
- * Description  : Reads the flash memory
+ * Description  : Reads the flash memory of esp32
  * Parameters   : None
  * Returns      : None
  */
@@ -1617,6 +1780,16 @@ static void CommandDumpFlashMemory(void)
     uint16_t nvm[NVM_TOTAL_KEY];
     char *xbuffer;
     char *temp = "Current value in flash memory. \n\r";
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
 
@@ -1645,11 +1818,28 @@ static void CommandDumpFlashMemory(void)
 
 }
 
-
+/*
+ * Function     : CommandEraseCellModuleFlash
+ * Description  : Erase the flash memory of the cell modules
+ * Parameters   : param0, controller id
+ *              : param1, cell id
+ * Returns      : None
+ */
 static void CommandEraseCellModuleFlash(void)
 {
     int cellId;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
+
 
     if ( !GetIntArg(&(cellId)) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
@@ -1676,6 +1866,17 @@ static void CommandEraseCellModuleFlash(void)
 static void CommandSuspendResumeCellData(void)
 {
     int param[1];
+
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
 
     if ( !GetIntArg(&(param[0])) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
@@ -1704,6 +1905,17 @@ static void CommandGetCellResRef(void)
 
     int cellId;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
+
 
     if ( !GetIntArg(&(cellId)) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
@@ -1757,6 +1969,17 @@ static void CommandFlashWrite(void)
     char *data;
     int outstring;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
+
     //CellData_t cellData;
     if ( !GetArg(&(address)) || !GetArg(&(data)) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAddress parameter missing");
@@ -1780,6 +2003,18 @@ static void CommandFlashRead(void)
     char *address;
     int outstring;
     char *xbuffer;
+    char *reqControllerId;
+
+    if ( !GetArg(&reqControllerId)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
+
+
     if ( !GetArg(&(address)) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAddress parameter missing");
         return;
