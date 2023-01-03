@@ -297,9 +297,9 @@ static esp_err_t post_handler(httpd_req_t *req)
 
                 int count = asprintf(&commandLine,"%s %s %s %s %s \r\n", command, param1, param2, param3, param4);
                 ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
-                ESP_LOGI(HTTP_TAG, "count = %d", count);
+                ESP_LOGD(HTTP_TAG, "count = %d", count);
                 ProcessCommandLine(commandLine);
-                ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
+                ESP_LOGD(HTTP_TAG, "Command Result = %s", m_CommandResult);
                 httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));
             }
             free(querybuf);

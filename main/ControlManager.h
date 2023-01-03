@@ -61,8 +61,10 @@ typedef enum
 }IO_InputConfType_e;
 
 typedef struct{
-        char     *controlSerialNumber;
-        char     *deviceName;
+        char *controlSerialNumber;
+        char *deviceName;
+        char *radioVer;
+        char *cellVer;
         uint8_t  maximumAllowedPairedCells;
         PowerSupply_e powerSupply;
         ExternalHwSerialType_e serialType;
@@ -114,8 +116,6 @@ bool CtrlMngrUpdateConfigParam (int type, int *value);
 void SetCellModulesToSleep();
 void CtrlMngrAnalysedCellMod();
 
-ControllerDeviceInfo_t CtrlMngrGetControlInfo();
-void CtrlMngrSetFlagData(int fromCellId, int toCellId);
-bool CtrlMngrGetFlagData();
+ControllerDeviceInfo_t *CtrlMngrControlInfo();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

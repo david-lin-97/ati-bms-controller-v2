@@ -30,7 +30,6 @@ static CellData_t m_CellData[REGRISTERED_CELLS_MAX];
 static CellConfigParam_t m_configParam;
 static uint8_t m_deviceSerialNumFlag;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
-static char *m_firmwareVer = "0.0.0.1";
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
 /*
  * Function     : sendControlModToSleep
@@ -310,10 +309,13 @@ void CtrlMngrInit(){
         setRadioConfigAddress();
     }
 
-    const esp_app_desc_t *ver;
-    ver = esp_ota_get_app_description();
+    const esp_app_desc_t *controllerVer;
+    controllerVer = esp_ota_get_app_description();
 
-    ESP_LOGI(CONTROL_MANAGER_TAG, "Firmware version: %s, Compile Date: %s, Time: %s",ver->version, ver->date, ver->time);
+    char *radioVer = "ver\r\n";
+    UartTransmitMessage((uint8_t*)radioVer, strlen(radioVer),  UART_NUM_RADIO_CHIP);
+
+    ESP_LOGI(CONTROL_MANAGER_TAG, "Firmware version: %s, Compile Date: %s, Time: %s",controllerVer->version, controllerVer->date, controllerVer->time);
 
 }
 /*
@@ -658,8 +660,8 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
  * Parameters   : cellid
  * Returns      : None
  */
-ControllerDeviceInfo_t CtrlMngrGetControlInfo(){
-    return m_device;
+ControllerDeviceInfo_t *CtrlMngrControlInfo(){
+    return &m_device;
 }
 
 void CtrlMngrLoop()
