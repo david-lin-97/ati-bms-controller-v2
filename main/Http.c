@@ -200,7 +200,7 @@ static esp_err_t checkAuthentication(httpd_req_t *req){
         }
 
         if (httpd_req_get_hdr_value_str(req, "Authorization", buf, buf_len) == ESP_OK) {
-            ESP_LOGW(HTTP_TAG, "Received Authorization: %s", buf);
+            ESP_LOGI(HTTP_TAG, "Received Authorization: %s", buf);
         } else {
             ESP_LOGE(HTTP_TAG, "No auth value received");
         }
@@ -223,7 +223,7 @@ static esp_err_t checkAuthentication(httpd_req_t *req){
             free(auth_credentials);
             return ESP_FAIL;
         } else {
-            ESP_LOGW(HTTP_TAG, "Authenticated!");
+            ESP_LOGI(HTTP_TAG, "Authenticated!");
             httpd_resp_set_status(req, HTTPD_200);
             httpd_resp_set_type(req, "application/json");
             httpd_resp_set_hdr(req, "Connection", "keep-alive");
@@ -253,13 +253,13 @@ static esp_err_t post_handler(httpd_req_t *req)
         char *commandLine;
 
         buf_len = httpd_req_get_url_query_len(req) + 1;
-        ESP_LOGW(HTTP_TAG, "Query length => %d", buf_len);
+        ESP_LOGI(HTTP_TAG, "Query length => %d", buf_len);
 
         if (buf_len > 1) {
             querybuf = malloc(buf_len);
             if (httpd_req_get_url_query_str(req, querybuf, buf_len) == ESP_OK)
             {
-                ESP_LOGW(HTTP_TAG, "Found URL query => %s", querybuf);
+                ESP_LOGI(HTTP_TAG, "Found URL query => %s", querybuf);
                 char command[4];
                 char param1[16];
                 char param2[16];
@@ -268,36 +268,36 @@ static esp_err_t post_handler(httpd_req_t *req)
                 /* Get value of expected key from query string */
                 if (httpd_query_key_value(querybuf, "command", command, sizeof(command)) == ESP_OK)
                 {
-                    ESP_LOGW(HTTP_TAG, "Found URL query parameter: command = %s", command);
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter: command = %s", command);
                 }
                 if (httpd_query_key_value(querybuf, "param1", param1, sizeof(param1)) == ESP_OK)
                 {
-                    ESP_LOGW(HTTP_TAG, "Found URL query parameter 1 = %s", param1);
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 1 = %s", param1);
                 } else {
                     param1[0] = NULL;
                 }
                 if (httpd_query_key_value(querybuf, "param2", param2, sizeof(param2)) == ESP_OK)
                 {
-                    ESP_LOGW(HTTP_TAG, "Found URL query parameter 2 = %s", param2);
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 2 = %s", param2);
                 } else {
                     param2[0] = NULL;
                 }
                 if (httpd_query_key_value(querybuf, "param3", param3, sizeof(param3)) == ESP_OK)
                 {
-                    ESP_LOGW(HTTP_TAG, "Found URL query parameter 3 = %s", param3);
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 3 = %s", param3);
                 } else {
                     param3[0] = NULL;
                 }
                 if (httpd_query_key_value(querybuf, "param4", param4, sizeof(param4)) == ESP_OK)
                 {
-                    ESP_LOGW(HTTP_TAG, "Found URL query parameter 4 = %s", param4);
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 4 = %s", param4);
                 } else {
                     param4[0] = NULL;
                 }
 
                 int count = asprintf(&commandLine,"%s %s %s %s %s \r\n", command, param1, param2, param3, param4);
                 ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
-                ESP_LOGW(HTTP_TAG, "count = %d", count);
+                ESP_LOGI(HTTP_TAG, "count = %d", count);
                 ProcessCommandLine(commandLine);
                 ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
                 httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));

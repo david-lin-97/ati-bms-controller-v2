@@ -109,8 +109,6 @@ bool CtrlMngrUpdateConfigParam (int type, int *value);
 
 //void CtrlMngrWriteToFlash(NVM_KeyString_Index index, uint16_t val );
 
-char *CtrlMngrGetFwVer();
-
 //int32_t *CtrlMangrGetNvmData();
 
 void SetCellModulesToSleep();
@@ -119,6 +117,5 @@ void CtrlMngrAnalysedCellMod();
 ControllerDeviceInfo_t CtrlMngrGetControlInfo();
 void CtrlMngrSetFlagData(int fromCellId, int toCellId);
 bool CtrlMngrGetFlagData();
-void ExternalDeviceGetData();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

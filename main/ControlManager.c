@@ -16,10 +16,7 @@
 #include "ControlManager.h"
 #include "Http.h"
 #include "Adc.h"
-#include <cJSON.h>
 #include <Wifi.h>
-//#include "esp_system.h"
-//#include "esp_app_format.h"
 #include "esp_ota_ops.h"
 
 
@@ -32,12 +29,6 @@ static ControllerDeviceInfo_t m_device;
 static CellData_t m_CellData[REGRISTERED_CELLS_MAX];
 static CellConfigParam_t m_configParam;
 static uint8_t m_deviceSerialNumFlag;
-static bool m_GetAllCellDataFlag;
-static int m_FromCellId;
-static int m_toCellId;
-
-
-//static CheckCellData_e m_CheckCellData;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static char *m_firmwareVer = "0.0.0.1";
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
@@ -278,11 +269,6 @@ void CtrlMngrInit(){
     PairingInit();
     ExternalPairingProcessInit();
     BpuPairingProcessInit();
-    m_GetAllCellDataFlag = false;
-
-
-
-
 
     if ( m_totalCellsPaired == 0xff || m_totalCellsPaired > REGRISTERED_CELLS_MAX){
         ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid total number of paired cells. m_totalCellsPaired: %d", m_totalCellsPaired);
@@ -433,6 +419,14 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 {
     bool ret = true;
 
+    if (value[0] > 0xFFFF || value[1] > 0xFFFF){
+        return false;
+    }
+
+    if (value[0] < 0 || value[1] < 0){
+        return false;
+    }
+
     switch(type)
     {
 
@@ -440,44 +434,61 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     {
         m_configParam.maxCellVoltage = value[0];
         m_configParam.minCellVoltage = value[1];
-        FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.maxCellVoltage);
-        FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.minCellVoltage);
+        if (FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.maxCellVoltage)){
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.minCellVoltage);
+        } else {
+            ret = false;
+        }
+
         break;
     }
     case BMS_CELL_CFG_CRTL_VOLT:
     {
         m_configParam.maxCellBalanceThreshold = value[0];
         m_configParam.minCellBalanceThreshold = value[1];
-        FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.maxCellBalanceThreshold);
-        FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.minCellBalanceThreshold);
+        if (FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.maxCellBalanceThreshold)){
+            ret =FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.minCellBalanceThreshold);
+        } else {
+            ret = false;
+        }
+
         break;
     }
     case BMS_CELL_CFG_NTC_RES:
     {
         m_configParam.maxNtcRes = value[0];
         m_configParam.minNtcRes = value[1];
-        FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.maxNtcRes);
-        FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.minNtcRes);
+        if (FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.maxNtcRes)){
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.minNtcRes);
+        } else {
+            ret = false;
+        }
+
         break;
     }
     case BMS_CELL_CFG_SHNT_RTC:
     {
         m_configParam.maxShuntNtc = value[0];
         m_configParam.minShuntNtc = value[1];
-        FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX],m_configParam.maxShuntNtc);
-        FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MIN],m_configParam.minShuntNtc);
+        if (FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX],m_configParam.maxShuntNtc)){
+            ret = FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MIN],m_configParam.minShuntNtc);
+        } else {
+            ret = false;
+        }
+
         break;
     }
     case BMS_CELL_CFG_CELL_RES:
     {
+
         m_configParam.maxCellRes = value[0];
-        FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.maxCellRes);
+        ret = FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.maxCellRes);
         break;
     }
     case BMS_CELL_CFG_VOLT_HYST:
     {
         m_configParam.cellVoltHyst = value[0];
-        FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST],m_configParam.cellVoltHyst);
+        ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST],m_configParam.cellVoltHyst);
         break;
     }
     case BMS_CELL_CFG_NTC_HYST:
@@ -640,15 +651,6 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 //    FlashWrite( m_NVM_KeyString[index],m_NvmData[index] );
 //}
 
-/*
- * Function     :
- * Description  :
- * Parameters   :
- * Returns      :
- */
-char *CtrlMngrGetFwVer() {
-    return m_firmwareVer;
-}
 
 /*
  * Function     : CtrlMngrGetControlInfo
@@ -660,84 +662,12 @@ ControllerDeviceInfo_t CtrlMngrGetControlInfo(){
     return m_device;
 }
 
-
-void CtrlMngrSetFlagData(int fromCellId, int toCellId){
-    m_GetAllCellDataFlag = true;
-    m_FromCellId = fromCellId;
-    m_toCellId = toCellId;
-}
-
-bool CtrlMngrGetFlagData(){
-
-    return m_GetAllCellDataFlag;
-}
-
-void ExternalDeviceGetData(){
-
-    CellData_t *cellData;
-    int outString;
-    char *xbuffer;
-    char *control_id;
-    control_id = CtrlMngrGetDeviceSrn();
-    int rssi = 0; // For serial communication, rssi level is set to 0.
-    char *status;
-    cJSON *root, *data, *cell;
-    char *out;
-
-    root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "controller_id", cJSON_CreateString(control_id));
-    cJSON_AddItemToObject(root, "results", data = cJSON_CreateArray());
-
-    for (int x = m_FromCellId; x <= m_toCellId; x++){
-
-        cellData = CtrlMngrGetCellData2(x);
-        status = (cellData->status) ? "ok" : "err";
-
-        cJSON_AddItemToArray(data, cell = cJSON_CreateObject());
-
-        cJSON_AddItemToObject(cell, "cell_id", cJSON_CreateNumber(cellData->cellid));
-        cJSON_AddItemToObject(cell, "status", cJSON_CreateString(status));
-        cJSON_AddItemToObject(cell, "cell", cJSON_CreateNumber(cellData->volt));
-        cJSON_AddItemToObject(cell, "resistance", cJSON_CreateNumber(cellData->resistance));
-        cJSON_AddItemToObject(cell, "current", cJSON_CreateNumber(cellData->current));
-        cJSON_AddItemToObject(cell, "ntc_res", cJSON_CreateNumber(cellData->ntcRes));
-        cJSON_AddItemToObject(cell, "ntc_res_ext", cJSON_CreateNumber(cellData->NtcResistanceEXT));
-        cJSON_AddItemToObject(cell, "shunt", cJSON_CreateString(cellData->shuntStatus ? "Enabled" : "Disabled"));
-        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(!cellData->cellAlarmStatus ? "Enabled" : "Disabled"));
-        cJSON_AddItemToObject(cell, "rssi", cJSON_CreateNumber(rssi));
-
-    }
-
-    out = cJSON_PrintUnformatted(root);
-    outString = asprintf(&xbuffer,"%s\r\n",out);
-
-    ESP_LOGI(CONTROL_MANAGER_TAG,"Transmitting cell data back to external device");
-
-    if (outString == -1) {
-        ESP_LOGE(CONTROL_MANAGER_TAG,"Invalid data. Not allowed to be sent out in the UART TX.");
-    } else {
-        UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL_DEVICE);
-        ESP_LOGI(CONTROL_MANAGER_TAG,"Transmission complete.");
-    }
-
-    cJSON_Delete(root);
-
-    free(out);
-    free(xbuffer);
-
-    m_GetAllCellDataFlag = false;
-
-}
-
 void CtrlMngrLoop()
 {
     CellDataProcessLoop();
     PairingProcessOp();
     ExtDevPairingProcessOp();
     BpuPairingProcessOp();
-
-
-
 }
 
 

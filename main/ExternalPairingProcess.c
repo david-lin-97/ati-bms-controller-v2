@@ -89,7 +89,7 @@ void ExtDevPairingProcessOp(){
         }
 
         if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
-            ESP_LOGW(EXTDEV_PAIRING_TAG,"xdy command not received.");
+            ESP_LOGW(EXTDEV_PAIRING_TAG,"xpr command not received.");
             SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DISABLE);
         } else {
             m_ExtDevPairingReqTimer++;
