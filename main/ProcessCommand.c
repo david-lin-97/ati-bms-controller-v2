@@ -47,6 +47,8 @@ static unsigned mCommandLineCellIndex;
 static char *mParsePointer;
 //static uint8_t mCommandTableIndex;
 static uint8_t mRequestedCellId;
+static char *mRadioFirmware;
+static char *mCellFirmware;
 //static char m_CommandTempStr[4] = { 0, 0, 0, 0 };
 
 static void CommandHelp(void);
@@ -780,9 +782,6 @@ static void CommandVersionInfo(void)
     const esp_app_desc_t *fwVer;
     char *ver = "ver";
     char *bpuMsg;
-    ControllerDeviceInfo_t *deviceInfo;
-    deviceInfo = CtrlMngrControlInfo();
-
     char *reqControllerId;
 
     if ( !GetArg(&reqControllerId)){
@@ -806,26 +805,26 @@ static void CommandVersionInfo(void)
    }else if ( param1 == 0 ){
        // Retrieve version info of the radio module.
        ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo with param set to: %d",param1);
-       if (deviceInfo->radioVer != NULL && deviceInfo->radioVer[0] == '\0' ){
-          ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo. deviceInfo->radioVer is empty. Retrieve it from the radio module.");
+       if (mRadioFirmware != NULL && mRadioFirmware[0] == '\0' ){
+          ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo. mRadioFirmware is empty. Retrieve it from the radio module.");
           snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s\n\r", ver);
           UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_RADIO_CHIP);
        }else{
-          ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo, Radio fw version: %s", deviceInfo->radioVer);
-          bpuMsg = updateToJsonFormat(true, deviceInfo->radioVer);
+          ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo, Radio fw version: %s", mRadioFirmware);
+          bpuMsg = updateToJsonFormat(true, mRadioFirmware);
           if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
               UartTransmitMessage((uint8_t*)bpuMsg, strlen(bpuMsg), UART_NUM_EXTERNAL_DEVICE);
           }
        }
    } else {
        // Retrieve version info of the cell id specified.
-      if (deviceInfo->cellVer != NULL && deviceInfo->cellVer[0] == '\0'){
+      if (mCellFirmware != NULL && mCellFirmware[0] == '\0'){
           snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", ver,param1);
           ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo, %s",xbuffer);
           UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
       }else{
-          ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo, Cell fw version: %s", deviceInfo->cellVer);
-          bpuMsg = updateToJsonFormat(true, deviceInfo->cellVer);
+          ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo, Cell fw version: %s", mCellFirmware);
+          bpuMsg = updateToJsonFormat(true, mCellFirmware);
           if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
               UartTransmitMessage((uint8_t*)bpuMsg, strlen(bpuMsg), UART_NUM_EXTERNAL_DEVICE);
           }
@@ -841,8 +840,6 @@ static void CommandVersionInfo(void)
  */
 static void CommandVersionInfoResp(void){
     char *verInfo;
-    ControllerDeviceInfo_t *deviceInfo;
-    deviceInfo = CtrlMngrControlInfo();
 
     if (!GetArg(&verInfo)){
         ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfoResp, Invalid parameter.");
@@ -852,9 +849,9 @@ static void CommandVersionInfoResp(void){
     ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfoResp, parameter: %s",verInfo);
 
     if (requestingProcess() == PROCESSTYPE_RADIO_CHIP){
-        deviceInfo->radioVer = verInfo;
+        mRadioFirmware = verInfo;
     }else if (requestingProcess() == PROCESSTYPE_CELL_MODULES){
-        deviceInfo->cellVer = verInfo;
+        mCellFirmware = verInfo;
     }else{
         //Do nothing
     }

@@ -311,11 +311,15 @@ void CtrlMngrInit(){
 
     const esp_app_desc_t *controllerVer;
     controllerVer = esp_ota_get_app_description();
+    ESP_LOGI(CONTROL_MANAGER_TAG, "Firmware version: %s, Compile Date: %s, Time: %s",controllerVer->version, controllerVer->date, controllerVer->time);
 
     char *radioVer = "ver\r\n";
     UartTransmitMessage((uint8_t*)radioVer, strlen(radioVer),  UART_NUM_RADIO_CHIP);
 
-    ESP_LOGI(CONTROL_MANAGER_TAG, "Firmware version: %s, Compile Date: %s, Time: %s",controllerVer->version, controllerVer->date, controllerVer->time);
+
+    char cellVer[CELLBUFFERTRANSMITSIZE];
+    snprintf(cellVer, CELLBUFFERTRANSMITSIZE,"ver 1\n\r");
+    UartTransmitMessage((uint8_t *)&cellVer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
 
 }
 /*

@@ -63,8 +63,6 @@ typedef enum
 typedef struct{
         char *controlSerialNumber;
         char *deviceName;
-        char *radioVer;
-        char *cellVer;
         uint8_t  maximumAllowedPairedCells;
         PowerSupply_e powerSupply;
         ExternalHwSerialType_e serialType;
