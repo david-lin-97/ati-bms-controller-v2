@@ -1249,7 +1249,11 @@ static void CommandRequestParameter(void)
  * Description  : Handles the xrp command from the bpu.
  *                Saves the controller configuration to the flash memory.
  *                Send configuration update to the connected cell modules.
- * Parameters   : None
+ * Parameters   : Controller Id
+ *                Config Type
+ *                param0
+ *                param1
+ *                cellId: If cell Id is provided, then it is a process for calibration.
  * Returns      : None
  */
 static void CommandUpdateConfig(void)
@@ -1261,6 +1265,7 @@ static void CommandUpdateConfig(void)
     CellConfigParam_t *configParam;
     char *reqControllerId;
     char *controllerId;
+    int cellId;
 
     controllerId = CtrlMngrGetDeviceSrn();
 
@@ -1269,6 +1274,8 @@ static void CommandUpdateConfig(void)
                 reqControllerId, configtype, param[0], param[1]);
         return;
     }
+
+    GetIntArg(&(cellId)); // retrieving the cell id if provided.
 
     if (!checkControllerId(reqControllerId)){
         return;
@@ -1342,6 +1349,16 @@ static void CommandUpdateConfig(void)
         // Resumes retrieval of cell data from cell modules
         vTaskDelay(2000/portTICK_PERIOD_MS);
         SetCellDataProcessStatus(GETCELLDATA_UPD);
+
+    } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
+            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
+
+        snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", cellId, configtype, param[0], param[1] );
+        UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+        ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+    } else {
+        //do nothing
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid config type: %d", configtype);
     }
 
     asprintf(&m_CommandResult,"Configuration successful\n\r");
