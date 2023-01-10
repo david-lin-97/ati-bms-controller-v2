@@ -30,7 +30,7 @@
 #define HELPSIZE                                 200
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
-#define RSP_DELAY                                100
+#define RSP_DELAY                                500
 
 //static QueueHandle_t uart0_queue;
 static const char *PROCESS_COMMAND_TAG = "PROC CMD";
@@ -1201,42 +1201,42 @@ static void CommandRequestParameter(void)
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d\n\r", y, BMS_CELL_CFG_CELL_VOLT, configParam->maxCellVoltage, configParam->minCellVoltage );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_CRTL_VOLT, configParam->maxCellBalanceThreshold, configParam->minCellBalanceThreshold );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_NTC_RES, configParam->maxNtcRes, configParam->minNtcRes );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_SHNT_RTC, configParam->maxShuntNtc, configParam->minShuntNtc );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_CELL_RES, configParam->maxCellRes, 0 );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_VOLT_HYST, configParam->cellVoltHyst, configParam->cellVoltHyst );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_NTC_HYST, configParam->NtcResHyst, configParam->NtcResHyst );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", y, BMS_CELL_CFG_LOW_BATT, configParam->sleepVoltageThreshold, configParam->sleepVoltageThreshold );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(10/portTICK_PERIOD_MS);
+            vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
         }
     }
 
@@ -1268,14 +1268,13 @@ static void CommandUpdateConfig(void)
     int cellId;
 
     controllerId = CtrlMngrGetDeviceSrn();
+    memset(xbuffer,0,sizeof(xbuffer));
 
     if ( !GetArg(&reqControllerId) || !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdateConfig, Invalid parameters. reqControllerId: %s, configtype: %d, param[0]: %d, param[1]: %d",
                 reqControllerId, configtype, param[0], param[1]);
         return;
     }
-
-    GetIntArg(&(cellId)); // retrieving the cell id if provided.
 
     if (!checkControllerId(reqControllerId)){
         return;
@@ -1353,12 +1352,17 @@ static void CommandUpdateConfig(void)
     } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
             configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
 
+        if (!GetIntArg(&(cellId))){
+            ESP_LOGW(PROCESS_COMMAND_TAG,"Missing cell Id in the parameter");
+            return;
+        }
+
         snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d \n\r", cellId, configtype, param[0], param[1] );
         UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
         ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
     } else {
         //do nothing
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid config type: %d", configtype);
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Config type: %d", configtype);
     }
 
     asprintf(&m_CommandResult,"Configuration successful\n\r");
@@ -2199,10 +2203,11 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     CellData_t cellData = CtrlMngrGetCellData(cellId);
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "upd %d %d %d\n\r",
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "upd %d %d %d %s",
             cellData.cellid,
             cellData.bpuStatus,
-            cellData.shuntStatus );
+            cellData.shuntStatus,
+            LINE_TERMINATOR);
 
     ESP_LOGD(PROCESS_COMMAND_TAG, "Send upd to cell module: upd %d %d %d",
             cellData.cellid,
