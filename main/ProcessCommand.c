@@ -31,6 +31,11 @@
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
 #define RSP_DELAY                                500
+#define OK                                       "ok"
+#define ERR                                      "err"
+#define INVALID_PARAMETER                        "Invalid Parameter"
+#define MISSING_CONTROLLER_ID                    "Missing Controller ID"
+#define TRANSMITRADIOERROR                       "Unable to transmit message to radio"
 
 //static QueueHandle_t uart0_queue;
 static const char *PROCESS_COMMAND_TAG = "PROC CMD";
@@ -42,6 +47,8 @@ static unsigned mCommandLineCellIndex;
 static char *mParsePointer;
 //static uint8_t mCommandTableIndex;
 static uint8_t mRequestedCellId;
+static char *mRadioFirmware;
+static char *mCellFirmware;
 //static char m_CommandTempStr[4] = { 0, 0, 0, 0 };
 
 static void CommandHelp(void);
@@ -50,6 +57,7 @@ static void CommandResetRadio(void);
 static void CommandResetResponse(void);
 static void CommandDeviceInfo(void);
 static void CommandVersionInfo(void);
+static void CommandVersionInfoResp(void);
 static void CommandIdentifyFlash(void);
 static void CommandRequestData(void);
 static void CommandRequestCellData(void);
@@ -268,6 +276,35 @@ static bool isPairingDisabled()
 }
 
 /*
+ * Function     : updates the m_CommandResult to a json format for webservice.
+ *                Returns the updated json format.
+ * Description  : Checks the request control id from the actual control id.
+ * Parameters   : requested control id.
+ * Returns      : Updated json format to be used for UART messages back to External device / bpu
+ */
+static char* updateToJsonFormat(bool status, char *msg) {
+
+    cJSON *root;
+    char *out;
+
+    if (msg == NULL){
+        ESP_LOGE(PROCESS_COMMAND_TAG,"updateToJsonFormat. %s",INVALID_PARAMETER);
+        status = false;
+        msg = INVALID_PARAMETER;
+    }
+
+    root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, "status", cJSON_CreateString((status) ? OK : ERR));
+    cJSON_AddItemToObject(root, "msg", cJSON_CreateString(msg));
+
+    out = cJSON_PrintUnformatted(root);
+    asprintf(&m_CommandResult,"%s\r\n",out);
+    cJSON_Delete(root);
+
+    return m_CommandResult;
+}
+
+/*
  * Function     : checkControllerId
  * Description  : Checks the request control id from the actual control id.
  * Parameters   : requested control id.
@@ -277,10 +314,13 @@ static bool checkControllerId(char* reqId){
 
     char *controllerId;
     controllerId = CtrlMngrGetDeviceSrn();
+    char *xbuffer;
 
     if(strcmp(reqId, controllerId) != 0)
     {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed incorrect Serial numbers. Expected is: %s. Received is %s", controllerId, reqId);
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed incorrect Serial number. Expected is: %s. Received is %s", controllerId, reqId);
+        asprintf(&xbuffer,"Failed incorrect Serial numbers. Expected is: %s. Received is %s", controllerId, reqId);
+        updateToJsonFormat(false, xbuffer);
         return false;
     }
     return true;
@@ -289,6 +329,8 @@ static bool checkControllerId(char* reqId){
 static ProcessNumType_t requestingProcess(){
     char *taskName;
     taskName = pcTaskGetName(NULL);
+
+    ESP_LOGW(PROCESS_COMMAND_TAG,"TaskName: %s", taskName);
 
     if (strcmp(taskName,"uart_radio") ==0){
         return PROCESSTYPE_RADIO_CHIP;
@@ -301,6 +343,7 @@ static ProcessNumType_t requestingProcess(){
     }else if ( strcmp(taskName,"httpd") == 0 ){
         return PROCESSTYPE_HTTPD;
     }else{
+        ESP_LOGE(PROCESS_COMMAND_TAG,"Invalid taskName: %s", taskName);
         return PROCESSTYPE_INVALID;
     }
 }
@@ -349,6 +392,7 @@ static const TCommand commandTable[] = {
 	{ "rtp",    CommandResetResponse, "<none>" },
 	{ "nfo",    CommandDeviceInfo, "Info" },
 	{ "ver",    CommandVersionInfo, "Ver" },
+	{ "vir",    CommandVersionInfoResp, "Ver" },
 	{ "idt",    CommandIdentifyFlash, "<id> [count]" },
 	{ "upd",    CommandRequestData, "<id> <state> <shnt>" },
 	{ "rpd",    CommandUpdResponse, "cellid, volt, temp, temp_ext current, resistance, shunt." },
@@ -500,11 +544,9 @@ static void CommandReset(void)
     // Suspend the control module from retrieving data from the cell modules.
     SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
 
-
-    // No parameter means reset the ESP 32 chip
     if ( !GetIntArg(&(param[0]) )){
 
-
+        updateToJsonFormat(true, "ESP to reset");
         for ( int x = 5; x > 0;x-- )
         {
             ESP_LOGW(PROCESS_COMMAND_TAG, "ESP to reset in %d",x);
@@ -518,22 +560,28 @@ static void CommandReset(void)
 
             ESP_LOGW(PROCESS_COMMAND_TAG, "Resetting all cell modules");
             for (int x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++){
-                ESP_LOGD(PROCESS_COMMAND_TAG, "CommandReset cellid %d", x);
+                ESP_LOGW(PROCESS_COMMAND_TAG, "CommandReset cellid %d", x);
                 snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", x );
                 UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                vTaskDelay(1000/portTICK_PERIOD_MS);
+                vTaskDelay(1500/portTICK_PERIOD_MS);
             }
+            updateToJsonFormat(true, "Resetting all cell modules");
         }else{
 
             ESP_LOGW(PROCESS_COMMAND_TAG, "CommandReset cellid %d", param[0]);
 
-            char *msg = "Requested reset of cellid";
+            char *msg = "Reset cellid";
             asprintf(&m_CommandResult, "%s %d\n\r", msg, param[0] );
 
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", param[0] );
-            UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+            if (UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES)){
+                updateToJsonFormat(true, m_CommandResult);
+            } else {
+                updateToJsonFormat(false, m_CommandResult);
+            }
         }
     }
+
 
     SetCellDataProcessStatus(GETCELLDATA_UPD);
 }
@@ -559,10 +607,19 @@ static void CommandResetRadio(void)
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandResetRadio");
 
-    char *msg = "Requested reset of MSP430";
-    asprintf(&m_CommandResult,"%s \n\r", msg );
+
     char *rst = "rst\r\n";
-    UartTransmitMessage((uint8_t*)rst, 5,  UART_NUM_RADIO_CHIP);
+    char *msg = "reset radio";
+    char *bpuMsg;
+    if ( UartTransmitMessage((uint8_t*)rst, 5,  UART_NUM_RADIO_CHIP) ){
+        bpuMsg = updateToJsonFormat(true, msg);
+    } else {
+        bpuMsg = updateToJsonFormat(false, TRANSMITRADIOERROR);
+    }
+
+    if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+        UartTransmitMessage((uint8_t*)bpuMsg, strlen(bpuMsg), UART_NUM_EXTERNAL_DEVICE);
+    }
 }
 
 static void CommandListPeers(void)
@@ -708,18 +765,27 @@ static void CommandDeviceInfo(void)
     UartTransmitMessage((uint8_t*)nfo, strlen(nfo),  UART_NUM_RADIO_CHIP);
 }
 
-//TODO: Do we need to return the version via webservice?
-      //Are we returninig all version of all connected cell id?
+/*
+ * Function     : CommandVersionInfo
+ * Description  : Request version info of radio module, controller and cell module.
+ * Parameters   : Controller id
+ *                param1
+ *                  None    -> Retrieves controller version
+ *                  0       -> Retrieves radio version
+ *                  cellId  -> Retrieves cell version
+ * Returns      : None
+ */
 static void CommandVersionInfo(void)
 {
-    int cellid;
+    int param1;
     char xbuffer[CELLBUFFERTRANSMITSIZE];
-    const esp_app_desc_t *ver;
-
+    const esp_app_desc_t *fwVer;
+    char *ver = "ver";
+    char *bpuMsg;
     char *reqControllerId;
 
     if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        updateToJsonFormat(false, MISSING_CONTROLLER_ID );
         return;
     }
 
@@ -727,16 +793,68 @@ static void CommandVersionInfo(void)
        return;
     }
 
-    ver = esp_ota_get_app_description();
-
+    fwVer = esp_ota_get_app_description();
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
-    if ( !GetIntArg(&(cellid) ) ){
-        asprintf(&m_CommandResult,"ati-bms-control-module version: %s \n\r",ver->version);
-   }else{
-       snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "ver %d\n\r", cellid);
-       UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+    if ( !GetIntArg(&(param1) ) ){
+       // No parameter will retrieve the controller version.
+        bpuMsg = updateToJsonFormat(true, (char*)fwVer->version);
+       if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+           UartTransmitMessage((uint8_t*)bpuMsg, strlen(bpuMsg),  UART_NUM_EXTERNAL_DEVICE);
+       }
+   }else if ( param1 == 0 ){
+       // Retrieve version info of the radio module.
+       ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo with param set to: %d",param1);
+       if (mRadioFirmware != NULL && mRadioFirmware[0] == '\0' ){
+          ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo. mRadioFirmware is empty. Retrieve it from the radio module.");
+          snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s\n\r", ver);
+          UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_RADIO_CHIP);
+       }else{
+          ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo, Radio fw version: %s", mRadioFirmware);
+          bpuMsg = updateToJsonFormat(true, mRadioFirmware);
+          if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+              UartTransmitMessage((uint8_t*)bpuMsg, strlen(bpuMsg), UART_NUM_EXTERNAL_DEVICE);
+          }
+       }
+   } else {
+       // Retrieve version info of the cell id specified.
+      if (mCellFirmware != NULL && mCellFirmware[0] == '\0'){
+          snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s %d\n\r", ver,param1);
+          ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo, %s",xbuffer);
+          UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+      }else{
+          ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfo, Cell fw version: %s", mCellFirmware);
+          bpuMsg = updateToJsonFormat(true, mCellFirmware);
+          if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+              UartTransmitMessage((uint8_t*)bpuMsg, strlen(bpuMsg), UART_NUM_EXTERNAL_DEVICE);
+          }
+      }
    }
+}
+/*
+ * Function     : CommandVersionInfoResp
+ * Description  : Handles the version response from either the radio module or cell modules
+ *                and transmit it back to external device.
+ * Parameters   : None
+ * Returns      : None
+ */
+static void CommandVersionInfoResp(void){
+    char *verInfo;
+
+    if (!GetArg(&verInfo)){
+        ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfoResp, Invalid parameter.");
+        return;
+    }
+
+    ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfoResp, parameter: %s",verInfo);
+
+    if (requestingProcess() == PROCESSTYPE_RADIO_CHIP){
+        mRadioFirmware = verInfo;
+    }else if (requestingProcess() == PROCESSTYPE_CELL_MODULES){
+        mCellFirmware = verInfo;
+    }else{
+        //Do nothing
+    }
 }
 
 /*
@@ -809,7 +927,7 @@ void CommandRadioConfigAdr(void)
     char *reqControllerId;
 
     if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        updateToJsonFormat(false, MISSING_CONTROLLER_ID );
         return;
     }
 
@@ -869,7 +987,7 @@ static void CommandChannel(void)
     char *reqControllerId;
 
     if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        updateToJsonFormat(false, MISSING_CONTROLLER_ID );
         return;
     }
 
@@ -897,7 +1015,7 @@ static void CommandIdentifyFlash(void)
     char *reqControllerId;
 
     if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        updateToJsonFormat(false, MISSING_CONTROLLER_ID );
         return;
     }
 
@@ -919,7 +1037,8 @@ static void CommandIdentifyFlash(void)
     UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
 
     char *msg = "Identify led command.";
-    asprintf(&m_CommandResult,"%s %s\n\r",msg, xbuffer);
+//    asprintf(&m_CommandResult,"%s %s\n\r",msg, xbuffer);
+    updateToJsonFormat(true,msg);
 
 }
 
@@ -1008,7 +1127,7 @@ static void CommandRequestCellData(void)
     char *reqControllerId;
 
     if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        updateToJsonFormat(false, MISSING_CONTROLLER_ID );
         return;
     }
 
@@ -1287,11 +1406,13 @@ static void CommandUpdateConfig(void)
     {
        ESP_LOGE(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory. Check param value.",configtype);
        outString = asprintf(&bpubuff,"{\"status\":\"err\",\"controller_id\":\"%s\",\"msg\":\"%d\"}\r\n",controllerId, configtype);
+       updateToJsonFormat(false, "configtype");
        UartTransmitMessage((uint8_t *)bpubuff, outString,  UART_NUM_EXTERNAL_DEVICE);
        return;
     }
 
     outString = asprintf(&bpubuff,"{\"status\":\"ok\",\"controller_id\":\"%s\",\"msg\":\"%d\"}\r\n",controllerId, configtype);
+    updateToJsonFormat(true, "configtype");
     UartTransmitMessage((uint8_t *)bpubuff, outString,  UART_NUM_EXTERNAL_DEVICE);
 
     if (configtype == BMS_CONFIG_END){
@@ -1387,13 +1508,14 @@ static void CommandStartPair(void)
     int param[1];
     char *reqControllerId;
 
-    if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
-        return;
-    }
-
-    if (!checkControllerId(reqControllerId)){
-       return;
+    if (requestingProcess() != PROCESSTYPE_RADIO_CHIP){
+        if ( !GetArg(&reqControllerId)){
+            updateToJsonFormat(false, MISSING_CONTROLLER_ID );
+            return;
+        }
+        if (!checkControllerId(reqControllerId)){
+           return;
+        }
     }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
@@ -1405,14 +1527,11 @@ static void CommandStartPair(void)
     }
 
     char *msg = "Pairing Started\r\n";
-    asprintf(&m_CommandResult, "%s\n\r",msg);
+    updateToJsonFormat(true,msg);
 
     SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
-    //vTaskDelay(500/portTICK_PERIOD_MS);
     SetPairingStatus( PAIRING_STARTED );
     SetBpuPairingState(BPU_PAIRING_STARTED);
-
-
 }
 
 /*
@@ -1563,10 +1682,8 @@ static void CommandExternalDevReqData(void)
     char *deviceControlId;
     deviceControlId = CtrlMngrGetDeviceSrn();
     int rssi = 0; // For serial communication, rssi level is set to 0.
-    char *status;
     cJSON *root, *data, *cell;
     char *out;
-
     int fromCellId, toCellId;
 
     if (GetPairingStatus()!=PAIRING_DISABLE){
@@ -1605,8 +1722,6 @@ static void CommandExternalDevReqData(void)
 
     ESP_LOGD(PROCESS_COMMAND_TAG,"External device retrieving cell data from %d to %d.", fromCellId,toCellId );
 
-//    CtrlMngrSetFlagData(fromCellId, toCellId);
-
     root = cJSON_CreateObject();
     cJSON_AddItemToObject(root, "controller_id", cJSON_CreateString(deviceControlId));
     cJSON_AddItemToObject(root, "results", data = cJSON_CreateArray());
@@ -1614,12 +1729,11 @@ static void CommandExternalDevReqData(void)
     for (int x = fromCellId; x <= toCellId; x++){
 
         cellData = CtrlMngrGetCellData2(x);
-        status = (cellData->status) ? "ok" : "err";
 
         cJSON_AddItemToArray(data, cell = cJSON_CreateObject());
 
         cJSON_AddItemToObject(cell, "cell_id", cJSON_CreateNumber(cellData->cellid));
-        cJSON_AddItemToObject(cell, "status", cJSON_CreateString(status));
+        cJSON_AddItemToObject(cell, "status", cJSON_CreateString((cellData->status) ? OK : ERR));
         cJSON_AddItemToObject(cell, "cell", cJSON_CreateNumber(cellData->volt));
         cJSON_AddItemToObject(cell, "resistance", cJSON_CreateNumber(cellData->resistance));
         cJSON_AddItemToObject(cell, "current", cJSON_CreateNumber(cellData->current));
@@ -1628,49 +1742,28 @@ static void CommandExternalDevReqData(void)
         cJSON_AddItemToObject(cell, "shunt", cJSON_CreateString(cellData->shuntStatus ? "Enabled" : "Disabled"));
         cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(!cellData->cellAlarmStatus ? "Enabled" : "Disabled"));
         cJSON_AddItemToObject(cell, "rssi", cJSON_CreateNumber(rssi));
-
+        // Update bpu status.
         cellData->bpuStatus = bpuStatus;
     }
 
     out = cJSON_PrintUnformatted(root);
     outString = asprintf(&xbuffer,"%s\r\n",out);
-
-    ESP_LOGW(PROCESS_COMMAND_TAG,"Transmitting cell data back to external device");
+    m_CommandResult = xbuffer;
 
     if (outString == -1) {
         ESP_LOGE(PROCESS_COMMAND_TAG,"Invalid data. Not allowed to be sent out in the UART TX.");
     } else {
-        UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL_DEVICE);
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Transmission complete.");
+        if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+            ESP_LOGW(PROCESS_COMMAND_TAG,"Transmitting cell data back to external device");
+            UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL_DEVICE);
+            ESP_LOGW(PROCESS_COMMAND_TAG,"Transmission complete.");
+        }
     }
 
     cJSON_Delete(root);
 
     free(out);
     free(xbuffer);
-
-//    cellData = CtrlMngrGetCellData2(cellid);
-//    status = (cellData->status) ? "ok" : "err";
-//
-//    outString = asprintf(&xbuffer,"{\"status\":\"%s\",\"results\":{\"controller_id\":\"%s\",\"cell_id\":\"%d\",\"cell\":\"%04d\", "
-//                                     "\"resistance\":\"%04d\", \"current\":\"%04d\", \"NTC\":{\"Res\":\"%04d\", "
-//                                     "\"B\":\"%d\"}, \"ntc_ext\":{\"Res\":\"%04d\", \"B\":\"%d\"}, \"shunt\":\"%d\", "
-//                                     "\"cell_loop\":\"%d\", \"rssi\":\"%d\"}}\r\n",
-//                                     status,
-//                                     controllerId,
-//                                     cellData->cellid,
-//                                     cellData->volt,
-//                                     cellData->resistance,
-//                                     cellData->current,
-//                                     cellData->ntcRes,
-//                                     cellData->ntcRes_B,
-//                                     cellData->NtcResistanceEXT,
-//                                     cellData->NtcResistanceEXT_B,
-//                                     cellData->cellShuntStatus,
-//                                     cellData->cellAlarmStatus,
-//                                     rssi);
-//
-//    UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_EXTERNAL_DEVICE);
 
 }
 
@@ -1960,13 +2053,19 @@ static void CommandSleepRadioChip(void)
 
     char *rsl = "rsl\r\n";
     UartTransmitMessage((uint8_t*)rsl, 5,  UART_NUM_RADIO_CHIP);
-
 }
 
 
 static void CommandAcknowledge(void)
 {
-    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandAcknowledge");
+    char *param1;
+
+    if (!GetArg(&param1)){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAcknowledge, invalid parameter.");
+        return;
+    }
+
+    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandAcknowledge. command: %s",param1);
 }
 
 static void CommandUnknown(void)
@@ -2074,7 +2173,7 @@ void ProcessCommandLine(char* commandLine)
   unsigned i;
   char str[4] = { 0, 0, 0, 0 };
 
-  ESP_LOGD(PROCESS_COMMAND_TAG, "ProcessCommandLine: %s", commandLine);
+  ESP_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandLine: %s", commandLine);
 
   for (i = 0; commandTable[i].commandCharacter != 0; i++)
   {
