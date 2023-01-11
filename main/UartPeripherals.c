@@ -46,12 +46,13 @@ static const int RX_BUF_SIZE = 1024;
 static const int TX_BUF_SIZE_BPU = 1024;
 static QueueHandle_t uartExternalQueue;
 static const char *UART_TAG = "UART_TAG";
-static ControllerDeviceInfo_t m_ControlDeviceInfo;
 
 
 void uartDeviceInit(void) {
 
-    m_ControlDeviceInfo = CtrlMngrGetControlInfo();
+    static ControllerDeviceInfo_t *deviceInfo;
+
+    deviceInfo = CtrlMngrControlInfo();
 
     esp_log_level_set(UART_TAG, ESP_LOG_INFO);
 
@@ -82,7 +83,7 @@ void uartDeviceInit(void) {
     ESP_ERROR_CHECK( uart_set_pin(UART_NUM_RADIO_CHIP, RADIO_CHIP_TXD_PIN, RADIO_CHIP_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
 
     // Selection if RS485 or RS232 to be used.
-    if (m_ControlDeviceInfo.serialType == SERIAL_RS485)
+    if (deviceInfo->serialType == SERIAL_RS485)
     {
 
         const uart_config_t uart_bpu_config = {
