@@ -41,6 +41,15 @@ typedef struct{
         bool shuntStatus;
         bool cellPaired;
         bool bpuPaired;
+
+        // Offset reference.
+        int16_t voltageOffset;
+        int16_t tempOffSet;
+        int16_t resOffSet;
+
+        //firmware version
+        char *fwVer;
+
 }CellData_t;
 
 typedef enum
@@ -54,6 +63,10 @@ typedef enum
     BMS_CELL_CFG_NTC_HYST,
     BMS_CELL_CFG_LOW_BATT,
     BMS_CELL_CFG_LINK_IDLE    = 0x25,
+    BMS_CELL_CFG_CALIB_CELL_VOLT,
+    BMS_CELL_CFG_CALIB_CELL_TEMP,
+    BMS_CELL_CFG_CALIB_CELL_RESISTANCE,
+    BMS_CELL_CFG_CALIB_CELL_CURRENT,
 
     BMS_CONTROL_CFG_POWERSUPPLY = 0x50,
     BMS_CONTROL_CFG_SENSORTYPE,

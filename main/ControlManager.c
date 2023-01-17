@@ -425,14 +425,6 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 {
     bool ret = true;
 
-    if (value[0] > 0xFFFF || value[1] > 0xFFFF){
-        return false;
-    }
-
-    if (value[0] < 0 || value[1] < 0){
-        return false;
-    }
-
     switch(type)
     {
 
@@ -512,6 +504,11 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_LINK_IDLE:
         // nothing to do.... this is radio related stuff.
+    case BMS_CELL_CFG_CALIB_CELL_VOLT:
+    case BMS_CELL_CFG_CALIB_CELL_TEMP:
+    case BMS_CELL_CFG_CALIB_CELL_RESISTANCE:
+    case BMS_CELL_CFG_CALIB_CELL_CURRENT:
+        // nothing to do.... this is specific to a cell module reference offset.
         break;
 
 /*
