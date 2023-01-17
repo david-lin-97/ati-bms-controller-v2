@@ -41,6 +41,15 @@ typedef struct{
         bool shuntStatus;
         bool cellPaired;
         bool bpuPaired;
+
+        // Offset reference.
+        int16_t voltageOffset;
+        int16_t tempOffSet;
+        int16_t resOffSet;
+
+        //firmware version
+        char *fwVer;
+
 }CellData_t;
 
 typedef enum
