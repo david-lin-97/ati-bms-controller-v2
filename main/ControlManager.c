@@ -59,7 +59,7 @@ static bool sendRadioChipToSleep()
     int outString;
     char *xbuffer;
 
-    outString = asprintf(&xbuffer,"rsl \n\r" );
+    outString = asprintf(&xbuffer,"rsl" );
     ESP_LOGI(CONTROL_MANAGER_TAG, "sendRadioChipToSleep: %s", xbuffer);
 
     if ( !UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_RADIO_CHIP) ){
@@ -72,7 +72,7 @@ static void resetCellId(uint8_t cellId){
 
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     ESP_LOGW(CONTROL_MANAGER_TAG, "CellId %d not responding. Cell will be automatically reset", cellId);
-    snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d\n\r", cellId );
+    snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d", cellId);
     UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
 }
 
@@ -85,7 +85,7 @@ static void setRadioConfigAddress()
     char *xbuffer;
 
     // Setting radio rf address
-    outstring = asprintf(&xbuffer, "adr %d %d %d\n\r",conveyor, position, frame );
+    outstring = asprintf(&xbuffer, "adr %d %d %d",conveyor, position, frame );
     UartTransmitMessage((uint8_t*)xbuffer, outstring, UART_NUM_RADIO_CHIP);
 }
 
@@ -299,7 +299,7 @@ void CtrlMngrInit(){
         m_device.currentSensorType = CURRENT_TYPE_200_AMP;
     }
 
-    char *nfo = "nfo\r\n";
+    char *nfo = "nfo";
     UartTransmitMessage((uint8_t*)nfo, strlen(nfo),  UART_NUM_RADIO_CHIP);
 
     if (m_deviceSerialNumFlag == 0xff){
@@ -313,12 +313,12 @@ void CtrlMngrInit(){
     controllerVer = esp_ota_get_app_description();
     ESP_LOGI(CONTROL_MANAGER_TAG, "Firmware version: %s, Compile Date: %s, Time: %s",controllerVer->version, controllerVer->date, controllerVer->time);
 
-    char *radioVer = "ver\r\n";
+    char *radioVer = "ver";
     UartTransmitMessage((uint8_t*)radioVer, strlen(radioVer),  UART_NUM_RADIO_CHIP);
 
 
     char cellVer[CELLBUFFERTRANSMITSIZE];
-    snprintf(cellVer, CELLBUFFERTRANSMITSIZE,"ver 1\n\r");
+    snprintf(cellVer, CELLBUFFERTRANSMITSIZE,"ver 1");
     UartTransmitMessage((uint8_t *)&cellVer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
 
 }

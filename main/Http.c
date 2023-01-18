@@ -29,7 +29,7 @@
  * handlers for the web server.
  */
 
-#define CELLBUFFERTRANSMITSIZE                   30
+//#define CELLBUFFERTRANSMITSIZE                   30
 #define HTTPD_401      "401 UNAUTHORIZED"           /*!< HTTP Response 401 */
 
 char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";

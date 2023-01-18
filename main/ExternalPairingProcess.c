@@ -26,7 +26,7 @@ static bool ExtDevParingReq(){
    char *controlId;
    controlId = CtrlMngrGetDeviceSrn();
 
-   outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_request\",\"controller_id\":\"%s\",\"number_of_cells\":\"%d\",\"HW\":\"3\",\"FW\":\"1\"}\r\n",
+   outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_request\",\"controller_id\":\"%s\",\"number_of_cells\":\"%d\",\"HW\":\"3\",\"FW\":\"1\"}",
                              controlId,
                              CtrlMngrGetNumberCellsPaired());
 

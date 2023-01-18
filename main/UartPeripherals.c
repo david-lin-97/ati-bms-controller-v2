@@ -35,6 +35,7 @@
 #define BAUDRATE_115200    (115200)
 #define BAUDRATE_57600     (57600)
 #define BAUDRATE_9600      (9600)
+#define LINE_TERMINATOR    "\r\n"
 
 // Timeout threshold for UART = number of symbols (~10 tics) with unchanged state on receive pin
 #define RS485_READ_TOUT               (3) // 3.5T * 8 = 28 ticks, TOUT=3 -> ~24..33 ticks
@@ -238,10 +239,20 @@ void UartPeripheralRadio()
 bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum){
 
     bool ret;
+    char *xbuffer;
+    int outString;
 
-    if ( uart_write_bytes(uartNum, (uint8_t*)msg, size) != size ){
+    if (uartNum==UART_NUM_CELL_MODULES){
+        xbuffer = calloc(CELLBUFFERTRANSMITSIZE,sizeof(char));
+        snprintf(xbuffer,CELLBUFFERTRANSMITSIZE,"%s%s",msg,LINE_TERMINATOR);
+        outString = CELLBUFFERTRANSMITSIZE;
+    }else{
+        outString=asprintf(&xbuffer,"%s%s",msg,LINE_TERMINATOR);
+    }
+
+    if ( uart_write_bytes(uartNum, (uint8_t*)xbuffer, outString) != outString ){
         ret = false;
-        ESP_LOGE(UART_TAG, "Failed to send the command in the UART line. Command message: %s", msg);
+        ESP_LOGE(UART_TAG, "Failed to send the command in the UART line. Command message: %s", xbuffer);
     }else{
         ret = true;
     }
@@ -250,6 +261,7 @@ bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum){
         ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_EXTERNAL_DEVICE, portMAX_DELAY));
         ESP_ERROR_CHECK(uart_flush_input(UART_NUM_EXTERNAL_DEVICE));
     }
+    free(xbuffer);
 
     return ret;
 }
