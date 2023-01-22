@@ -31,7 +31,7 @@
 #define RPDBUFFERSIZE                            150
 #define COMMAND_LENGTH                           80
 #define RSP_DELAY                                500
-#define CAL_DELAY                                100
+#define CAL_DELAY                                500
 #define OK                                       "ok"
 #define ERR                                      "err"
 #define INVALID_PARAMETER                        "Invalid Parameter"
@@ -841,7 +841,7 @@ static void CommandVersionInfo(void)
     if ( !GetIntArg(&(cellId)) ){
         // cellId as null will retrieve the controller version.
         fwVer = esp_ota_get_app_description();
-        asprintf(&controllerfw,"%s, %s",fwVer->version,fwVer->date);
+        asprintf(&controllerfw,"%s, %s, %s",fwVer->version,fwVer->date, fwVer->time);
         bpuMsg = updateToJsonFormat(true, controllerfw);
         ESP_LOGW(PROCESS_COMMAND_TAG,"Controller module version: %s", controllerfw);
        if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
@@ -2129,7 +2129,9 @@ static void CommandCalibrateAdc(void)
 
     if ( !GetIntArg(&(cellId))){
         ESP_LOGW(PROCESS_COMMAND_TAG, "Retrieving offset values.");
+        SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
         displayOffSetValues();
+        SetCellDataProcessStatus(GETCELLDATA_UPD);
         return;
     }
 

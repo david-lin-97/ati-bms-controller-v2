@@ -23,6 +23,7 @@
 #include "Http.h"
 #include "ProcessCommand.h"
 #include "tasksCommon.h"
+#include "Adc.h"
 
 
 /* A simple example that demonstrates how to create GET and POST
@@ -78,6 +79,47 @@ extern const uint8_t app_js_end[]                   asm("_binary_app_js_end");
 //extern const uint8_t favicon_ico_end[]              asm("_binary_favicon_ico_end");
 
 
+static char *getSerialType(){
+    if (CtrlMngrControlInfo()->serialType){
+        return "RS-485";
+    }else{
+        return "RS-232";
+    }
+}
+
+static char *getPowerSupplyType(){
+    switch ((CtrlMngrControlInfo()->powerSupply))
+    {
+    case POWER_SUPPLY_BATTERY_CONNECTED:
+        return "Battery";
+    case POWER_SUPPLY_EXTERNAL:
+        return "External";
+    case POWER_SUPPLY_BPU:
+        return "BPU";
+    default:
+        return "Unknown";
+        break;
+    }
+}
+
+static char *getCurrentSensorType(){
+    switch ((CtrlMngrControlInfo()->currentSensorType))
+    {
+    case CURRENT_TYPE_25_AMP:
+        return "25 AMP";
+    case CURRENT_TYPE_50_AMP:
+        return "50 AMP";
+    case CURRENT_TYPE_100_AMP:
+        return "100 AMP";
+    case CURRENT_TYPE_200_AMP:
+        return "200 AMP";
+    case CURRENT_TYPE_400_AMP:
+        return "400 AMP";
+    default:
+        return "Unknown";
+        break;
+    }
+}
 /**
  * Checks the g_fw_update_status and creates the fw_update_reset timer if g_fw_update_status is true.
  */
@@ -799,7 +841,8 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
         esp_ip4addr_ntoa(&ip_info.netmask, netmask, IP4ADDR_STRLEN_MAX);
         esp_ip4addr_ntoa(&ip_info.gw, gw, IP4ADDR_STRLEN_MAX);
 
-        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"ci\":\"%s\"}", ip, netmask, gw, ssid, CtrlMngrGetDeviceSrn());
+        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"ci\":\"%s\",\"est\":\"%s\",\"pst\":\"%s\",\"cst\":\"%s\"}",
+                                ip, netmask, gw, ssid, CtrlMngrGetDeviceSrn(), getSerialType(),getPowerSupplyType(),getCurrentSensorType());
         ESP_LOGW(HTTP_TAG, "%s",ipInfoJSON);
 
         ESP_LOGW(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");

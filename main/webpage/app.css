@@ -44,6 +44,18 @@ h4 {
 	color: #1d3557;
 }
 
+#external_serial_type_label, #external_serial_type_id {
+	display:inline;
+}
+
+#power_supply_type_label, #power_supply_type_id {
+	display:inline;
+}
+
+#current_sensory_type_label, #current_sensory_type_id {
+	display:inline;
+}
+
 #connected_ap_label, #connected_ap {
 	display:inline;
 }
@@ -78,6 +90,18 @@ h4 {
 
 #controller_id {
 	color: #1d3557;
+}
+
+#external_serial_type_id {
+	color: #1d3557;
+}
+
+#power_supply_type_id {
+	color: #1d3557;
+}
+
+#current_sensory_type_id {
+	color: #1d3560;
 }
 
 
