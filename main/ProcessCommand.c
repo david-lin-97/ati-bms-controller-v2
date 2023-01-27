@@ -1458,7 +1458,10 @@ static void CommandUpdateConfig(void)
 
     outString = asprintf(&bpubuff,"{\"status\":\"ok\",\"controller_id\":\"%s\",\"msg\":\"%d\"}",controllerId, configtype);
     updateToJsonFormat(true, "configtype");
-    UartTransmitMessage((uint8_t *)bpubuff, outString,  UART_NUM_EXTERNAL_DEVICE);
+
+    if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+        UartTransmitMessage((uint8_t *)bpubuff, outString,  UART_NUM_EXTERNAL_DEVICE);
+    }
 
     if (configtype == BMS_CONFIG_END){
         configParam = CtrlMngrGetConfigParam();
@@ -1531,7 +1534,7 @@ static void CommandUpdateConfig(void)
         ESP_LOGW(PROCESS_COMMAND_TAG, "Config type: %d", configtype);
     }
 
-    asprintf(&m_CommandResult,"Configuration successful");
+    //asprintf(&m_CommandResult,"Configuration successful");
 
 }
 
@@ -1565,17 +1568,18 @@ static void CommandStartPair(void)
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
 
+    char *msg = "Pairing Started";
+    updateToJsonFormat(true,msg);
+
     if ( GetIntArg(&(param[0]))){
         outstring = asprintf(&xbuffer,"%s",pst);
         UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
         free(xbuffer);
+    } else {
+        SetPairingStatus( PAIRING_STARTED );
     }
 
-    char *msg = "Pairing Started";
-    updateToJsonFormat(true,msg);
-
     SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
-    SetPairingStatus( PAIRING_STARTED );
     SetBpuPairingState(BPU_PAIRING_STARTED);
 }
 
@@ -1792,7 +1796,7 @@ static void CommandExternalDevReqData(void)
     }
 
     out = cJSON_PrintUnformatted(root);
-    outString = asprintf(&xbuffer,"%s",out);
+    outString = asprintf(&xbuffer,"%s\r\n",out);
     m_CommandResult = xbuffer;
 
     if (outString == -1) {
