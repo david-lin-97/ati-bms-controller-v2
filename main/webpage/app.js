@@ -305,6 +305,14 @@ function getConnectInfo()
 		$("#controller_id_label").html("Controller Id: ");
 		$("#controller_id").text(data["ci"]);
 		
+		$("#external_serial_type_label").html("External Serial comm type: ");
+		$("#external_serial_type_id").text(data["est"]);
+		
+		$("#power_supply_type_label").html("Power supply type: ");
+		$("#power_supply_type_id").text(data["pst"]);
+		
+		$("#current_sensory_type_label").html("Current sensor type: ");
+		$("#current_sensory_type_id").text(data["cst"]);					
 		
 		document.getElementById('disconnect_wifi').style.display = 'block';
 	});

@@ -16,7 +16,7 @@
 #include "esp_ota_ops.h"
 
 
-static void task1(void *arg)
+static void uart_cell_task(void *arg)
 {
     while (1)
     {
@@ -25,7 +25,7 @@ static void task1(void *arg)
     }
 }
 
-static void task2(void *arg)
+static void uart_radio_task(void *arg)
 {
 
     while (1)
@@ -35,12 +35,12 @@ static void task2(void *arg)
     }
 }
 
-static void task3(void *arg)
+static void uart_bpu_task(void *arg)
 {
     UartEventTask();
 }
 
-static void task4(void *arg)
+static void control_task(void *arg)
 {
     while (1)
     {
@@ -49,16 +49,7 @@ static void task4(void *arg)
     }
 }
 
-//static void task5(void *arg)
-//{
-//    http_init();
-//    while (1)
-//    {
-//        vTaskDelay(100/portTICK_PERIOD_MS);
-//    }
-//}
-
-static void task6(void *arg)
+static void adc_task(void *arg)
 {
 
     while (1)
@@ -69,19 +60,7 @@ static void task6(void *arg)
     }
 }
 
-static void task7(void *arg)
-{
-
-    while (1)
-    {
-        if (CtrlMngrGetFlagData()){
-            ExternalDeviceGetData();
-        }
-        vTaskDelay(20/portTICK_PERIOD_MS);
-    }
-}
-
-static void task8(void *arg)
+static void gpio_ir_task(void *arg)
 {
 
     while (1)
@@ -101,14 +80,12 @@ void app_main(void)
 //    configMAX_PRIORITIES
 //    tskIDLE_PRIORITY
 //    configUSE_TIME_SLICING
-    xTaskCreate(task1, "uart_cell", 1024*4, NULL, 2, NULL);
-    xTaskCreate(task2, "uart_radio", 1024*4, NULL, 4, NULL);
-    xTaskCreate(task3, "uart_bpu", 1024*4, NULL, 1, NULL);
-    xTaskCreate(task4, "control_manager", 1024*4, NULL, 3, NULL);
-//    xTaskCreate(task5, "http_manager", 1024*4, NULL, 6, NULL);
-    xTaskCreate(task6, "adc", 1024*2, NULL, 6, NULL);
-    xTaskCreate(task7, "uart_bpu_tx", 1024*6, NULL, 4, NULL);
-    xTaskCreate(task8, "gpio_interrupt", 1024*2, NULL, 5, NULL);
+    xTaskCreate(uart_cell_task, "uart_cell", 1024*4, NULL, 2, NULL);
+    xTaskCreate(uart_radio_task, "uart_radio", 1024*4, NULL, 4, NULL);
+    xTaskCreate(uart_bpu_task, "uart_bpu", 1024*4, NULL, 1, NULL);
+    xTaskCreate(control_task, "control_manager", 1024*4, NULL, 3, NULL);
+    xTaskCreate(adc_task, "adc", 1024*2, NULL, 6, NULL);
+    xTaskCreate(gpio_ir_task, "gpio_interrupt", 1024*2, NULL, 5, NULL);
 
     InstallIsrService();
 

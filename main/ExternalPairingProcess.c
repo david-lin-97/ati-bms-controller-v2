@@ -26,7 +26,7 @@ static bool ExtDevParingReq(){
    char *controlId;
    controlId = CtrlMngrGetDeviceSrn();
 
-   outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_request\",\"controller_id\":\"%s\",\"number_of_cells\":\"%d\",\"HW\":\"3\",\"FW\":\"1\"}\r\n",
+   outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_request\",\"controller_id\":\"%s\",\"number_of_cells\":\"%d\",\"HW\":\"3\",\"FW\":\"1\"}",
                              controlId,
                              CtrlMngrGetNumberCellsPaired());
 
@@ -89,7 +89,7 @@ void ExtDevPairingProcessOp(){
         }
 
         if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
-            ESP_LOGW(EXTDEV_PAIRING_TAG,"xdy command not received.");
+            ESP_LOGW(EXTDEV_PAIRING_TAG,"xpr command not received.");
             SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DISABLE);
         } else {
             m_ExtDevPairingReqTimer++;
