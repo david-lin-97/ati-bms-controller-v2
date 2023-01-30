@@ -21,6 +21,7 @@
 #include "app_nvs.h"
 #include "ControlManager.h"
 #include "Flash.h"
+#include "net_logging.h"
 
 //#define STATIC_IP_ADDR                "192.168.0.174"
 //#define STATIC_NETMASK_ADDR           "255.255.255.0"
@@ -381,6 +382,10 @@ static void wifi_app_task(void *pvParameters)
                     ESP_LOGW(TAG, "WIFI_APP_MSG_STA_CONNECTED_GOT_IP");
                     http_server_monitor_send_message(HTTP_MSG_WIFI_CONNECT_SUCCESS);
 
+                    #if CONFIG_ENABLE_NET_LOGGING
+                    enable_net_logging();
+                    #endif
+
                     eventBits = xEventGroupGetBits(mWifiAppEventGroup);
                     if (eventBits & WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT) ///> Save STA creds only if connecting from the http server (not loaded from NVS)
                     {
@@ -490,7 +495,30 @@ wifi_config_t* wifi_app_get_wifi_config(void)
 }
 
 
+void enable_net_logging()
+{
+    int16_t write_to_stdout = 0;
+#if CONFIG_WRITE_TO_STDOUT
+    ESP_LOGI(TAG, "Enable write Logging to STDOUT");
+    write_to_stdout = 1;
+#endif
 
+#if CONFIG_ENABLE_UDP_LOG
+    ESP_ERROR_CHECK(udp_logging_init( CONFIG_LOG_UDP_SERVER_IP, CONFIG_LOG_UDP_SERVER_PORT, write_to_stdout ));
+#endif // CONFIG_ENABLE_UDP_LOG
+
+#if CONFIG_ENABLE_TCP_LOG
+    ESP_ERROR_CHECK(tcp_logging_init( CONFIG_LOG_TCP_SERVER_IP, CONFIG_LOG_TCP_SERVER_PORT, write_to_stdout ));
+#endif // CONFIG_ENABLE_TCP_LOG
+
+#if CONFIG_ENABLE_MQTT_LOG
+    ESP_ERROR_CHECK(mqtt_logging_init( CONFIG_LOG_MQTT_SERVER_URL, CONFIG_LOG_MQTT_PUB_TOPIC, write_to_stdout ));
+#endif // CONFIG_ENABLE_MQTT_LOG
+
+#if CONFIG_ENABLE_HTTP_LOG
+    ESP_ERROR_CHECK(http_logging_init( CONFIG_LOG_HTTP_SERVER_URL, write_to_stdout ));
+#endif // CONFIG_ENABLE_HTTP_LOG
+}
 
 
 void wifi_app_start(void)

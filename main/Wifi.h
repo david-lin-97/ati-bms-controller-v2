@@ -86,6 +86,7 @@ void SetReceivedStaticIp(char *staticIp, char *staticNetMask, char *staticGatewa
 wifi_static_ip_settings_t *wifi_app_get_wifi_static_ip(void);
 void SetStaticIpFlag(bool set);
 bool GetStaticIpFlag();
+void enable_net_logging();
 
 
 #endif /* MAIN_WIFI_H_ */
