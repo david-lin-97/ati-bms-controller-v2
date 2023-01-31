@@ -78,6 +78,7 @@ static void CommandBroadCastPairResp(void);
 static void CommandBroadCastPairingPaired(void);
 static void CommandReqTotalCells(void);
 static void CommandExternalDevReqData(void);
+static void CommandExternalDevUpdateShunt(void);
 static void CommandExternalDevPairAck(void);
 static void CommandExternalDevPair(void);
 static void CommandChangeCellId(void);
@@ -452,6 +453,7 @@ static const TCommand commandTable[] = {
 	{ "xnc",    CommandReqTotalCells, "None" },
 	{ "xrp",    CommandUpdateConfig, "configtype param1 param2"},
 	{ "xup",    CommandExternalDevReqData, "None" },
+	{ "xus",    CommandExternalDevUpdateShunt, "None" },
 	{ "xak",    CommandExternalDevPairAck, "None" },
 	{ "xpr",    CommandExternalDevPair, "None" },
 	// Serial command from BPU or and external device
@@ -1816,6 +1818,42 @@ static void CommandExternalDevReqData(void)
 }
 
 /*
+ * Function     : CommandExternalDevUpdateShunt
+ * Description  : Command to update shunt status
+ * Parameters   :
+ * Returns      :
+ */
+static void CommandExternalDevUpdateShunt(void){
+    char *reqControllerId;
+    int shuntStatus;
+    int cellId;
+    CellData_t *cellData;
+    char *message;
+
+    if ( !GetArg(&reqControllerId) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. Invalid parameter.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+        return;
+    }
+
+    if ( !GetIntArg(&(cellId)) || !GetIntArg(&(shuntStatus))){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameter.");
+    }
+
+    cellData = CtrlMngrGetCellData2(cellId);
+    cellData->controlShunt = shuntStatus;
+
+    message = updateToJsonFormat(true, "shunting");
+
+    if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+      UartTransmitMessage((uint8_t*)message, strlen(message), UART_NUM_EXTERNAL_DEVICE);
+    }
+}
+
+/*
  * Function     : CommandExternalDevPairAck
  * Description  : Command to acknowledge pairing req
  * Parameters   :
@@ -2522,13 +2560,13 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "upd %d %d %d",
             cellData.cellid,
             cellData.bpuStatus,
-            cellData.shuntStatus
+            cellData.controlShunt
             );
 
     ESP_LOGD(PROCESS_COMMAND_TAG, "Send upd to cell module: upd %d %d %d",
             cellData.cellid,
             cellData.bpuStatus,
-            cellData.shuntStatus);
+            cellData.controlShunt);
 
     if ( !UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES) )
     {

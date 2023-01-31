@@ -39,6 +39,7 @@ typedef struct{
 
         BpuState_e bpuStatus;
         bool shuntStatus;
+        bool controlShunt;
         bool cellPaired;
         bool bpuPaired;
 
