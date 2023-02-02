@@ -1137,7 +1137,7 @@ static void CommandRequestData(void)
     }
 
     cellData->bpuStatus = param[1];
-    cellData->shuntStatus = param[2];
+    cellData->controlShunt = param[2];
 
     outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d ",
             rpdResp,
@@ -1790,8 +1790,8 @@ static void CommandExternalDevReqData(void)
         cJSON_AddItemToObject(cell, "current", cJSON_CreateNumber(cellData->current));
         cJSON_AddItemToObject(cell, "ntc_res", cJSON_CreateNumber(cellData->ntcRes));
         cJSON_AddItemToObject(cell, "ntc_res_ext", cJSON_CreateNumber(cellData->NtcResistanceEXT));
-        cJSON_AddItemToObject(cell, "shunt", cJSON_CreateString(cellData->shuntStatus ? "Enabled" : "Disabled"));
-        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(!cellData->cellAlarmStatus ? "Enabled" : "Disabled"));
+        cJSON_AddItemToObject(cell, "shunt", cJSON_CreateString((cellData->cellShuntStatus) ? "Enabled" : "Disabled"));
+        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString((cellData->cellAlarmStatus) ? "Enabled" : "Disabled"));
         cJSON_AddItemToObject(cell, "rssi", cJSON_CreateNumber(rssi));
         // Update bpu status.
         cellData->bpuStatus = bpuStatus;
