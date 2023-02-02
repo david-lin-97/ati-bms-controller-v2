@@ -1826,12 +1826,14 @@ static void CommandExternalDevReqData(void)
 static void CommandExternalDevUpdateShunt(void){
     char *reqControllerId;
     int shuntStatus;
-    int cellId;
+    int clustter1;
+    int clustter2;
+    int clustter3;
     CellData_t *cellData;
     char *message;
 
     if ( !GetArg(&reqControllerId) ) {
-        ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. Invalid parameter.");
+        ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevUpdateShunt. controller id.");
         return;
     }
 
@@ -1839,14 +1841,38 @@ static void CommandExternalDevUpdateShunt(void){
         return;
     }
 
-    if ( !GetIntArg(&(cellId)) || !GetIntArg(&(shuntStatus))){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameter.");
+    if ( !GetIntArg(&(clustter3)) || !GetIntArg(&(clustter2)) || !GetIntArg(&(clustter1))){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandExternalDevUpdateShunt. Invalid parameter.");
+        return;
     }
 
-    cellData = CtrlMngrGetCellData2(cellId);
-    cellData->controlShunt = shuntStatus;
+    ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevUpdateShunt");
 
-    message = updateToJsonFormat(true, "shunting");
+
+    for (int cellId = 1; cellId <= CtrlMngrGetNumberCellsPaired(); cellId++){
+        cellData = CtrlMngrGetCellData2(cellId);
+
+        if (cellId <= 16){
+            shuntStatus = (clustter1 >> (cellId-1)) & 1;
+            cellData->controlShunt = shuntStatus;
+            ESP_LOGW(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
+
+        } else if (cellId > 16 && cellId <= 32){
+            shuntStatus = (clustter2 >> (cellId - 17)) & 1;
+            cellData->controlShunt = shuntStatus;
+            ESP_LOGW(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
+
+        } else if (cellId > 32 && cellId <= 48){
+            shuntStatus = (clustter3 >> (cellId - 33)) & 1;
+            cellData->controlShunt = shuntStatus;
+            ESP_LOGW(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
+        } else {
+            ESP_LOGE(PROCESS_COMMAND_TAG,"Invalid cell id: %d", cellId);
+            return;
+        }
+    }
+
+    message = updateToJsonFormat(true, "shunt");
 
     if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
       UartTransmitMessage((uint8_t*)message, strlen(message), UART_NUM_EXTERNAL_DEVICE);
