@@ -1855,17 +1855,17 @@ static void CommandExternalDevUpdateShunt(void){
         if (cellId <= 16){
             shuntStatus = (clustter1 >> (cellId-1)) & 1;
             cellData->controlShunt = shuntStatus;
-            ESP_LOGW(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
+            ESP_LOGD(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
 
         } else if (cellId > 16 && cellId <= 32){
             shuntStatus = (clustter2 >> (cellId - 17)) & 1;
             cellData->controlShunt = shuntStatus;
-            ESP_LOGW(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
+            ESP_LOGD(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
 
         } else if (cellId > 32 && cellId <= 48){
             shuntStatus = (clustter3 >> (cellId - 33)) & 1;
             cellData->controlShunt = shuntStatus;
-            ESP_LOGW(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
+            ESP_LOGD(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
         } else {
             ESP_LOGE(PROCESS_COMMAND_TAG,"Invalid cell id: %d", cellId);
             return;
