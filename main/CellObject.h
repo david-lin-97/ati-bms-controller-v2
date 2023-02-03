@@ -38,7 +38,7 @@ typedef struct{
         bool cellSleepStatus;                    // Sleep status
 
         BpuState_e bpuStatus;
-        bool shuntStatus;
+        bool controlShunt;
         bool cellPaired;
         bool bpuPaired;
 

@@ -78,6 +78,7 @@ static void CommandBroadCastPairResp(void);
 static void CommandBroadCastPairingPaired(void);
 static void CommandReqTotalCells(void);
 static void CommandExternalDevReqData(void);
+static void CommandExternalDevUpdateShunt(void);
 static void CommandExternalDevPairAck(void);
 static void CommandExternalDevPair(void);
 static void CommandChangeCellId(void);
@@ -452,6 +453,7 @@ static const TCommand commandTable[] = {
 	{ "xnc",    CommandReqTotalCells, "None" },
 	{ "xrp",    CommandUpdateConfig, "configtype param1 param2"},
 	{ "xup",    CommandExternalDevReqData, "None" },
+	{ "xus",    CommandExternalDevUpdateShunt, "None" },
 	{ "xak",    CommandExternalDevPairAck, "None" },
 	{ "xpr",    CommandExternalDevPair, "None" },
 	// Serial command from BPU or and external device
@@ -1135,7 +1137,7 @@ static void CommandRequestData(void)
     }
 
     cellData->bpuStatus = param[1];
-    cellData->shuntStatus = param[2];
+    cellData->controlShunt = param[2];
 
     outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d ",
             rpdResp,
@@ -1788,8 +1790,8 @@ static void CommandExternalDevReqData(void)
         cJSON_AddItemToObject(cell, "current", cJSON_CreateNumber(cellData->current));
         cJSON_AddItemToObject(cell, "ntc_res", cJSON_CreateNumber(cellData->ntcRes));
         cJSON_AddItemToObject(cell, "ntc_res_ext", cJSON_CreateNumber(cellData->NtcResistanceEXT));
-        cJSON_AddItemToObject(cell, "shunt", cJSON_CreateString(cellData->shuntStatus ? "Enabled" : "Disabled"));
-        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(!cellData->cellAlarmStatus ? "Enabled" : "Disabled"));
+        cJSON_AddItemToObject(cell, "shunt", cJSON_CreateString((cellData->cellShuntStatus) ? "Enabled" : "Disabled"));
+        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString((cellData->cellAlarmStatus) ? "Enabled" : "Disabled"));
         cJSON_AddItemToObject(cell, "rssi", cJSON_CreateNumber(rssi));
         // Update bpu status.
         cellData->bpuStatus = bpuStatus;
@@ -1813,6 +1815,68 @@ static void CommandExternalDevReqData(void)
     free(out);
     free(xbuffer);
 
+}
+
+/*
+ * Function     : CommandExternalDevUpdateShunt
+ * Description  : Command to update shunt status
+ * Parameters   :
+ * Returns      :
+ */
+static void CommandExternalDevUpdateShunt(void){
+    char *reqControllerId;
+    int shuntStatus;
+    int clustter1;
+    int clustter2;
+    int clustter3;
+    CellData_t *cellData;
+    char *message;
+
+    if ( !GetArg(&reqControllerId) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevUpdateShunt. controller id.");
+        return;
+    }
+
+    if (!checkControllerId(reqControllerId)){
+        return;
+    }
+
+    if ( !GetIntArg(&(clustter3)) || !GetIntArg(&(clustter2)) || !GetIntArg(&(clustter1))){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandExternalDevUpdateShunt. Invalid parameter.");
+        return;
+    }
+
+    ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevUpdateShunt");
+
+
+    for (int cellId = 1; cellId <= CtrlMngrGetNumberCellsPaired(); cellId++){
+        cellData = CtrlMngrGetCellData2(cellId);
+
+        if (cellId <= 16){
+            shuntStatus = (clustter1 >> (cellId-1)) & 1;
+            cellData->controlShunt = shuntStatus;
+            ESP_LOGD(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
+
+        } else if (cellId > 16 && cellId <= 32){
+            shuntStatus = (clustter2 >> (cellId - 17)) & 1;
+            cellData->controlShunt = shuntStatus;
+            ESP_LOGD(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
+
+        } else if (cellId > 32 && cellId <= 48){
+            shuntStatus = (clustter3 >> (cellId - 33)) & 1;
+            cellData->controlShunt = shuntStatus;
+            ESP_LOGD(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
+        } else {
+            ESP_LOGE(PROCESS_COMMAND_TAG,"Invalid cell id: %d", cellId);
+            return;
+        }
+    }
+
+    message = updateToJsonFormat(true, "shunt");
+
+    if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+      UartTransmitMessage((uint8_t*)message, strlen(message), UART_NUM_EXTERNAL_DEVICE);
+    }
 }
 
 /*
@@ -2522,13 +2586,13 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "upd %d %d %d",
             cellData.cellid,
             cellData.bpuStatus,
-            cellData.shuntStatus
+            cellData.controlShunt
             );
 
     ESP_LOGD(PROCESS_COMMAND_TAG, "Send upd to cell module: upd %d %d %d",
             cellData.cellid,
             cellData.bpuStatus,
-            cellData.shuntStatus);
+            cellData.controlShunt);
 
     if ( !UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES) )
     {
