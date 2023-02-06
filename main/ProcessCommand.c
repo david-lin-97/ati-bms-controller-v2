@@ -100,6 +100,8 @@ static void CommandListPeers(void);
 static void CommandAdcSetCurrentSensorType(void);
 static void CommandAdcGetCurrentBaseline(void);
 
+extern uint8_t g_ExternalDevicePairingStatus;
+
 typedef void (*TCommandHandler)(void);
 typedef struct {
 	char              *commandCharacter;
@@ -1921,8 +1923,8 @@ static void CommandExternalDevPairAck(void){
  */
 static void CommandExternalDevPair(void){
     ESP_LOGI(PROCESS_COMMAND_TAG,"CommandExternalDevPair");
-    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_TEST);
-
+    g_ExternalDevicePairingStatus |= EXT_DEVICE_CMD_RECEIVE;
+    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DETECTED);
 }
 
 /*

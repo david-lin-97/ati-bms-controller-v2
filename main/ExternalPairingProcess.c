@@ -16,7 +16,7 @@
 static const char *EXTDEV_PAIRING_TAG = "EXT_DEV_PAIRING";
 Def_ExtDev_PairingStates_e m_ExtDevPairingState;
 uint8_t m_ExtDevPairingReqTimer = 0;
-uint8_t m_ExternalDevicePairingStatus = 0;
+uint8_t g_ExternalDevicePairingStatus = 0;
 
 
 static bool ExtDevParingReq(){
@@ -58,41 +58,38 @@ void ExtDevPairingProcessOp(){
 
     case EXT_DEVICE_PAIRING_DISABLE:
         m_ExtDevPairingReqTimer = 0;
-        m_ExternalDevicePairingStatus = 0;
-
+        g_ExternalDevicePairingStatus = 0;
         break;
 
-    case EXT_DEVICE_PAIRING_SIGNAL_DETECTED:
-        ESP_LOGW(EXTDEV_PAIRING_TAG,"EXT Device pairing waiting for pairing command.");
-        m_ExternalDevicePairingStatus |= EXT_DEVICE_PAIRING_SIGNAL_DETECTED;
+    case EXT_DEVICE_PAIRING_DETECTED:
 
-        if (m_ExternalDevicePairingStatus == EXT_DEVICE_PAIRING_STARTED){
-            SetExtDevPairingStatus(EXT_DEVICE_PAIRING_STARTED);
-            break;
-        }
+        if (g_ExternalDevicePairingStatus == EXT_DEVICE_PAIRING_START){
+            m_ExtDevPairingState = EXT_DEVICE_PAIRING_STARTED;
 
-        if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
-            ESP_LOGW(EXTDEV_PAIRING_TAG,"POLL IN interrupt not received.");
-            SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DISABLE);
+        } else if ( g_ExternalDevicePairingStatus == EXT_DEVICE_CMD_RECEIVE ){
+            ESP_LOGW(EXTDEV_PAIRING_TAG,"xpr command received. Waiting for POLL IN SIGNAL");
+            if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
+                ESP_LOGW(EXTDEV_PAIRING_TAG,"Time-out. POL IN SIGNAL not received. State transition to pairing disabled.");
+                m_ExtDevPairingState = EXT_DEVICE_PAIRING_DISABLE;
+
+            } else {
+                ESP_LOGW(EXTDEV_PAIRING_TAG,"Waiting for POLL IN SIGNAL");
+                m_ExtDevPairingReqTimer++;
+            }
+
+        } else if ( g_ExternalDevicePairingStatus == EXT_DEVICE_SIGNAL_DETECTED ){
+            ESP_LOGW(EXTDEV_PAIRING_TAG,"POLL-IN SIGNAL received. Waiting for xpr command");
+            if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
+                ESP_LOGW(EXTDEV_PAIRING_TAG,"Time-out. xpr command not received. State transition to pairing disabled.");
+                m_ExtDevPairingState = EXT_DEVICE_PAIRING_DISABLE;
+
+            } else {
+                ESP_LOGW(EXTDEV_PAIRING_TAG,"Waiting for xpr command");
+                m_ExtDevPairingReqTimer++;
+            }
+
         } else {
-            m_ExtDevPairingReqTimer++;
-        }
-        break;
-
-    case EXT_DEVICE_PAIRING_TEST:
-        ESP_LOGW(EXTDEV_PAIRING_TAG,"EXT Device pairing waiting for button pressed. ");
-        m_ExternalDevicePairingStatus |= EXT_DEVICE_PAIRING_TEST;
-
-        if (m_ExternalDevicePairingStatus == EXT_DEVICE_PAIRING_STARTED){
-            SetExtDevPairingStatus(EXT_DEVICE_PAIRING_STARTED);
-            break;
-        }
-
-        if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
-            ESP_LOGW(EXTDEV_PAIRING_TAG,"xpr command not received.");
-            SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DISABLE);
-        } else {
-            m_ExtDevPairingReqTimer++;
+            ESP_LOGE(EXTDEV_PAIRING_TAG, "Pairing of BPU and controller module not successful");
         }
         break;
 

@@ -250,6 +250,10 @@ bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum){
         outString=asprintf(&xbuffer,"%s%s",msg,LINE_TERMINATOR);
     }
 
+    if (uartNum == UART_NUM_EXTERNAL_DEVICE){
+        vTaskDelay(25/portTICK_PERIOD_MS);
+    }
+
     if ( uart_write_bytes(uartNum, (uint8_t*)xbuffer, outString) != outString ){
         ret = false;
         ESP_LOGE(UART_TAG, "Failed to send the command in the UART line. Command message: %s", xbuffer);
@@ -335,6 +339,8 @@ void UartEventTask(){
                //Event of UART RX break detected
                case UART_BREAK:
                    ESP_LOGE(UART_TAG, "uart rx break. Check ex. Baudrate settings.");
+                   rxBytes = uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, dtmp, event.size, portMAX_DELAY);
+                   ESP_LOGE(UART_TAG, "[UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
                    break;
                //Event of UART parity check error
                case UART_PARITY_ERR:

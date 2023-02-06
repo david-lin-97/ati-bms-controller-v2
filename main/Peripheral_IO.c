@@ -15,6 +15,7 @@
 uint32_t m_IO_Num;
 static xQueueHandle m_gpio_evt_queue = NULL;
 static const char *PERIPHERAL_IO_TAG = "PERIPHERAL_IO";
+extern uint8_t g_ExternalDevicePairingStatus;
 
 static void IRAM_ATTR gpio_isr_handler(void* arg)
 {
@@ -28,7 +29,8 @@ void CheckForPollInInterrupts(){
 //        printf("GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
 //        ESP_LOGW(PERIPHERAL_IO_TAG,"GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
         ESP_LOGW(PERIPHERAL_IO_TAG,"Interrupt in POLL IN Detected. Start Pairing...");
-        SetExtDevPairingStatus(EXT_DEVICE_PAIRING_SIGNAL_DETECTED);
+        g_ExternalDevicePairingStatus |= EXT_DEVICE_SIGNAL_DETECTED;
+        SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DETECTED);
     }
 }
 
