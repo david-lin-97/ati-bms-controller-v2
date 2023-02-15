@@ -289,7 +289,7 @@ void CtrlMngrInit(){
         m_device.powerSupply = POWER_SUPPLY_BPU;
     }
     if (m_device.serialType == 0xff){
-        m_device.serialType = SERIAL_RS232;
+        m_device.serialType = SERIAL_RS485;
         m_device.rs485TerminatorEnable = false;
     }
     if (m_device.rs485TerminatorEnable == 0xff){
