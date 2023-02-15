@@ -667,6 +667,7 @@ ControllerDeviceInfo_t *CtrlMngrControlInfo(){
 
 void CtrlMngrLoop()
 {
+    ProcessCommandConfigureCells();
     CellDataProcessLoop();
     PairingProcessOp();
     ExtDevPairingProcessOp();
