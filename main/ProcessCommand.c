@@ -1432,7 +1432,6 @@ static void CommandUpdateConfig(void)
     int param[2];
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     char *bpubuff;
-    CellConfigParam_t *configParam;
     char *reqControllerId;
     char *controllerId;
     int cellId;

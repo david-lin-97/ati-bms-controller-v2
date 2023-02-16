@@ -9,9 +9,9 @@
 #define MAIN_HTTP_H_
 
 
-#define OTA_UPDATE_PENDING      0
-#define OTA_UPDATE_SUCCESSFUL   1
-#define OTA_UPDATE_FAILED       -1
+#define UPDATE_PENDING      0
+#define UPDATE_SUCCESSFUL   1
+#define UPDATE_FAILED       -1
 
 typedef enum http_server_wifi_connect_status
 {
@@ -68,7 +68,7 @@ BaseType_t http_server_monitor_send_message(http_server_message_e msgID);
 /**
  * Timer callback function which calls esp_restart upon successful firmware update.
  */
-void http_server_fw_update_reset_callback(void *arg);
+void http_server_update_reset_callback(void *arg);
 
 
 #endif /* MAIN_HTTP_H_ */

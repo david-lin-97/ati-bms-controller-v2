@@ -67,7 +67,7 @@ typedef struct{
         PowerSupply_e powerSupply;
         ExternalHwSerialType_e serialType;
         uint8_t  rs485TerminatorEnable;
-        uint8_t currentSensorType;
+        uint16_t currentSensorType;
         uint8_t currentBaseline;
         IO_OutputConfType_e out1Config;
         IO_OutputConfType_e out2Config;

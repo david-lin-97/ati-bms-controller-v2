@@ -8,7 +8,7 @@ var wifiConnectInterval = null;
  * Initialize functions here.
  */
 $(document).ready(function(){
-	getUpdateStatus();
+	getUpdateStatus();	
 	hideStaticIpLabelDefault();
 	getConnectInfo();
 	getHardwareSettingsInfo();
@@ -374,27 +374,53 @@ function restartController()
 		data: {'timestamp': Date.now()}
 	});
 	
+	setTimeout(getRestartUpdateStatus, 2000);		
+	
 }
 
+/**
+ * Posts the restart udpate status.
+ */
+function getRestartUpdateStatus() 
+{
+    var xhr = new XMLHttpRequest();
+    var requestURL = "/restartUpdateStatus";
+    xhr.open('POST', requestURL, false);
+    xhr.send('restart_update_status');
 
-/* When the user clicks on the button,
-toggle between hiding and showing the dropdown content */
-function myFunction() {
-  document.getElementById("myDropdown").classList.toggle("show");
-}
-
-// Close the dropdown menu if the user clicks outside of it
-window.onclick = function(event) {
-  if (!event.target.matches('.dropbtn')) {
-    var dropdowns = document.getElementsByClassName("dropdown-content");
-    var i;
-    for (i = 0; i < dropdowns.length; i++) {
-      var openDropdown = dropdowns[i];
-      if (openDropdown.classList.contains('show')) {
-        openDropdown.classList.remove('show');
-      }
+    if (xhr.readyState == 4 && xhr.status == 200) 
+	{		
+        var response = JSON.parse(xhr.responseText);							 
+		
+        if (response.restart_update_status == 1) 
+		{
+    		// Set the countdown timer time
+            restart_seconds = 10;
+            // Start the countdown timer
+            restartTimer();
+        } 
+        else if (response.restart_update_status == -1)
+		{
+            document.getElementById("restart_update_status").innerHTML = "!!! Failed to restart !!!";
+        }
     }
-  }
 }
 
+/**
+ * Displays the reboot countdown.
+ */
+function restartTimer() 
+{	
+    document.getElementById("restart_update_status").innerHTML = "This page will close shortly, Rebooting in: " + restart_seconds;
+
+    if (--restart_seconds == 0) 
+	{
+        clearTimeout(restartTimerVar);
+        window.location.reload();
+    } 
+	else 
+	{
+        restartTimerVar = setTimeout(restartTimer, 1000);
+    }
+}
 
