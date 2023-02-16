@@ -33,6 +33,19 @@
 //#define CELLBUFFERTRANSMITSIZE                   30
 #define HTTPD_401      "401 UNAUTHORIZED"           /*!< HTTP Response 401 */
 
+#define RS_232          "RS-232"
+#define RS_485          "RS-485"
+
+#define PS_EXTERNAL     "EXTERNAL"
+#define PS_BPU          "BPU"
+#define PS_BATTERY      "BATTERY"
+
+#define CS_25AMP        "25-AMP"
+#define CS_50AMP        "50-AMP"
+#define CS_100AMP       "100-AMP"
+#define CS_200AMP       "200-AMP"
+#define CS_400AMP       "400-AMP"
+
 char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
 
 
@@ -81,21 +94,21 @@ extern const uint8_t app_js_end[]                   asm("_binary_app_js_end");
 
 static char *getSerialType(){
     if (CtrlMngrControlInfo()->serialType){
-        return "RS-485";
+        return RS_485;
     }else{
-        return "RS-232";
+        return RS_232;
     }
 }
 
 static char *getPowerSupplyType(){
     switch ((CtrlMngrControlInfo()->powerSupply))
     {
-    case POWER_SUPPLY_BATTERY_CONNECTED:
-        return "Battery";
+    case POWER_SUPPLY_BATTERY:
+        return PS_BATTERY;
     case POWER_SUPPLY_EXTERNAL:
-        return "External";
+        return PS_EXTERNAL;
     case POWER_SUPPLY_BPU:
-        return "BPU";
+        return PS_BPU;
     default:
         return "Unknown";
         break;
@@ -106,15 +119,15 @@ static char *getCurrentSensorType(){
     switch ((CtrlMngrControlInfo()->currentSensorType))
     {
     case CURRENT_TYPE_25_AMP:
-        return "25 AMP";
+        return CS_25AMP;
     case CURRENT_TYPE_50_AMP:
-        return "50 AMP";
+        return CS_50AMP;
     case CURRENT_TYPE_100_AMP:
-        return "100 AMP";
+        return CS_100AMP;
     case CURRENT_TYPE_200_AMP:
-        return "200 AMP";
+        return CS_200AMP;
     case CURRENT_TYPE_400_AMP:
-        return "400 AMP";
+        return CS_400AMP;
     default:
         return "Unknown";
         break;
@@ -841,8 +854,8 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
         esp_ip4addr_ntoa(&ip_info.netmask, netmask, IP4ADDR_STRLEN_MAX);
         esp_ip4addr_ntoa(&ip_info.gw, gw, IP4ADDR_STRLEN_MAX);
 
-        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"ci\":\"%s\",\"est\":\"%s\",\"pst\":\"%s\",\"cst\":\"%s\"}",
-                                ip, netmask, gw, ssid, CtrlMngrGetDeviceSrn(), getSerialType(),getPowerSupplyType(),getCurrentSensorType());
+        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"rssi\":\"%d\"}",
+                                ip, netmask, gw, ssid, wifi_data.rssi );
         ESP_LOGW(HTTP_TAG, "%s",ipInfoJSON);
 
         ESP_LOGW(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");
@@ -869,6 +882,124 @@ static esp_err_t http_server_wifi_disconnect_json_handler(httpd_req_t *req)
 
     return ESP_OK;
 }
+
+/**
+ * hardWareSettingsInfo.json handler updates the web page with hardware settings information.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "/hardwareSettingsInfo.json requested");
+
+    char ipInfoJSON[200];
+    memset(ipInfoJSON, 0, sizeof(ipInfoJSON));
+
+    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",mWifiConnectStatus);
+
+    if (mWifiConnectStatus == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
+    {
+        sprintf(ipInfoJSON, "{\"ci\":\"%s\",\"est\":\"%s\",\"pst\":\"%s\",\"cst\":\"%s\"}",CtrlMngrGetDeviceSrn(), getSerialType(),getPowerSupplyType(),getCurrentSensorType());
+        ESP_LOGW(HTTP_TAG, "%s",ipInfoJSON);
+
+//        ESP_LOGW(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");
+//        wifi_app_send_message(WIFI_APP_MSG_CHECK_WIFI_MODE);
+
+    }
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, ipInfoJSON, strlen(ipInfoJSON));
+
+    return ESP_OK;
+}
+
+/**
+ * restartController.json handler request for a controller reboot
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_restart_controller_json_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "/restartController requested");
+
+    size_t len_serialType = 0, len_powerType = 0, len_current_sensorType =0;
+    char *serialType_str = NULL, *powerType_str = NULL, *currentSensor_Type_str = NULL;
+
+    // Get serial type header
+    len_serialType = httpd_req_get_hdr_value_len(req, "serial-type-option") + 1;
+
+    if (len_serialType > 1)
+    {
+        serialType_str = malloc(len_serialType);
+        if (httpd_req_get_hdr_value_str(req, "serial-type-option", serialType_str, len_serialType) == ESP_OK)
+        {
+            ESP_LOGI(HTTP_TAG, "http_server_restart_controller_json_handler: Found header => serial-type-option: %s", serialType_str);
+            if(strcmp(serialType_str, "RS-232") == 0){
+                FlashWrite(m_NVM_KeyString[NVM_EXTERNAL_DEVICE_SERIAL_TYPE], (CtrlMngrControlInfo()->serialType = SERIAL_RS232));
+            } else if (strcmp(serialType_str, "RS-485") == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_EXTERNAL_DEVICE_SERIAL_TYPE], (CtrlMngrControlInfo()->serialType = SERIAL_RS485));
+            } else {
+                ESP_LOGW(HTTP_TAG,"Serial type not updated");
+            }
+        }
+    }
+
+    len_powerType = httpd_req_get_hdr_value_len(req, "power-type-option") + 1;
+    if (len_powerType > 1)
+    {
+        powerType_str = malloc(len_powerType);
+        if (httpd_req_get_hdr_value_str(req, "power-type-option", powerType_str, len_powerType) == ESP_OK)
+        {
+            ESP_LOGI(HTTP_TAG, "http_server_restart_controller_json_handler: Found header => power-type-option: %s", powerType_str);
+            if(strcmp(powerType_str, PS_EXTERNAL) == 0){
+                FlashWrite(m_NVM_KeyString[NVM_POWERSUPPLY], (CtrlMngrControlInfo()->powerSupply = POWER_SUPPLY_EXTERNAL));
+            } else if (strcmp(powerType_str, PS_BPU) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_POWERSUPPLY], (CtrlMngrControlInfo()->powerSupply = POWER_SUPPLY_BPU));
+            } else if (strcmp(powerType_str, PS_BATTERY) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_POWERSUPPLY], (CtrlMngrControlInfo()->powerSupply = POWER_SUPPLY_BATTERY));
+            } else {
+                ESP_LOGW(HTTP_TAG,"Power supply type not updated");
+            }
+        }
+    }
+
+
+
+
+    len_current_sensorType = httpd_req_get_hdr_value_len(req, "current-sensor-type-option") + 1;
+    if (len_current_sensorType > 1)
+    {
+        currentSensor_Type_str = malloc(len_current_sensorType);
+        if (httpd_req_get_hdr_value_str(req, "current-sensor-type-option", currentSensor_Type_str, len_current_sensorType) == ESP_OK)
+        {
+            ESP_LOGI(HTTP_TAG, "http_server_restart_controller_json_handler: Found header =>current-sensor-type-option: %s", currentSensor_Type_str);
+            if(strcmp(currentSensor_Type_str, CS_25AMP) == 0){
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_25_AMP));
+            } else if (strcmp(currentSensor_Type_str, CS_50AMP) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_50_AMP));
+            } else if (strcmp(currentSensor_Type_str, CS_100AMP) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_100_AMP));
+            } else if (strcmp(currentSensor_Type_str, CS_200AMP) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_200_AMP));
+            } else if (strcmp(currentSensor_Type_str, CS_400AMP) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_400_AMP));
+            } else {
+                ESP_LOGW(HTTP_TAG,"Current sensor type not updated");
+            }
+        }
+    }
+
+    free(serialType_str); // no need because we are restarting the system anyway.
+    free(powerType_str); // no need because we are restarting the system anyway.
+    free(currentSensor_Type_str); // no need because we are restarting the system anyway.
+
+    vTaskDelay(2000/portTICK_PERIOD_MS);
+    esp_restart();
+
+    return ESP_OK;
+
+}
+
 
 
 static void httpd_register_basic_auth(httpd_handle_t server)
@@ -1029,6 +1160,25 @@ static httpd_handle_t start_webserver(void)
                 .user_ctx = NULL
         };
         httpd_register_uri_handler(http_server_handle, &wifi_disconnect_json);
+
+
+        // register hardwareSettingsInfo.json handler
+        httpd_uri_t hardware_settings_info_json = {
+                .uri = "/hardwareSettingsInfo",
+                .method = HTTP_GET,
+                .handler = http_server_get_hardware_settings_info_json_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &hardware_settings_info_json);
+
+        // register wifiConnect.json handler
+        httpd_uri_t restart_controller_json = {
+                .uri = "/restartController",
+                .method = HTTP_POST,
+                .handler = http_server_restart_controller_json_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &restart_controller_json);
 
         httpd_register_basic_auth(http_server_handle);
 

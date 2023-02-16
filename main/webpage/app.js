@@ -11,12 +11,14 @@ $(document).ready(function(){
 	getUpdateStatus();
 	hideStaticIpLabelDefault();
 	getConnectInfo();
+	getHardwareSettingsInfo();
 	$("#connect_wifi").on("click", function(){
 		checkCredentials();
 	}); 
 	$("#disconnect_wifi").on("click", function(){
 		disconnectWifi();
 	}); 
+	
 });   
 
 /**
@@ -162,7 +164,7 @@ function getWifiConnectStatus()
 		{
 			document.getElementById("wifi_connect_status").innerHTML = "<h4 class='gr'>Connection Success!</h4>";
 			stopWifiConnectStatusInterval();
-			getConnectInfo();
+			getConnectInfo();			
 		}
 	}
 }
@@ -302,18 +304,9 @@ function getConnectInfo()
 		$("#gateway_label").html("Gateway: ");
 		$("#wifi_connect_gw").text(data["gw"]);
 		
-		$("#controller_id_label").html("Controller Id: ");
-		$("#controller_id").text(data["ci"]);
-		
-		$("#external_serial_type_label").html("External Serial comm type: ");
-		$("#external_serial_type_id").text(data["est"]);
-		
-		$("#power_supply_type_label").html("Power supply type: ");
-		$("#power_supply_type_id").text(data["pst"]);
-		
-		$("#current_sensory_type_label").html("Current sensor type: ");
-		$("#current_sensory_type_id").text(data["cst"]);					
-		
+		$("#rssi_label").html("RSSI: ");
+		$("#rssi").text(data["rssi"]);						
+					
 		document.getElementById('disconnect_wifi').style.display = 'block';
 	});
 	
@@ -335,3 +328,73 @@ function disconnectWifi()
 	// Update the web page
 	setTimeout("location.reload(true);", 2000);
 }
+
+
+/**
+ * Gets the hardware settings for displaying on the web page.
+ */
+function getHardwareSettingsInfo()
+{
+	$.getJSON('/hardwareSettingsInfo', function(data)
+	{
+		
+		$("#controller_id_label").html("Controller Id: ");
+		$("#controller_id").text(data["ci"]);
+			
+		$("#external_serial_type_label").html("External Serial comm type: ");
+		$("#external_serial_type_id").text(data["est"]);
+		
+		$("#power_supply_type_label").html("Power supply type: ");
+		$("#power_supply_type_id").text(data["pst"]);
+		
+		$("#current_sensory_type_label").html("Current sensor type: ");
+		$("#current_sensory_type_id").text(data["cst"]);		
+		
+					
+		
+	});
+		
+}
+
+/**
+ * Retrieves the selected data options and restarts the controller module
+ */
+function restartController()
+{
+	var serialTypeOption = document.getElementById("serialType_id").value;	
+	var powerTypeOption  = document.getElementById("powerType_id").value;
+	var currentSensorTypeOption  = document.getElementById("current_sensor_type_id").value;
+	
+	$.ajax({
+		url: '/restartController',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,
+		headers: {'serial-type-option': serialTypeOption, 'power-type-option': powerTypeOption, 'current-sensor-type-option' : currentSensorTypeOption },
+		data: {'timestamp': Date.now()}
+	});
+	
+}
+
+
+/* When the user clicks on the button,
+toggle between hiding and showing the dropdown content */
+function myFunction() {
+  document.getElementById("myDropdown").classList.toggle("show");
+}
+
+// Close the dropdown menu if the user clicks outside of it
+window.onclick = function(event) {
+  if (!event.target.matches('.dropbtn')) {
+    var dropdowns = document.getElementsByClassName("dropdown-content");
+    var i;
+    for (i = 0; i < dropdowns.length; i++) {
+      var openDropdown = dropdowns[i];
+      if (openDropdown.classList.contains('show')) {
+        openDropdown.classList.remove('show');
+      }
+    }
+  }
+}
+
+
