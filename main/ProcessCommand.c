@@ -26,6 +26,7 @@
 #include "Flash.h"
 #include "ExternalPairingProcess.h"
 
+#define NTC_B_CONSTANT                           3380
 #define CELLID_ZERO                              0
 #define HELPSIZE                                 200
 #define RPDBUFFERSIZE                            150
@@ -1235,7 +1236,7 @@ static void CommandRequestCellData(void)
  */
 static void CommandUpdResponse(void){
 
-    const uint8_t num = 10;
+    const uint8_t num = 8;
     int param[num];
     CellData_t *cellData;
 
@@ -1273,13 +1274,13 @@ static void CommandUpdResponse(void){
     cellData->status             = true;
     cellData->volt               = param[1]; // volt
     cellData->ntcRes             = param[2]; // temp
-    cellData->ntcRes_B           = param[3]; // temp_b
-    cellData->NtcResistanceEXT   = param[4]; // temp_ext
-    cellData->NtcResistanceEXT_B = param[5]; // temp_ext_b
-    cellData->resistance         = param[6]; // resistance
-    cellData->cellShuntStatus    = param[7]; // shunt status
-    cellData->cellAlarmStatus    = param[8]; // alarm status
-    cellData->cellSleepRequest    = param[9]; // sleep request status
+    cellData->ntcRes_B           = NTC_B_CONSTANT; // temp_b
+    cellData->NtcResistanceEXT   = param[3]; // temp_ext
+    cellData->NtcResistanceEXT_B = NTC_B_CONSTANT; // temp_ext_b
+    cellData->resistance         = param[4]; // resistance
+    cellData->cellShuntStatus    = param[5]; // shunt status
+    cellData->cellAlarmStatus    = param[6]; // alarm status
+    cellData->cellSleepRequest    = param[7]; // sleep request status
 
     // Control module will store the measured current only in cell id 1.
     cellData->current = param[0] == 1 ? AdcGetCurrentData() : -999;
@@ -1296,13 +1297,13 @@ static void CommandUpdResponse(void){
         LED_RED_ON();
     }
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Receiving data from cell module: rpd %d %d %d %d %d %d %d %d %d %d %d",
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Processing cell data: rpd %d %d %d %d %d %d %d %d %d",
         cellData->cellid,
         cellData->volt,
         cellData->ntcRes,
-        cellData->ntcRes_B,
+//        cellData->ntcRes_B,
         cellData->NtcResistanceEXT,
-        cellData->NtcResistanceEXT_B,
+//        cellData->NtcResistanceEXT_B,
         cellData->resistance,
         cellData->current,
         cellData->cellShuntStatus,
