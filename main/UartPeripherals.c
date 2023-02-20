@@ -111,8 +111,8 @@ void uartDeviceInit(void) {
         // Set read timeout of UART TOUT feature
 //        ESP_ERROR_CHECK(uart_set_rx_timeout(UART_NUM_EXTERNAL_DEVICE, 0));
 
-        // GPIO Pin to enable RS485 Circuitry
-        RS485_ENABLE();
+        // GPIO Pin to disable RS-232 Circuitry
+        RS232_DISABLE();
     }
     else //RS232
     {

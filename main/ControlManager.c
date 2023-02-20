@@ -247,6 +247,26 @@ static void loadFlashMemory()
 
 }
 
+static void updateSettings(){
+    // Default if not set to flash memory
+    if (m_ControlStatus.control_sleep_status == 0xff){
+        m_ControlStatus.control_sleep_status = false;
+    }
+    if (m_device.powerSupply == 0xff){
+        m_device.powerSupply = POWER_SUPPLY_BPU;
+    }
+    if (m_device.serialType == 0xff){
+        m_device.serialType = SERIAL_RS485;
+        m_device.rs485TerminatorEnable = false;
+    }
+    if (m_device.rs485TerminatorEnable == 0xff){
+        m_device.rs485TerminatorEnable = false;
+    }
+    if (m_device.currentSensorType == 0xff){
+        m_device.currentSensorType = CURRENT_TYPE_200_AMP;
+    }
+}
+
 /*
  * Function     :CtrlMngrInit
  * Description  :Initialise the control manager file
@@ -262,6 +282,7 @@ void CtrlMngrInit(){
     AdcCalibrationInit();
 
     getMacAddress();
+    updateSettings();
     uartDeviceInit();
     ProcessCommandInit();
     CellDataProcessInit();
@@ -280,24 +301,6 @@ void CtrlMngrInit(){
 
 //    ESP_LOGI(CONTROL_MANAGER_TAG,"Device Serial number: %s", m_device.controlSerialNumber);
     m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;
-
-    // Default if not set to flash memory
-    if (m_ControlStatus.control_sleep_status == 0xff){
-        m_ControlStatus.control_sleep_status = false;
-    }
-    if (m_device.powerSupply == 0xff){
-        m_device.powerSupply = POWER_SUPPLY_BPU;
-    }
-    if (m_device.serialType == 0xff){
-        m_device.serialType = SERIAL_RS485;
-        m_device.rs485TerminatorEnable = false;
-    }
-    if (m_device.rs485TerminatorEnable == 0xff){
-        m_device.rs485TerminatorEnable = false;
-    }
-    if (m_device.currentSensorType == 0xff){
-        m_device.currentSensorType = CURRENT_TYPE_200_AMP;
-    }
 
     char *nfo = "nfo";
     UartTransmitMessage((uint8_t*)nfo, strlen(nfo),  UART_NUM_RADIO_CHIP);
