@@ -19,6 +19,7 @@
 #include <Wifi.h>
 #include "esp_ota_ops.h"
 #include "sys/param.h"
+#include <cJSON.h>
 
 #include "Http.h"
 #include "ProcessCommand.h"
@@ -33,6 +34,19 @@
 //#define CELLBUFFERTRANSMITSIZE                   30
 #define HTTPD_401      "401 UNAUTHORIZED"           /*!< HTTP Response 401 */
 
+#define RS_232          "RS-232"
+#define RS_485          "RS-485"
+
+#define PS_EXTERNAL     "EXTERNAL"
+#define PS_BPU          "BPU"
+#define PS_BATTERY      "BATTERY"
+
+#define CS_25AMP        "25-AMP"
+#define CS_50AMP        "50-AMP"
+#define CS_100AMP       "100-AMP"
+#define CS_200AMP       "200-AMP"
+#define CS_400AMP       "400-AMP"
+
 char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
 
 
@@ -40,7 +54,8 @@ static const char *HTTP_TAG = "HTTP";
 // Wifi connect status
 static int mWifiConnectStatus = NONE;
 // Firmware update status
-static int mFwUpdateStatus = OTA_UPDATE_PENDING;
+static int mFwUpdateStatus = UPDATE_PENDING;
+static int mRestartUpdateStatus = UPDATE_PENDING;
 
 // Queue handle used to manipulate the main queue of events
 static QueueHandle_t mHttpServerMonitorQueueHandle;
@@ -50,14 +65,14 @@ static TaskHandle_t mTaskHttpServerMonitor = NULL;
 /**
  * ESP32 timer configuration passed to esp_timer_create.
  */
-const esp_timer_create_args_t fw_update_reset_args = {
-        .callback = &http_server_fw_update_reset_callback,
+const esp_timer_create_args_t update_reset_timer_args = {
+        .callback = &http_server_update_reset_callback,
         .arg = NULL,
         .dispatch_method = ESP_TIMER_TASK,
-        .name = "mFwUpdateReset"
+        .name = "mUpdateReset"
 };
 
-esp_timer_handle_t mFwUpdateReset;
+esp_timer_handle_t mUpdateReset;
 
 
 
@@ -81,21 +96,21 @@ extern const uint8_t app_js_end[]                   asm("_binary_app_js_end");
 
 static char *getSerialType(){
     if (CtrlMngrControlInfo()->serialType){
-        return "RS-485";
+        return RS_485;
     }else{
-        return "RS-232";
+        return RS_232;
     }
 }
 
 static char *getPowerSupplyType(){
     switch ((CtrlMngrControlInfo()->powerSupply))
     {
-    case POWER_SUPPLY_BATTERY_CONNECTED:
-        return "Battery";
+    case POWER_SUPPLY_BATTERY:
+        return PS_BATTERY;
     case POWER_SUPPLY_EXTERNAL:
-        return "External";
+        return PS_EXTERNAL;
     case POWER_SUPPLY_BPU:
-        return "BPU";
+        return PS_BPU;
     default:
         return "Unknown";
         break;
@@ -106,15 +121,15 @@ static char *getCurrentSensorType(){
     switch ((CtrlMngrControlInfo()->currentSensorType))
     {
     case CURRENT_TYPE_25_AMP:
-        return "25 AMP";
+        return CS_25AMP;
     case CURRENT_TYPE_50_AMP:
-        return "50 AMP";
+        return CS_50AMP;
     case CURRENT_TYPE_100_AMP:
-        return "100 AMP";
+        return CS_100AMP;
     case CURRENT_TYPE_200_AMP:
-        return "200 AMP";
+        return CS_200AMP;
     case CURRENT_TYPE_400_AMP:
-        return "400 AMP";
+        return CS_400AMP;
     default:
         return "Unknown";
         break;
@@ -123,22 +138,21 @@ static char *getCurrentSensorType(){
 /**
  * Checks the g_fw_update_status and creates the fw_update_reset timer if g_fw_update_status is true.
  */
-static void http_server_fw_update_reset_timer(void)
+static void http_server_update_reset_timer(void)
 {
-    if (mFwUpdateStatus == OTA_UPDATE_SUCCESSFUL)
+    if (mFwUpdateStatus == UPDATE_SUCCESSFUL || mRestartUpdateStatus == UPDATE_SUCCESSFUL)
     {
-        ESP_LOGI(HTTP_TAG, "http_server_fw_update_reset_timer: FW updated successful starting FW update reset timer");
+        ESP_LOGW(HTTP_TAG, "http_server_update_reset_timer: FW updated successful starting FW update reset timer");
 
         // Give the web page a chance to receive an acknowledge back and initialize the timer
-        ESP_ERROR_CHECK(esp_timer_create(&fw_update_reset_args, &mFwUpdateReset));
-        ESP_ERROR_CHECK(esp_timer_start_once(mFwUpdateReset, 8000000));
+        ESP_ERROR_CHECK(esp_timer_create(&update_reset_timer_args, &mUpdateReset));
+        ESP_ERROR_CHECK(esp_timer_start_once(mUpdateReset, 8000000));
     }
     else
     {
-        ESP_LOGI(HTTP_TAG, "http_server_fw_update_reset_timer: FW update unsuccessful");
+        ESP_LOGW(HTTP_TAG, "http_server_update_reset_timer: unsuccessful");
     }
 }
-
 
 /**
  * HTTP server monitor task used to track events of the HTTP server
@@ -182,18 +196,19 @@ static void http_server_monitor(void *parameter)
 
                 case HTTP_MSG_OTA_UPDATE_SUCCESSFUL:
                    ESP_LOGI(HTTP_TAG, "HTTP_MSG_OTA_UPDATE_SUCCESSFUL");
-                   mFwUpdateStatus = OTA_UPDATE_SUCCESSFUL;
-                   http_server_fw_update_reset_timer();
+                   mFwUpdateStatus = UPDATE_SUCCESSFUL;
+                   http_server_update_reset_timer();
 
                    break;
 
                case HTTP_MSG_OTA_UPDATE_FAILED:
                    ESP_LOGI(HTTP_TAG, "HTTP_MSG_OTA_UPDATE_FAILED");
-                   mFwUpdateStatus = OTA_UPDATE_FAILED;
+                   mFwUpdateStatus = UPDATE_FAILED;
 
                    break;
 
                 default:
+                    ESP_LOGE(HTTP_TAG, "INVALID HTTP MSG");
                     break;
             }
         }
@@ -412,7 +427,7 @@ static esp_err_t get_cell_handler(httpd_req_t *req)
                 {
                     ESP_LOGW(HTTP_TAG, "Found URL query parameter: cellId = %s", cellId);
                     char *command = "rcd";
-                    int count = snprintf(commandLine, CELLBUFFERTRANSMITSIZE, "%s %s\r\n", command, cellId);
+                    snprintf(commandLine, CELLBUFFERTRANSMITSIZE, "%s %s\r\n", command, cellId);
                     ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
                     ProcessCommandLine(commandLine);
                     ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
@@ -661,7 +676,11 @@ esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
     }
 
     // We won't update the global variables throughout the file, so send the message about the status
-    if (flash_successful) { http_server_monitor_send_message(HTTP_MSG_OTA_UPDATE_SUCCESSFUL); } else { http_server_monitor_send_message(HTTP_MSG_OTA_UPDATE_FAILED); }
+    if (flash_successful) {
+        http_server_monitor_send_message(HTTP_MSG_OTA_UPDATE_SUCCESSFUL);
+    } else {
+        http_server_monitor_send_message(HTTP_MSG_OTA_UPDATE_FAILED);
+    }
 
     return ESP_OK;
 }
@@ -820,9 +839,10 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
 {
     ESP_LOGW(HTTP_TAG, "/wifiConnectInfo.json requested");
 
+    cJSON *root;
+    char *out;
     char ipInfoJSON[200];
     memset(ipInfoJSON, 0, sizeof(ipInfoJSON));
-
     char ip[IP4ADDR_STRLEN_MAX];
     char netmask[IP4ADDR_STRLEN_MAX];
     char gw[IP4ADDR_STRLEN_MAX];
@@ -841,10 +861,20 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
         esp_ip4addr_ntoa(&ip_info.netmask, netmask, IP4ADDR_STRLEN_MAX);
         esp_ip4addr_ntoa(&ip_info.gw, gw, IP4ADDR_STRLEN_MAX);
 
-        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"ci\":\"%s\",\"est\":\"%s\",\"pst\":\"%s\",\"cst\":\"%s\"}",
-                                ip, netmask, gw, ssid, CtrlMngrGetDeviceSrn(), getSerialType(),getPowerSupplyType(),getCurrentSensorType());
-        ESP_LOGW(HTTP_TAG, "%s",ipInfoJSON);
+        root = cJSON_CreateObject();
+        cJSON_AddItemToObject(root, "ip", cJSON_CreateString(ip));
+        cJSON_AddItemToObject(root, "netmask", cJSON_CreateString(netmask));
+        cJSON_AddItemToObject(root, "gw", cJSON_CreateString(gw));
+        cJSON_AddItemToObject(root, "ap", cJSON_CreateString(ssid));
+        cJSON_AddItemToObject(root, "rssi", cJSON_CreateNumber(wifi_data.rssi));
 
+        out = cJSON_PrintUnformatted(root);
+        cJSON_Delete(root);
+        strcpy(ipInfoJSON, out);
+
+//        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"rssi\":\"%d\"}",
+//                                ip, netmask, gw, ssid, wifi_data.rssi );
+        ESP_LOGW(HTTP_TAG, "%s",ipInfoJSON);
         ESP_LOGW(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");
         wifi_app_send_message(WIFI_APP_MSG_CHECK_WIFI_MODE);
 
@@ -869,6 +899,148 @@ static esp_err_t http_server_wifi_disconnect_json_handler(httpd_req_t *req)
 
     return ESP_OK;
 }
+
+/**
+ * hardWareSettingsInfo.json handler updates the web page with hardware settings information.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t *req)
+{
+    cJSON *root;
+    char *out;
+    ESP_LOGW(HTTP_TAG, "/hardwareSettingsInfo.json requested");
+
+    char hwInfoJSON[200];
+    memset(hwInfoJSON, 0, sizeof(hwInfoJSON));
+
+    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",mWifiConnectStatus);
+
+    if (mWifiConnectStatus == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
+    {
+        root = cJSON_CreateObject();
+        cJSON_AddItemToObject(root, "ci", cJSON_CreateString(CtrlMngrGetDeviceSrn()));
+        cJSON_AddItemToObject(root, "est", cJSON_CreateString(getSerialType()));
+        cJSON_AddItemToObject(root, "pst", cJSON_CreateString(getPowerSupplyType()));
+        cJSON_AddItemToObject(root, "cst", cJSON_CreateString(getCurrentSensorType()));
+
+        out = cJSON_PrintUnformatted(root);
+        cJSON_Delete(root);
+        strcpy(hwInfoJSON, out);
+        ESP_LOGW(HTTP_TAG, "%s",out);
+    }
+
+//    memcpy(ipInfoJSON,out,sizeof(ipInfoJSON));
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, hwInfoJSON, strlen(hwInfoJSON));
+
+    return ESP_OK;
+}
+
+/**
+ * restartController.json handler request for a controller reboot
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_restart_controller_json_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "/restartController requested");
+
+    size_t len_serialType = 0, len_powerType = 0, len_current_sensorType =0;
+    char *serialType_str = NULL, *powerType_str = NULL, *currentSensorType_str = NULL;
+
+    // Get serial type header
+    len_serialType = httpd_req_get_hdr_value_len(req, "serial-type-option") + 1;
+
+    if (len_serialType > 1)
+    {
+        serialType_str = malloc(len_serialType);
+        if (httpd_req_get_hdr_value_str(req, "serial-type-option", serialType_str, len_serialType) == ESP_OK)
+        {
+            ESP_LOGI(HTTP_TAG, "http_server_restart_controller_json_handler: Found header => serial-type-option: %s", serialType_str);
+            if(strcmp(serialType_str, "RS-232") == 0){
+                FlashWrite(m_NVM_KeyString[NVM_EXTERNAL_DEVICE_SERIAL_TYPE], (CtrlMngrControlInfo()->serialType = SERIAL_RS232));
+            } else if (strcmp(serialType_str, "RS-485") == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_EXTERNAL_DEVICE_SERIAL_TYPE], (CtrlMngrControlInfo()->serialType = SERIAL_RS485));
+            } else {
+                ESP_LOGW(HTTP_TAG,"Serial type not updated");
+            }
+        }
+    }
+
+    len_powerType = httpd_req_get_hdr_value_len(req, "power-type-option") + 1;
+    if (len_powerType > 1)
+    {
+        powerType_str = malloc(len_powerType);
+        if (httpd_req_get_hdr_value_str(req, "power-type-option", powerType_str, len_powerType) == ESP_OK)
+        {
+            ESP_LOGI(HTTP_TAG, "http_server_restart_controller_json_handler: Found header => power-type-option: %s", powerType_str);
+            if(strcmp(powerType_str, PS_EXTERNAL) == 0){
+                FlashWrite(m_NVM_KeyString[NVM_POWERSUPPLY], (CtrlMngrControlInfo()->powerSupply = POWER_SUPPLY_EXTERNAL));
+            } else if (strcmp(powerType_str, PS_BPU) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_POWERSUPPLY], (CtrlMngrControlInfo()->powerSupply = POWER_SUPPLY_BPU));
+            } else if (strcmp(powerType_str, PS_BATTERY) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_POWERSUPPLY], (CtrlMngrControlInfo()->powerSupply = POWER_SUPPLY_BATTERY));
+            } else {
+                ESP_LOGW(HTTP_TAG,"Power supply type not updated");
+            }
+        }
+    }
+
+    len_current_sensorType = httpd_req_get_hdr_value_len(req, "current-sensor-type-option") + 1;
+    if (len_current_sensorType > 1)
+    {
+        currentSensorType_str = malloc(len_current_sensorType);
+        if (httpd_req_get_hdr_value_str(req, "current-sensor-type-option", currentSensorType_str, len_current_sensorType) == ESP_OK)
+        {
+            ESP_LOGI(HTTP_TAG, "http_server_restart_controller_json_handler: Found header =>current-sensor-type-option: %s", currentSensorType_str);
+            if(strcmp(currentSensorType_str, CS_25AMP) == 0){
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_25_AMP));
+            } else if (strcmp(currentSensorType_str, CS_50AMP) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_50_AMP));
+            } else if (strcmp(currentSensorType_str, CS_100AMP) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_100_AMP));
+            } else if (strcmp(currentSensorType_str, CS_200AMP) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_200_AMP));
+            } else if (strcmp(currentSensorType_str, CS_400AMP) == 0) {
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_400_AMP));
+            } else {
+                ESP_LOGW(HTTP_TAG,"Current sensor type not updated");
+            }
+        }
+    }
+
+    free(serialType_str); // no need because we are restarting the system anyway.
+    free(powerType_str); // no need because we are restarting the system anyway.
+    free(currentSensorType_str); // no need because we are restarting the system anyway.
+
+    mRestartUpdateStatus = UPDATE_SUCCESSFUL;
+    vTaskDelay(1000/portTICK_PERIOD_MS);
+    http_server_update_reset_timer();
+
+    return ESP_OK;
+
+}
+
+/**
+ * status handler responds with the restart update status after the settings update is done
+ */
+esp_err_t http_server_restart_status_handler(httpd_req_t *req)
+{
+
+    char restartJSON[1000];
+
+    ESP_LOGW(HTTP_TAG, "restart status updated requested");
+
+    sprintf(restartJSON, "{\"restart_update_status\":%d}", mRestartUpdateStatus);
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, restartJSON, strlen(restartJSON));
+
+    return ESP_OK;
+}
+
 
 
 static void httpd_register_basic_auth(httpd_handle_t server)
@@ -1030,6 +1202,34 @@ static httpd_handle_t start_webserver(void)
         };
         httpd_register_uri_handler(http_server_handle, &wifi_disconnect_json);
 
+
+        // register hardwareSettingsInfo.json handler
+        httpd_uri_t hardware_settings_info_json = {
+                .uri = "/hardwareSettingsInfo",
+                .method = HTTP_GET,
+                .handler = http_server_get_hardware_settings_info_json_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &hardware_settings_info_json);
+
+        // register wifiConnect.json handler
+        httpd_uri_t restart_controller_json = {
+                .uri = "/restartController",
+                .method = HTTP_POST,
+                .handler = http_server_restart_controller_json_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &restart_controller_json);
+
+        // register restart status handler
+        httpd_uri_t restart_status = {
+                .uri = "/restartUpdateStatus",
+                .method = HTTP_POST,
+                .handler = http_server_restart_status_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &restart_status);
+
         httpd_register_basic_auth(http_server_handle);
 
         return http_server_handle;
@@ -1058,9 +1258,9 @@ BaseType_t http_server_monitor_send_message(http_server_message_e msgID)
     return xQueueSend(mHttpServerMonitorQueueHandle, &msg, portMAX_DELAY);
 }
 
-void http_server_fw_update_reset_callback(void *arg)
+void http_server_update_reset_callback(void *arg)
 {
-    ESP_LOGI(HTTP_TAG, "http_server_fw_update_reset_callback: Timer timed-out, restarting the device");
+    ESP_LOGW(HTTP_TAG, "http_server_update_reset_callback: Timer timed-out, restarting device");
     esp_restart();
 }
 

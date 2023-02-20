@@ -60,6 +60,10 @@ h4 {
 	display:inline;
 }
 
+#rssi_label, #rssi {
+	display:inline;
+}
+
 #controller_id_label, #controller_id {
 	display:inline;
 }
@@ -70,6 +74,10 @@ h4 {
 
 #wifi_connect_ip, #wifi_connect_netmask, #wifi_connect_gw {
 	display:inline;
+}
+
+#rssi {
+	color: #1d3557;
 }
 
 #connected_ap {
@@ -139,15 +147,3 @@ input[type="button"]:active {
     box-shadow: inset -2px -2px 3px rgba(255, 255, 255, .6),
                 inset 2px 2px 3px rgba(0, 0, 0, .6);
 }
-
-
-
-
-
-
-
-
-
-
-
-

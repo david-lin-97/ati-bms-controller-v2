@@ -8,15 +8,17 @@ var wifiConnectInterval = null;
  * Initialize functions here.
  */
 $(document).ready(function(){
-	getUpdateStatus();
+	getUpdateStatus();	
 	hideStaticIpLabelDefault();
 	getConnectInfo();
+	getHardwareSettingsInfo();
 	$("#connect_wifi").on("click", function(){
 		checkCredentials();
 	}); 
 	$("#disconnect_wifi").on("click", function(){
 		disconnectWifi();
 	}); 
+	
 });   
 
 /**
@@ -162,7 +164,7 @@ function getWifiConnectStatus()
 		{
 			document.getElementById("wifi_connect_status").innerHTML = "<h4 class='gr'>Connection Success!</h4>";
 			stopWifiConnectStatusInterval();
-			getConnectInfo();
+			getConnectInfo();			
 		}
 	}
 }
@@ -302,18 +304,9 @@ function getConnectInfo()
 		$("#gateway_label").html("Gateway: ");
 		$("#wifi_connect_gw").text(data["gw"]);
 		
-		$("#controller_id_label").html("Controller Id: ");
-		$("#controller_id").text(data["ci"]);
-		
-		$("#external_serial_type_label").html("External Serial comm type: ");
-		$("#external_serial_type_id").text(data["est"]);
-		
-		$("#power_supply_type_label").html("Power supply type: ");
-		$("#power_supply_type_id").text(data["pst"]);
-		
-		$("#current_sensory_type_label").html("Current sensor type: ");
-		$("#current_sensory_type_id").text(data["cst"]);					
-		
+		$("#rssi_label").html("RSSI: ");
+		$("#rssi").text(data["rssi"]);						
+					
 		document.getElementById('disconnect_wifi').style.display = 'block';
 	});
 	
@@ -335,3 +328,99 @@ function disconnectWifi()
 	// Update the web page
 	setTimeout("location.reload(true);", 2000);
 }
+
+
+/**
+ * Gets the hardware settings for displaying on the web page.
+ */
+function getHardwareSettingsInfo()
+{
+	$.getJSON('/hardwareSettingsInfo', function(data)
+	{
+		
+		$("#controller_id_label").html("Controller Id: ");
+		$("#controller_id").text(data["ci"]);
+			
+		$("#external_serial_type_label").html("External Serial comm type: ");
+		$("#external_serial_type_id").text(data["est"]);
+		
+		$("#power_supply_type_label").html("Power supply type: ");
+		$("#power_supply_type_id").text(data["pst"]);
+		
+		$("#current_sensory_type_label").html("Current sensor type: ");
+		$("#current_sensory_type_id").text(data["cst"]);		
+		
+					
+		
+	});
+		
+}
+
+/**
+ * Retrieves the selected data options and restarts the controller module
+ */
+function restartController()
+{
+	var serialTypeOption = document.getElementById("serialType_id").value;	
+	var powerTypeOption  = document.getElementById("powerType_id").value;
+	var currentSensorTypeOption  = document.getElementById("current_sensor_type_id").value;
+	
+	$.ajax({
+		url: '/restartController',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,
+		headers: {'serial-type-option': serialTypeOption, 'power-type-option': powerTypeOption, 'current-sensor-type-option' : currentSensorTypeOption },
+		data: {'timestamp': Date.now()}
+	});
+	
+	setTimeout(getRestartUpdateStatus, 2000);		
+	
+}
+
+/**
+ * Posts the restart udpate status.
+ */
+function getRestartUpdateStatus() 
+{
+    var xhr = new XMLHttpRequest();
+    var requestURL = "/restartUpdateStatus";
+    xhr.open('POST', requestURL, false);
+    xhr.send('restart_update_status');
+
+    if (xhr.readyState == 4 && xhr.status == 200) 
+	{		
+        var response = JSON.parse(xhr.responseText);							 
+		
+        if (response.restart_update_status == 1) 
+		{
+    		// Set the countdown timer time
+            restart_seconds = 10;
+            // Start the countdown timer
+            restartTimer();
+        } 
+        else if (response.restart_update_status == -1)
+		{
+            document.getElementById("restart_update_status").innerHTML = "!!! Failed to restart !!!";
+        }
+    }
+}
+
+/**
+ * Displays the reboot countdown.
+ */
+function restartTimer() 
+{	
+    document.getElementById("restart_update_status").innerHTML = "This page will close shortly, Rebooting in: " + restart_seconds;
+
+    if (--restart_seconds == 0) 
+	{
+        clearTimeout(restartTimerVar);
+        window.location.reload();
+    } 
+	else 
+	{
+        restartTimerVar = setTimeout(restartTimer, 1000);
+    }
+}
+

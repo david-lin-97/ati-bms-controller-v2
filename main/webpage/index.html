@@ -59,23 +59,66 @@
 		<div id="ip_address_label"></div> <div id="wifi_connect_ip"></div>
 		<div id="netmask_label"></div> <div id="wifi_connect_netmask"></div>
 		<div id="gateway_label"></div> <div id="wifi_connect_gw"></div>
-		<section>		
-			<div id="controller_id_label"></div> <div id="controller_id"></div>
-		</section>		
-		<section>	
-			<div id="external_serial_type_label"></div> <div id="external_serial_type_id"></div>
-		</section>
 		<section>
-			<div id="power_supply_type_label"></div> <div id="power_supply_type_id"></div>
-		</section>
-		<section>
-			<div id="current_sensory_type_label"></div> <div id="current_sensory_type_id"></div>					
-		</section>	
-				
+			<div id="rssi_label"></div> <div id="rssi"></div>			
+		</section>				
 		<div class="buttons">
 			<input id="disconnect_wifi" type="button" value="Disconnect" />
-		</div>						
+		</div>							
 	</div>		
 	<hr>
+	<div id="ControllerHardwareSettings">
+		<h2>Controller Hardware Settings</h2>		
+		
+		<section>		
+			<div id="controller_id_label"></div> <div id="controller_id"></div>
+		</section>				
+		<section>	
+			<div id="external_serial_type_label"></div> <div id="external_serial_type_id"></div>
+		</section>				
+		<section>
+			<div id="power_supply_type_label"></div> <div id="power_supply_type_id"></div>
+		</section>		
+		<section>
+			<div id="current_sensory_type_label"></div> <div id="current_sensory_type_id"></div>					
+		</section>
+		<br><br>
+		
+		<label for="serialType">Serial Type:</label>
+		<select name="serialType" id="serialType_id">			
+			<option value="default">Select option</option>
+			<option value="RS-232">RS-232</option>
+		    <option value="RS-485">RS-485</option>		    
+		</select>
+		
+		<label for="powerType">Power Supply Type:</label>
+		<select name="powerType" id="powerType_id">
+			<option value="default">Select option</option>
+			<option value="EXTERNAL">External</option>
+		    <option value="BPU">BPU</option>
+		    <option value="BATTERY">Battery</option>		    
+		</select>	
+		
+		<label for="current_sensor_type">Current sensor Type:</label>
+		<select name="current_sensor_type" id="current_sensor_type_id">			
+			<option value="default">Select option</option>
+			<option value="25-AMP">25-AMP</option>
+		    <option value="50-AMP">50-AMP</option>
+		    <option value="100-AMP">100-AMP</option>
+		    <option value="200-AMP">200-AMP</option>
+		    <option value="400-AMP">400-AMP</option>		    
+		</select>		
+				  		 
+		<br><br>		
+		
+		<div class="buttons">		
+			<input type="button" value="Restart" onclick="restartController()" />
+		</div>			
+				
+		<p>Click the "Restart" button to apply controller hardware settings.</p>
+		
+		<h4 id="restart_update_status"></h4>
+						
+	</div>
 	</body>
 </html>

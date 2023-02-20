@@ -103,7 +103,7 @@ void SetCellModulesToSleep()
 
     // if the control module is powered by the battery, and one cell module requesting for a sleep, then control module
     // to put all cell modules to sleep.
-    if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY_CONNECTED) )
+    if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY) )
     {
         for ( int x =1; x <= m_totalCellsPaired; x++ )
         {
@@ -154,7 +154,7 @@ void CtrlMngrAnalysedCellMod()
 
     }
 
-    if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY_CONNECTED) && (m_ControlStatus.control_sleep_status == true) )
+    if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY) && (m_ControlStatus.control_sleep_status == true) )
     {
         // If the number of cells that are not responding is greater than half the number of total paired cells, then
         // put the control module to sleep.
@@ -520,7 +520,7 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     //POWER_SUPPLY_EXTERNAL,
     //POWER_SUPPLY_BPU
 
-        if ( value[0] == POWER_SUPPLY_BATTERY_CONNECTED || value[0] == POWER_SUPPLY_EXTERNAL || value[0] == POWER_SUPPLY_BPU) {
+        if ( value[0] == POWER_SUPPLY_BATTERY || value[0] == POWER_SUPPLY_EXTERNAL || value[0] == POWER_SUPPLY_BPU) {
             if(m_device.powerSupply != value[0]){
                 m_device.powerSupply = value[0];
                 ret = FlashWrite(m_NVM_KeyString[NVM_POWERSUPPLY], m_device.powerSupply) ? true : false;
@@ -667,6 +667,7 @@ ControllerDeviceInfo_t *CtrlMngrControlInfo(){
 
 void CtrlMngrLoop()
 {
+    ProcessCommandConfigureCells();
     CellDataProcessLoop();
     PairingProcessOp();
     ExtDevPairingProcessOp();
