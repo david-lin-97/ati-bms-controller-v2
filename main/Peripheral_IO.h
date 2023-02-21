@@ -17,7 +17,7 @@
 #include "freertos/queue.h"
 
 
-#define GPIO_nEN_RS485                           GPIO_NUM_0
+#define GPIO_PAIRING_BTN                         GPIO_NUM_0
 #define GPIO_PAIR_ACK                            GPIO_NUM_4
 #define GPIO_nEN_RS232                           GPIO_NUM_5
 #define GPIO_ERR_CELL_LOOP                       GPIO_NUM_7
@@ -48,10 +48,6 @@
 #define LED_RED_OFF()                            ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_RED, HIGH))
 #define LED_RED_TOGGLE()                         do { (gpio_set_level(GPIO_ESP_RED, HIGH)); (vTaskDelay(2000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_RED, LOW)); } while (0)
 #define IS_LED_RED_OFF()                         gpio_get_level(GPIO_ESP_RED) // RETURNS HIGH if DISABLE
-
-#define RS485_ENABLE()                           gpio_set_level(GPIO_nEN_RS485, LOW)
-#define RS485_DISABLE()                          gpio_set_level(GPIO_nEN_RS485, HIGH)
-#define IS_RS485_DISABLE()                       gpio_get_level(GPIO_nEN_RS485) // RETURNS HIGH if DISABLE
 
 #define RS232_ENABLE()                           gpio_set_level(GPIO_nEN_RS232, LOW)
 #define RS232_DISABLE()                          gpio_set_level(GPIO_nEN_RS232, HIGH)
