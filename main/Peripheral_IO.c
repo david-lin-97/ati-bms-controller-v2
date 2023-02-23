@@ -17,6 +17,18 @@ static xQueueHandle m_gpio_evt_queue = NULL;
 static const char *PERIPHERAL_IO_TAG = "PERIPHERAL_IO";
 extern uint8_t g_ExternalDevicePairingStatus;
 
+static void checkPowerDownDetection(){
+    if (IS_DOWN_PORT_DETECTED()){
+        ESP_LOGW(PERIPHERAL_IO_TAG,"Down port detected. Enabling EN_PWR_DWN_PORT and Disabling AUTO_TERN");
+        PWR_DWN_PORT_ENABLE();
+        AUTO_TERN_DISABLE();
+    } else {
+        ESP_LOGW(PERIPHERAL_IO_TAG,"Down port not detected. Disabling EN_PWR_DWN_PORT and Enabling AUTO_TERN");
+        PWR_DWN_PORT_DISABLE();
+        AUTO_TERN_ENABLE();
+    }
+}
+
 static void IRAM_ATTR gpio_isr_handler(void* arg)
 {
     uint32_t gpio_num = (uint32_t) arg;
@@ -24,37 +36,29 @@ static void IRAM_ATTR gpio_isr_handler(void* arg)
 }
 
 void CheckForPollInInterrupts(){
-    ESP_LOGW(PERIPHERAL_IO_TAG,"Check for interrupts");
+
     if(xQueueReceive(m_gpio_evt_queue, &m_IO_Num, portMAX_DELAY)) {
 
-                printf("GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
-        //        ESP_LOGW(PERIPHERAL_IO_TAG,"GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
+//      printf("GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
+        ESP_LOGW(PERIPHERAL_IO_TAG,"GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
         switch (m_IO_Num)
         {
-        case GPIO_POLL_IN:
-            ESP_LOGW(PERIPHERAL_IO_TAG,"Interrupt in POLL IN Detected. Start Pairing...");
-            g_ExternalDevicePairingStatus |= EXT_DEVICE_SIGNAL_DETECTED;
-            SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DETECTED);
-            break;
+            case GPIO_POLL_IN:
+                if (IS_POLL_IN_DETECTED() == LOW){
+                    ESP_LOGW(PERIPHERAL_IO_TAG,"Interrupt in POLL IN Detected. Start Pairing...");
+                    g_ExternalDevicePairingStatus |= EXT_DEVICE_SIGNAL_DETECTED;
+                    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DETECTED);
+                }
+                break;
 
-        case GPIO_DWN_PORT_DET:
+            case GPIO_DWN_PORT_DET:
+                checkPowerDownDetection();
+                break;
 
-            if (IS_DOWN_PORT_DETECTED()){
-                ESP_LOGW(PERIPHERAL_IO_TAG,"Down port detected. Enabling EN_PWR_DWN_PORT and AUTO_TERN set to low");
-                PWR_DWN_PORT_ENABLE();
-                AUTO_TERN_LOW();
-            } else {
-                ESP_LOGW(PERIPHERAL_IO_TAG,"Down port not detected. Disabling EN_PWR_DWN_PORT and AUTO_TERN set to high");
-                PWR_DWN_PORT_DISABLE();
-                AUTO_TERN_HIGH();
-            }
-            break;
-
-        default:
-            ESP_LOGE(PERIPHERAL_IO_TAG,"Invalid port. %d",m_IO_Num);
-            break;
+            default:
+                ESP_LOGE(PERIPHERAL_IO_TAG,"Invalid port. %d",m_IO_Num);
+                break;
         }
-
     }
 }
 
@@ -139,7 +143,7 @@ void GpioInit()
 
     // Initialize the gpio ports for serial communication
     RS232_DISABLE();
-    AUTO_TERN_LOW();
+    AUTO_TERN_DISABLE();
     ERR_CELL_LOOP_DISABLE();
 
     LED_RED_ON();
@@ -148,6 +152,7 @@ void GpioInit()
     LED_RED_OFF();
     LED_GREEN_OFF();
 
+    checkPowerDownDetection();
 }
 
 void InstallIsrService(){
