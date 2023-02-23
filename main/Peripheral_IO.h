@@ -21,6 +21,9 @@
 #define GPIO_PAIR_ACK                            GPIO_NUM_4
 #define GPIO_nEN_RS232                           GPIO_NUM_5
 #define GPIO_ERR_CELL_LOOP                       GPIO_NUM_7
+#define GPIO_EN_PWR_DWN_PORT                     GPIO_NUM_16
+#define GPIO_DWN_PORT_DET                        GPIO_NUM_17
+#define GPIO_DWN_PORT_SEL                        (1ULL<<GPIO_NUM_17)
 #define GPIO_IO_OUTPUT2                          GPIO_NUM_18
 #define GPIO_IO_OUTPUT1                          GPIO_NUM_21
 #define GPIO_IO_INPUT1                           GPIO_NUM_35
@@ -61,6 +64,13 @@
 #define IS_ERR_CELL_LOOP_ENABLE()                gpio_get_level(GPIO_ERR_CELL_LOOP) // RETURNS HIGH if ENABLE
 
 #define POLL_OUT_SIGNAL()                        do { (gpio_set_level(GPIO_POLL_OUT, LOW)); (vTaskDelay(1000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_POLL_OUT, HIGH)); } while(0)
+
+#define PWR_DWN_PORT_ENABLE()                    gpio_set_level(GPIO_EN_PWR_DWN_PORT, HIGH)
+#define PWR_DWN_PORT_DISABLE()                   gpio_set_level(GPIO_EN_PWR_DWN_PORT, LOW)
+#define IS_PWR_DWN_PORT_ENABLE()                 gpio_get_level(GPIO_EN_PWR_DWN_PORT)
+
+#define IS_DOWN_PORT_DETECTED()                  gpio_get_level(GPIO_DWN_PORT_DET)
+#define IS_POLL_IN_DETECTED()                    gpio_get_level(GPIO_POLL_IN)
 
 
 void GpioInit();

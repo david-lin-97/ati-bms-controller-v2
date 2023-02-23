@@ -2274,6 +2274,10 @@ static void CommandResetOffset(void)
         return;
     }
 
+    if (!checkControllerId(reqControllerId)){
+       return;
+    }
+
     if ( !GetIntArg(&cellId) || !GetIntArg(&configType)){
         ESP_LOGW(PROCESS_COMMAND_TAG, "%s",MISSING_PARAMETER);
         return;
