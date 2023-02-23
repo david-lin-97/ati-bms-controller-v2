@@ -146,7 +146,7 @@ static void http_server_update_reset_timer(void)
 
         // Give the web page a chance to receive an acknowledge back and initialize the timer
         ESP_ERROR_CHECK(esp_timer_create(&update_reset_timer_args, &mUpdateReset));
-        ESP_ERROR_CHECK(esp_timer_start_once(mUpdateReset, 8000000));
+        ESP_ERROR_CHECK(esp_timer_start_once(mUpdateReset, 4000000));
     }
     else
     {

@@ -395,7 +395,7 @@ function getRestartUpdateStatus()
         if (response.restart_update_status == 1) 
 		{
     		// Set the countdown timer time
-            restart_seconds = 10;
+            restart_seconds = 5;
             // Start the countdown timer
             restartTimer();
         } 
