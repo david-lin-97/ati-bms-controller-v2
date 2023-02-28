@@ -236,6 +236,44 @@ char *FlashReadString(char* key, char *value)
     return strValue;
 }
 
+esp_err_t FlashEraseAllConfiguration(void)
+{
+//    nvs_handle handle;
+    esp_err_t esp_err;
+    ESP_EARLY_LOGW(FLASH_TAG, "FlashEraseAll.");
+
+//    esp_err = nvs_open(app_nvs_sta_creds_namespace, NVS_READWRITE, &m_flashHandler);
+//    if (esp_err != ESP_OK)
+//    {
+//        printf("app_nvs_clear_sta_creds: Error (%s) opening NVS handle!\n", esp_err_to_name(esp_err));
+//        return esp_err;
+//    }
+
+    openNvsHandle();
+
+    // Erase credentials
+    esp_err = nvs_erase_all(m_flashHandler);
+    if (esp_err != ESP_OK)
+    {
+        ESP_EARLY_LOGW(FLASH_TAG,"FlashEraseAllConfiguration: Error (%s) erasing configurations!\n", esp_err_to_name(esp_err));
+        return esp_err;
+    }
+
+    // Commit clearing credentials from NVS
+    esp_err = nvs_commit(m_flashHandler);
+    if (esp_err != ESP_OK)
+    {
+        ESP_EARLY_LOGW(FLASH_TAG,"FlashEraseAllConfiguration: Error (%s) NVS commit!\n", esp_err_to_name(esp_err));
+        return esp_err;
+    }
+
+    closeNvsHandle();
+//    nvs_close(m_flashHandler);
+
+    ESP_EARLY_LOGW(FLASH_TAG,"FlashEraseAllConfiguration: returned ESP_OK\n");
+    return ESP_OK;
+}
+
 
 
 

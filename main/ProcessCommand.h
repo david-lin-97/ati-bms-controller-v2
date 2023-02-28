@@ -35,6 +35,6 @@ void CommandRadioSetRfidAdr(void);
 void CommandRadioConfigAdr(void);
 
 void SendCellToSleep(uint8_t cellid, bool sleepStatus);
-void ProcessCommandConfigureCells();
+void ProcessCommandConfigure();
 
 #endif /* MAIN_PROCESSCOMMAND_H_ */

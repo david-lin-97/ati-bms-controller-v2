@@ -16,8 +16,8 @@
 #include "sdkconfig.h"
 #include "freertos/queue.h"
 
-
-#define GPIO_PAIRING_BTN                         GPIO_NUM_0
+#define GPIO_PAIRING_HARD_RST_BTN                GPIO_NUM_0   // This button has 3 functions. Pairing button and resetting wifi to access point and setting NVM data to default.
+#define GPIO_PAIRING_HARD_RST_BTN_SEL            (1ULL<<GPIO_NUM_0)
 #define GPIO_PAIR_ACK                            GPIO_NUM_4
 #define GPIO_nEN_RS232                           GPIO_NUM_5
 #define GPIO_ERR_CELL_LOOP                       GPIO_NUM_7
@@ -43,14 +43,18 @@
 #define PAIR_ACK_LOW()                           gpio_set_level(GPIO_PAIR_ACK, LOW);
 #define PAIR_ACK_HIGH()                          gpio_set_level(GPIO_PAIR_ACK, HIGH);
 
-#define LED_GREEN_ON()                           ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_GREEN, LOW))
-#define LED_GREEN_OFF()                          ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_GREEN, HIGH))
-#define LED_GREEN_TOGGLE()                       do { (gpio_set_level(GPIO_ESP_GREEN, HIGH)); (vTaskDelay(1000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_GREEN, LOW)); } while (0)
+#define LED_STATUS_ON()                          gpio_set_level(GPIO_ESP_GREEN, LOW)
+#define LED_STATUS_OFF()                         gpio_set_level(GPIO_ESP_GREEN, HIGH)
+#define IS_STATUS_LED_OFF()                      gpio_get_level(GPIO_ESP_GREEN)
+#define TURN_STATUS_LED_ON()                     do { if (IS_STATUS_LED_OFF()) {LED_STATUS_ON();} } while (0)
+#define TURN_STATUS_LED_OFF()                    do { if (!IS_STATUS_LED_OFF()) {LED_STATUS_OFF();} } while (0)
 
-#define LED_RED_ON()                             ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_RED, LOW))
-#define LED_RED_OFF()                            ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_RED, HIGH))
-#define LED_RED_TOGGLE()                         do { (gpio_set_level(GPIO_ESP_RED, HIGH)); (vTaskDelay(2000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_RED, LOW)); } while (0)
-#define IS_LED_RED_OFF()                         gpio_get_level(GPIO_ESP_RED) // RETURNS HIGH if DISABLE
+#define LED_STATUS_TOGGLE()                      do { if (IS_STATUS_LED_OFF()) {LED_STATUS_ON();}else{LED_STATUS_OFF();} } while (0)
+
+#define LED_ALARM_ON()                           ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_RED, LOW))
+#define LED_ALARM_OFF()                          ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_RED, HIGH))
+#define LED_ALARM_TOGGLE()                       do { (gpio_set_level(GPIO_ESP_RED, HIGH)); (vTaskDelay(2000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_RED, LOW)); } while (0)
+#define IS_LED_ALARM_OFF()                       gpio_get_level(GPIO_ESP_RED) // RETURNS HIGH if DISABLE
 
 #define RS232_ENABLE()                           gpio_set_level(GPIO_nEN_RS232, LOW)
 #define RS232_DISABLE()                          gpio_set_level(GPIO_nEN_RS232, HIGH)
@@ -75,7 +79,8 @@
 
 void GpioInit();
 void InstallIsrService();
-void CheckForPollInInterrupts();
+void CheckForGpioInterrupts();
+void button_pressed_time_out_callback(void *arg);
 
 
 #endif /* MAIN_PERIPHERAL_IO_H_ */
