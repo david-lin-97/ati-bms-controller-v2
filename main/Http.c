@@ -37,15 +37,22 @@
 #define RS_232          "RS-232"
 #define RS_485          "RS-485"
 
-#define PS_EXTERNAL     "EXTERNAL"
-#define PS_BPU          "BPU"
-#define PS_BATTERY      "BATTERY"
+#define PS_EXTERNAL        "External"
+#define PS_BPU             "Bpu"
+#define PS_BATTERY         "Battery"
 
-#define CS_25AMP        "25-AMP"
-#define CS_50AMP        "50-AMP"
-#define CS_100AMP       "100-AMP"
-#define CS_200AMP       "200-AMP"
-#define CS_400AMP       "400-AMP"
+#define CS_25AMP           "25-AMP"
+#define CS_50AMP           "50-AMP"
+#define CS_100AMP          "100-AMP"
+#define CS_200AMP          "200-AMP"
+#define CS_400AMP          "400-AMP"
+
+#define ENABLE             "Enable"
+#define DISABLE            "Disable"
+
+#define CS_MULTIPLIER_1    "Single"
+#define CS_MULTIPLIER_2    "Double"
+#define CS_MULTIPLIER_3    "Triple"
 
 char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
 
@@ -134,6 +141,10 @@ static char *getCurrentSensorType(){
         return "Unknown";
         break;
     }
+}
+
+static uint8_t getCurrentSensorMultiplier(){
+    return CtrlMngrControlInfo()->csMultiplier;
 }
 /**
  * Checks the g_fw_update_status and creates the fw_update_reset timer if g_fw_update_status is true.
@@ -923,6 +934,9 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
         cJSON_AddItemToObject(root, "est", cJSON_CreateString(getSerialType()));
         cJSON_AddItemToObject(root, "pst", cJSON_CreateString(getPowerSupplyType()));
         cJSON_AddItemToObject(root, "cst", cJSON_CreateString(getCurrentSensorType()));
+        cJSON_AddItemToObject(root, "csm", cJSON_CreateNumber(getCurrentSensorMultiplier()));
+        cJSON_AddItemToObject(root, "dps", cJSON_CreateString(IS_DOWN_PORT_DETECTED()?ENABLE:DISABLE));
+        cJSON_AddItemToObject(root, "ats", cJSON_CreateString(IS_AUTO_TERN_ENABLE()?ENABLE:DISABLE));
 
         out = cJSON_PrintUnformatted(root);
         cJSON_Delete(root);
@@ -947,8 +961,9 @@ static esp_err_t http_server_restart_controller_json_handler(httpd_req_t *req)
 {
     ESP_LOGW(HTTP_TAG, "/restartController requested");
 
-    size_t len_serialType = 0, len_powerType = 0, len_current_sensorType =0;
-    char *serialType_str = NULL, *powerType_str = NULL, *currentSensorType_str = NULL;
+    size_t len_serialType = 0, len_powerType = 0, len_current_sensorType =0, len_csm = 0;
+    char *serialType_str = NULL, *powerType_str = NULL, *currentSensorType_str = NULL, *csm_str = NULL;
+    uint8_t csm_val;
 
     // Get serial type header
     len_serialType = httpd_req_get_hdr_value_len(req, "serial-type-option") + 1;
@@ -1011,9 +1026,30 @@ static esp_err_t http_server_restart_controller_json_handler(httpd_req_t *req)
         }
     }
 
-    free(serialType_str); // no need because we are restarting the system anyway.
-    free(powerType_str); // no need because we are restarting the system anyway.
-    free(currentSensorType_str); // no need because we are restarting the system anyway.
+    len_csm = httpd_req_get_hdr_value_len(req, "current-sensor-multiplier-option") + 1;
+    if (len_csm > 1)
+    {
+        csm_str = malloc(len_csm);
+        if (httpd_req_get_hdr_value_str(req,"current-sensor-multiplier-option", csm_str, len_csm) == ESP_OK)
+        {
+            ESP_LOGI(HTTP_TAG, "http_server_restart_controller_json_handler: Found header =>current-sensor-multiplier-option: %s", csm_str);
+            csm_val = atoi(csm_str);
+            ESP_LOGI(HTTP_TAG,"Current multiplier: %d",csm_val);
+            if (csm_val >= MIN_CURRENT_SENSOR_MULTIPLIER && csm_val <= MAX_CURRENT_SENSOR_MULTIPLIER){
+                if (CtrlMngrControlInfo()->csMultiplier != csm_val){
+                    CtrlMngrControlInfo()->csMultiplier = csm_val;
+                    FlashWrite(m_NVM_KeyString[NVM_CS_MULTIPLIER], CtrlMngrControlInfo()->csMultiplier);
+                }
+            } else {
+                ESP_LOGW(HTTP_TAG,"Current sensor multiplier not updated");
+            }
+        }
+    }
+
+    free(serialType_str);
+    free(powerType_str);
+    free(currentSensorType_str);
+    free(csm_str);
 
     mRestartUpdateStatus = UPDATE_SUCCESSFUL;
     vTaskDelay(1000/portTICK_PERIOD_MS);
