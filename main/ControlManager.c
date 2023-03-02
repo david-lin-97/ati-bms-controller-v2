@@ -269,7 +269,7 @@ static void updateSettings(){
     if (m_device.currentSensorType == 0xff){
         m_device.currentSensorType = CURRENT_TYPE_200_AMP;
     }
-    if (m_device.csMultiplier < 0xff){
+    if (m_device.csMultiplier == 0xff){
         m_device.csMultiplier = MIN_CURRENT_SENSOR_MULTIPLIER;
     }
 

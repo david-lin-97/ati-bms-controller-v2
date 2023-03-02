@@ -50,10 +50,6 @@
 #define ENABLE             "Enable"
 #define DISABLE            "Disable"
 
-#define CS_MULTIPLIER_1    "Single"
-#define CS_MULTIPLIER_2    "Double"
-#define CS_MULTIPLIER_3    "Triple"
-
 char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
 
 
@@ -914,7 +910,7 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
         cJSON_AddItemToObject(root, "cst", cJSON_CreateNumber(CtrlMngrControlInfo()->currentSensorType));
         cJSON_AddItemToObject(root, "csm", cJSON_CreateNumber(CtrlMngrControlInfo()->csMultiplier));
         cJSON_AddItemToObject(root, "dps", cJSON_CreateString(IS_DOWN_PORT_DETECTED()?ENABLE:DISABLE));
-        cJSON_AddItemToObject(root, "ats", cJSON_CreateString(IS_AUTO_TERN_ENABLE()?ENABLE:DISABLE));
+        cJSON_AddItemToObject(root, "ats", cJSON_CreateString(IS_AUTO_TERN_ENABLE()?DISABLE:ENABLE));
 
         out = cJSON_PrintUnformatted(root);
         cJSON_Delete(root);

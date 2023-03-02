@@ -1759,7 +1759,7 @@ static void CommandExternalDevReqData(void)
         cJSON_AddItemToObject(cell, "ntc_res", cJSON_CreateNumber(cellData->ntcRes));
         cJSON_AddItemToObject(cell, "ntc_res_ext", cJSON_CreateNumber(cellData->NtcResistanceEXT));
         cJSON_AddItemToObject(cell, "shunt", cJSON_CreateString((cellData->cellShuntStatus) ? "Enabled" : "Disabled"));
-        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString((cellData->cellAlarmStatus) ? "Enabled" : "Disabled"));
+        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString((cellData->cellAlarmStatus) ? "Disabled" : "Enabled"));
         cJSON_AddItemToObject(cell, "rssi", cJSON_CreateNumber(rssi));
         // Update bpu status.
         cellData->bpuStatus = bpuStatus;
