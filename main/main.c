@@ -56,6 +56,7 @@ static void adc_task(void *arg)
     {
         AdcMeasureCurrentLow();
         AdcMeasureCurrentHigh();
+        CtrlMngrLedStatusUpdate();
         vTaskDelay(20/portTICK_PERIOD_MS);
     }
 }
@@ -65,7 +66,7 @@ static void gpio_ir_task(void *arg)
 
     while (1)
     {
-        CheckForPollInInterrupts();
+        CheckForGpioInterrupts();
         vTaskDelay(20/portTICK_PERIOD_MS);
     }
 }

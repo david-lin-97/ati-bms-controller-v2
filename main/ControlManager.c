@@ -24,6 +24,7 @@
 #define WAKEUPTIMER                 WAKEUPTIMERINSEC*1000000 //microseconds
 
 
+
 static ControlStatus_t m_ControlStatus;
 static ControllerDeviceInfo_t m_device;
 static CellData_t m_CellData[REGRISTERED_CELLS_MAX];
@@ -31,6 +32,8 @@ static CellConfigParam_t m_configParam;
 static uint8_t m_deviceSerialNumFlag;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
+
+uint8_t g_GreenLedStatus;
 /*
  * Function     : sendControlModToSleep
  * Description  : Puts the control module to deep sleep
@@ -169,10 +172,10 @@ void CtrlMngrAnalysedCellMod()
     }
 
     // To clear out the ERR_CELL_LOOP and RED LED
-    if ( cellAlarmCtr == 0 && ( IS_ERR_CELL_LOOP_ENABLE() || !IS_LED_RED_OFF()) )
+    if ( cellAlarmCtr == 0 && ( IS_ERR_CELL_LOOP_ENABLE() || !IS_LED_ALARM_OFF()) )
     {
         ERR_CELL_LOOP_DISABLE();
-        LED_RED_OFF();
+        LED_ALARM_OFF();
     }
     //Note: Enabling the error cell loop will be done instantly when control module receives an alarm
     // status in the process command rpd.
@@ -270,6 +273,15 @@ static void updateSettings(){
         m_device.csMultiplier = MIN_CURRENT_SENSOR_MULTIPLIER;
     }
 
+}
+
+static void flashingStatusLed(uint8_t cntr, uint16_t delay)
+{
+    for ( int x = 0; x < cntr; x++)
+    {
+        LED_STATUS_TOGGLE();
+        vTaskDelay(delay/portTICK_PERIOD_MS);
+    }
 }
 
 /*
@@ -688,9 +700,36 @@ ControllerDeviceInfo_t *CtrlMngrControlInfo(){
     return &m_device;
 }
 
+
+void CtrlMngrLedStatusUpdate()
+{
+    switch (g_GreenLedStatus){
+
+    case GREEN_LED_STATUS_ON :
+        TURN_STATUS_LED_ON();
+        break;
+    case GREEN_LED_STATUS_WIFI:
+        flashingStatusLed(2,100);
+        break;
+    default:
+        break;
+    }
+}
+
+void CtrlMngrRestartController()
+{
+    for ( int x = 5; x > 0;x-- )
+    {
+        ESP_LOGW(CONTROL_MANAGER_TAG, "ESP to reset in %d",x);
+        vTaskDelay(1000/portTICK_PERIOD_MS);
+    }
+    esp_restart();
+}
+
+
 void CtrlMngrLoop()
 {
-    ProcessCommandConfigureCells();
+    ProcessCommandConfigure();
     CellDataProcessLoop();
     PairingProcessOp();
     ExtDevPairingProcessOp();

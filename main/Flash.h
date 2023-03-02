@@ -83,6 +83,7 @@ bool FlashRead(const char* key, uint16_t *value);
 bool FlashWriteString(char* key, char* value);
 //bool FlashReadString(char* key, char *value);
 char* FlashReadString(char* key, char *value);
+esp_err_t FlashEraseAllConfiguration(void);
 
 
 #endif /* MAIN_FLASH_H_ */

@@ -400,14 +400,7 @@ static void displayOffSetValues()
 
 }
 
-static void restartController(){
-    for ( int x = 5; x > 0;x-- )
-    {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "ESP to reset in %d",x);
-        vTaskDelay(1000/portTICK_PERIOD_MS);
-    }
-    esp_restart();
-}
+
 
 /*
  * Function     : sendCellToSleep
@@ -612,7 +605,7 @@ static void CommandReset(void)
     if ( !GetIntArg(&(param[0]) )){
 
         updateToJsonFormat(true, "ESP to reset");
-        restartController();
+        CtrlMngrRestartController();
     } else {
 
         if (param[0] == CELLID_ZERO){
@@ -1301,10 +1294,10 @@ static void CommandUpdResponse(void){
         SendCellToSleep(cellData->cellid, cellData->cellSleepRequest);
     }
 
-    if ( cellData->cellAlarmStatus == true && (!IS_ERR_CELL_LOOP_ENABLE() || IS_LED_RED_OFF()) )
+    if ( cellData->cellAlarmStatus == true && (!IS_ERR_CELL_LOOP_ENABLE() || IS_LED_ALARM_OFF()) )
     {
         ERR_CELL_LOOP_ENABLE();
-        LED_RED_ON();
+        LED_ALARM_ON();
     }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Processing cell data: rpd %d %d %d %d %d %d %d %d %d",
@@ -1321,7 +1314,7 @@ static void CommandUpdResponse(void){
         cellData->cellSleepRequest );
 
     // Turn off Green LED to indicate that a response from the cell module has been received.
-    LED_GREEN_OFF();
+//    LED_GREEN_OFF();
 
     // State transition that we have received data from the cell module.
     // But if state is suspended, don't set back to GETCELLDATA_RECEIVED
@@ -2558,7 +2551,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     }
 
     // Turn on Green LED to indicate that a upd command is sent to the cell module.
-    LED_GREEN_ON();
+//    LED_GREEN_ON();
 
     CellData_t cellData = CtrlMngrGetCellData(cellId);
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
@@ -2582,7 +2575,7 @@ bool ProcessCommandGetCellUpdate(uint8_t cellId)
     return true;
 }
 
-void ProcessCommandConfigureCells(){
+void ProcessCommandConfigure(){
 
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     CellConfigParam_t *configParam;
@@ -2648,7 +2641,7 @@ void ProcessCommandConfigureCells(){
 
         if ((mConfigurationFlag & CONFIG_HW_UPDATES) == CONFIG_HW_UPDATES){
             ESP_LOGW(PROCESS_COMMAND_TAG, "Hardware configuration has been updated. Restarting controller module.");
-            restartController();
+            CtrlMngrRestartController();
         }
 
         // Resets the flag to no configuration updates.
