@@ -97,7 +97,7 @@ function getUpdateStatus()
         if (response.ota_update_status == 1) 
 		{
     		// Set the countdown timer time
-            seconds = 10;
+            seconds = 5;
             // Start the countdown timer
             otaRebootTimer();
         } 

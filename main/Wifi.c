@@ -56,6 +56,7 @@ static EventGroupHandle_t mWifiAppEventGroup;
 const int WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT         = BIT0;
 const int WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT          = BIT1;
 const int WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT        = BIT2;
+const int WIFI_APP_STA_CONNECTED_GOT_IP_BIT                 = BIT3;
 
 // Queue handle used to manipulate the main queue of events
 static QueueHandle_t mWifiAppQueueHandle;
@@ -63,6 +64,8 @@ static QueueHandle_t mWifiAppQueueHandle;
 // netif objects for the station and access point
 esp_netif_t* gEspNetIfSta = NULL;
 esp_netif_t* mEspNetIfAp  = NULL;
+
+extern uint8_t g_GreenLedStatus;
 
 
 static esp_err_t set_dns_server(esp_netif_t *netif, uint32_t addr, esp_netif_dns_type_t type)
@@ -380,7 +383,11 @@ static void wifi_app_task(void *pvParameters)
 
                 case WIFI_APP_MSG_STA_CONNECTED_GOT_IP:
                     ESP_LOGW(TAG, "WIFI_APP_MSG_STA_CONNECTED_GOT_IP");
+
+                    xEventGroupSetBits(mWifiAppEventGroup, WIFI_APP_STA_CONNECTED_GOT_IP_BIT);
                     http_server_monitor_send_message(HTTP_MSG_WIFI_CONNECT_SUCCESS);
+
+                    g_GreenLedStatus |= GREEN_LED_STATUS_WIFI;
 
                     #if CONFIG_ENABLE_NET_LOGGING
                     enable_net_logging();
@@ -406,11 +413,16 @@ static void wifi_app_task(void *pvParameters)
                 case WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT:
                     ESP_LOGI(TAG, "WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT");
 
-                    xEventGroupSetBits(mWifiAppEventGroup, WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT);
+                    eventBits = xEventGroupGetBits(mWifiAppEventGroup);
 
-                    mRetryNumber = MAX_CONNECTION_RETRIES;
-                    ESP_ERROR_CHECK(esp_wifi_disconnect());
-                    app_nvs_clear_sta_creds();
+                    if (eventBits & WIFI_APP_STA_CONNECTED_GOT_IP_BIT)
+                    {
+                        xEventGroupSetBits(mWifiAppEventGroup, WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT);
+                        mRetryNumber = MAX_CONNECTION_RETRIES;
+                        ESP_ERROR_CHECK(esp_wifi_disconnect());
+                        app_nvs_clear_sta_creds();
+                        g_GreenLedStatus ^= GREEN_LED_STATUS_WIFI;
+                    }
 
                     break;
 
@@ -436,10 +448,14 @@ static void wifi_app_task(void *pvParameters)
                         xEventGroupClearBits(mWifiAppEventGroup, WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT);
                         http_server_monitor_send_message(HTTP_MSG_WIFI_USER_DISCONNECT);
                     }
+                    else if (eventBits & WIFI_APP_STA_CONNECTED_GOT_IP_BIT)
+                    {
+                        ESP_LOGW(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: USER REQUESTED DISCONNECTION");
+                        xEventGroupClearBits(mWifiAppEventGroup, WIFI_APP_STA_CONNECTED_GOT_IP_BIT);
+                    }
                     else
                     {
-                        ESP_LOGI(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: ATTEMPT FAILED, CHECK WIFI ACCESS POINT AVAILABILITY");
-                        // Adjust this case to your needs - maybe you want to keep trying to connect...
+                        ESP_LOGW(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: ATTEMPT FAILED, CHECK WIFI ACCESS POINT AVAILABILITY");
                     }
 
                     break;

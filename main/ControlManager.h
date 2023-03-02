@@ -32,6 +32,8 @@
 
 #define REGRISTERED_CELLS_MAX                              64
 #define REGISTERED_DEFAULT_CELLS                           4
+#define GREEN_LED_STATUS_ON                                0x00
+#define GREEN_LED_STATUS_WIFI                              0x01
 
 typedef enum
 {
@@ -115,5 +117,7 @@ void SetCellModulesToSleep();
 void CtrlMngrAnalysedCellMod();
 
 ControllerDeviceInfo_t *CtrlMngrControlInfo();
+void CtrlMngrLedStatusUpdate();
+void CtrlMngrRestartController();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */
