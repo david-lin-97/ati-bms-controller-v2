@@ -348,7 +348,7 @@ function getHardwareSettingsInfo()
 		$("#power_supply_type_id").text(data["pst"]);
 		
 		$("#current_sensory_type_label").html("Current sensor type: ");
-		$("#current_sensory_type_id").text(data["cst"]);		
+		$("#current_sensory_type_id").text(data["cst"]+"-AMP");		
 
 		$("#current_sensor_multiplier_label").html("Current sensor multiplier: ");
 		$("#current_sensor_multiplier_id").text(data["csm"]);
