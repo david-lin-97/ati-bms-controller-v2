@@ -37,15 +37,18 @@
 #define RS_232          "RS-232"
 #define RS_485          "RS-485"
 
-#define PS_EXTERNAL     "EXTERNAL"
-#define PS_BPU          "BPU"
-#define PS_BATTERY      "BATTERY"
+#define PS_EXTERNAL        "External"
+#define PS_BPU             "Bpu"
+#define PS_BATTERY         "Battery"
 
-#define CS_25AMP        "25-AMP"
-#define CS_50AMP        "50-AMP"
-#define CS_100AMP       "100-AMP"
-#define CS_200AMP       "200-AMP"
-#define CS_400AMP       "400-AMP"
+#define CS_25AMP           "25-AMP"
+#define CS_50AMP           "50-AMP"
+#define CS_100AMP          "100-AMP"
+#define CS_200AMP          "200-AMP"
+#define CS_400AMP          "400-AMP"
+
+#define ENABLE             "Enable"
+#define DISABLE            "Disable"
 
 char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
 
@@ -117,24 +120,6 @@ static char *getPowerSupplyType(){
     }
 }
 
-static char *getCurrentSensorType(){
-    switch ((CtrlMngrControlInfo()->currentSensorType))
-    {
-    case CURRENT_TYPE_25_AMP:
-        return CS_25AMP;
-    case CURRENT_TYPE_50_AMP:
-        return CS_50AMP;
-    case CURRENT_TYPE_100_AMP:
-        return CS_100AMP;
-    case CURRENT_TYPE_200_AMP:
-        return CS_200AMP;
-    case CURRENT_TYPE_400_AMP:
-        return CS_400AMP;
-    default:
-        return "Unknown";
-        break;
-    }
-}
 /**
  * Checks the g_fw_update_status and creates the fw_update_reset timer if g_fw_update_status is true.
  */
@@ -922,7 +907,10 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
         cJSON_AddItemToObject(root, "ci", cJSON_CreateString(CtrlMngrGetDeviceSrn()));
         cJSON_AddItemToObject(root, "est", cJSON_CreateString(getSerialType()));
         cJSON_AddItemToObject(root, "pst", cJSON_CreateString(getPowerSupplyType()));
-        cJSON_AddItemToObject(root, "cst", cJSON_CreateString(getCurrentSensorType()));
+        cJSON_AddItemToObject(root, "cst", cJSON_CreateNumber(CtrlMngrControlInfo()->currentSensorType));
+        cJSON_AddItemToObject(root, "csm", cJSON_CreateNumber(CtrlMngrControlInfo()->csMultiplier));
+        cJSON_AddItemToObject(root, "dps", cJSON_CreateString(IS_DOWN_PORT_DETECTED()?ENABLE:DISABLE));
+        cJSON_AddItemToObject(root, "ats", cJSON_CreateString(IS_AUTO_TERN_ENABLE()?DISABLE:ENABLE));
 
         out = cJSON_PrintUnformatted(root);
         cJSON_Delete(root);
@@ -947,8 +935,10 @@ static esp_err_t http_server_restart_controller_json_handler(httpd_req_t *req)
 {
     ESP_LOGW(HTTP_TAG, "/restartController requested");
 
-    size_t len_serialType = 0, len_powerType = 0, len_current_sensorType =0;
-    char *serialType_str = NULL, *powerType_str = NULL, *currentSensorType_str = NULL;
+    size_t len_serialType = 0, len_powerType = 0, len_current_sensorType =0, len_csm = 0;
+    char *serialType_str = NULL, *powerType_str = NULL, *currentSensorType_str = NULL, *csm_str = NULL;
+    uint8_t csm_val;
+    int cst_val;
 
     // Get serial type header
     len_serialType = httpd_req_get_hdr_value_len(req, "serial-type-option") + 1;
@@ -995,25 +985,54 @@ static esp_err_t http_server_restart_controller_json_handler(httpd_req_t *req)
         if (httpd_req_get_hdr_value_str(req, "current-sensor-type-option", currentSensorType_str, len_current_sensorType) == ESP_OK)
         {
             ESP_LOGI(HTTP_TAG, "http_server_restart_controller_json_handler: Found header =>current-sensor-type-option: %s", currentSensorType_str);
-            if(strcmp(currentSensorType_str, CS_25AMP) == 0){
-                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_25_AMP));
-            } else if (strcmp(currentSensorType_str, CS_50AMP) == 0) {
-                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_50_AMP));
-            } else if (strcmp(currentSensorType_str, CS_100AMP) == 0) {
-                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_100_AMP));
-            } else if (strcmp(currentSensorType_str, CS_200AMP) == 0) {
-                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_200_AMP));
-            } else if (strcmp(currentSensorType_str, CS_400AMP) == 0) {
-                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_400_AMP));
-            } else {
+            cst_val = atoi(currentSensorType_str);
+            if (cst_val != 0){
+                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = cst_val));
+            }else{
                 ESP_LOGW(HTTP_TAG,"Current sensor type not updated");
+            }
+
+
+//            if(strcmp(currentSensorType_str, CS_25AMP) == 0){
+//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_25_AMP));
+//            } else if (strcmp(currentSensorType_str, CS_50AMP) == 0) {
+//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_50_AMP));
+//            } else if (strcmp(currentSensorType_str, CS_100AMP) == 0) {
+//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_100_AMP));
+//            } else if (strcmp(currentSensorType_str, CS_200AMP) == 0) {
+//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_200_AMP));
+//            } else if (strcmp(currentSensorType_str, CS_400AMP) == 0) {
+//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_400_AMP));
+//            } else {
+//                ESP_LOGW(HTTP_TAG,"Current sensor type not updated");
+//            }
+        }
+    }
+
+    len_csm = httpd_req_get_hdr_value_len(req, "current-sensor-multiplier-option") + 1;
+    if (len_csm > 1)
+    {
+        csm_str = malloc(len_csm);
+        if (httpd_req_get_hdr_value_str(req,"current-sensor-multiplier-option", csm_str, len_csm) == ESP_OK)
+        {
+            ESP_LOGI(HTTP_TAG, "http_server_restart_controller_json_handler: Found header =>current-sensor-multiplier-option: %s", csm_str);
+            csm_val = atoi(csm_str);
+            ESP_LOGI(HTTP_TAG,"Current multiplier: %d",csm_val);
+            if (csm_val >= MIN_CURRENT_SENSOR_MULTIPLIER && csm_val <= MAX_CURRENT_SENSOR_MULTIPLIER){
+                if (CtrlMngrControlInfo()->csMultiplier != csm_val){
+                    CtrlMngrControlInfo()->csMultiplier = csm_val;
+                    FlashWrite(m_NVM_KeyString[NVM_CS_MULTIPLIER], CtrlMngrControlInfo()->csMultiplier);
+                }
+            } else {
+                ESP_LOGW(HTTP_TAG,"Current sensor multiplier not updated");
             }
         }
     }
 
-    free(serialType_str); // no need because we are restarting the system anyway.
-    free(powerType_str); // no need because we are restarting the system anyway.
-    free(currentSensorType_str); // no need because we are restarting the system anyway.
+    free(serialType_str);
+    free(powerType_str);
+    free(currentSensorType_str);
+    free(csm_str);
 
     mRestartUpdateStatus = UPDATE_SUCCESSFUL;
     vTaskDelay(1000/portTICK_PERIOD_MS);

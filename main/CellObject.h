@@ -75,8 +75,9 @@ typedef enum
     BMS_CONTROL_CFG_INPUT1_CONFIGTYPE,
     BMS_CONTROL_CFG_OUTPUT1_CONFIGTYPE,
     BMS_CONTROL_CFG_OUTPUT2_CONFIGTYPE,
+    BMS_CONTROL_CFG_SENSOR_MULTIPLIER,
 
-    BMS_CONFIG_END
+    BMS_CONFIG_END = 0x64  // IMPORTANT: If this changes, then you also need to update CONTROLLER_CONFIG_COMPLETE from the bpu.
 }ConfigType_e;
 
 typedef struct __attribute__((__packed__))

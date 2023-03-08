@@ -348,8 +348,16 @@ function getHardwareSettingsInfo()
 		$("#power_supply_type_id").text(data["pst"]);
 		
 		$("#current_sensory_type_label").html("Current sensor type: ");
-		$("#current_sensory_type_id").text(data["cst"]);		
+		$("#current_sensory_type_id").text(data["cst"]+"-AMP");		
+
+		$("#current_sensor_multiplier_label").html("Current sensor multiplier: ");
+		$("#current_sensor_multiplier_id").text(data["csm"]);
 		
+		$("#down_port_label").html("Down port status: ");
+		$("#down_port_id").text(data["dps"]);
+		
+		$("#auto_terminator_label").html("Auto Terminator status: ");
+		$("#auto_terminator_id").text(data["ats"]);		
 					
 		
 	});
@@ -364,13 +372,14 @@ function restartController()
 	var serialTypeOption = document.getElementById("serialType_id").value;	
 	var powerTypeOption  = document.getElementById("powerType_id").value;
 	var currentSensorTypeOption  = document.getElementById("current_sensor_type_id").value;
+	var currentSensorMultiplierOption  = document.getElementById("current_sensor_multiplier_select_id").value;
 	
 	$.ajax({
 		url: '/restartController',
 		dataType: 'json',
 		method: 'POST',
 		cache: false,
-		headers: {'serial-type-option': serialTypeOption, 'power-type-option': powerTypeOption, 'current-sensor-type-option' : currentSensorTypeOption },
+		headers: {'serial-type-option': serialTypeOption, 'power-type-option': powerTypeOption, 'current-sensor-type-option' : currentSensorTypeOption, 'current-sensor-multiplier-option': currentSensorMultiplierOption},
 		data: {'timestamp': Date.now()}
 	});
 	

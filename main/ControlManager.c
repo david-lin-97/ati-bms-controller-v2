@@ -15,7 +15,7 @@
 
 #include "ControlManager.h"
 #include "Http.h"
-#include "Adc.h"
+
 #include <Wifi.h>
 #include "esp_ota_ops.h"
 
@@ -247,6 +247,7 @@ static void loadFlashMemory()
     m_device.out1Config                   = temp[NVM_IO_OUTPUT1_CONFIG];
     m_device.out2Config                   = temp[NVM_IO_OUTPUT2_CONFIG];
     SetStaticIpFlag(temp[NVM_STATIC_IP_SETTING_FLAG]);
+    m_device.csMultiplier                 = temp[NVM_CS_MULTIPLIER];
 
 }
 
@@ -268,6 +269,10 @@ static void updateSettings(){
     if (m_device.currentSensorType == 0xff){
         m_device.currentSensorType = CURRENT_TYPE_200_AMP;
     }
+    if (m_device.csMultiplier == 0xff){
+        m_device.csMultiplier = MIN_CURRENT_SENSOR_MULTIPLIER;
+    }
+
 }
 
 static void flashingStatusLed(uint8_t cntr, uint16_t delay)
@@ -637,6 +642,7 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
             if (m_device.out2Config != value[0]){
                 m_device.out2Config = value[0];
                 ret = FlashWrite(m_NVM_KeyString[NVM_IO_OUTPUT2_CONFIG], m_device.out2Config) ? true : false;
+
             }
 
         }else{
@@ -644,6 +650,20 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
             ret = false;
         }
 
+        break;
+    }
+
+    case BMS_CONTROL_CFG_SENSOR_MULTIPLIER:
+    {
+        if ( value[0] >= MIN_CURRENT_SENSOR_MULTIPLIER && value[0] <= MAX_CURRENT_SENSOR_MULTIPLIER) {
+            if (m_device.csMultiplier != value[0]){
+                m_device.csMultiplier = value[0];
+                ret = FlashWrite(m_NVM_KeyString[NVM_CS_MULTIPLIER], m_device.csMultiplier) ? true : false;
+            }
+        }else{
+            ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for cs multiplier, %d ",value[0] );
+            ret = false;
+        }
         break;
     }
 

@@ -44,6 +44,10 @@ h4 {
 	color: #1d3557;
 }
 
+#controller_id_label, #controller_id {
+	display:inline;
+}
+
 #external_serial_type_label, #external_serial_type_id {
 	display:inline;
 }
@@ -56,6 +60,20 @@ h4 {
 	display:inline;
 }
 
+#current_sensor_multiplier_label, #current_sensor_multiplier_id {
+	display:inline;
+}
+
+#down_port_label, #down_port_id {
+	display:inline;
+}
+
+#auto_terminator_label, #auto_terminator_id {
+	display:inline;
+}
+
+
+
 #connected_ap_label, #connected_ap {
 	display:inline;
 }
@@ -64,9 +82,7 @@ h4 {
 	display:inline;
 }
 
-#controller_id_label, #controller_id {
-	display:inline;
-}
+
 
 #ip_address_label, #netmask_label, #gateway_label {
 	display:inline;
@@ -109,6 +125,18 @@ h4 {
 }
 
 #current_sensory_type_id {
+	color: #1d3560;
+}
+
+#current_sensor_multiplier_id {
+	color: #1d3560;
+}
+
+#down_port_id {
+	color: #1d3560;
+}
+
+#auto_terminator_id {
 	color: #1d3560;
 }
 

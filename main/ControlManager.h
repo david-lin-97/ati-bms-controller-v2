@@ -28,6 +28,7 @@
 #include "ProcessCommand.h"
 #include "CellDataProcess.h"
 #include "ExternalPairingProcess.h"
+#include "Adc.h"
 
 
 #define REGRISTERED_CELLS_MAX                              64
@@ -74,7 +75,7 @@ typedef struct{
         IO_OutputConfType_e out1Config;
         IO_OutputConfType_e out2Config;
         IO_InputConfType_e in1Config;
-
+        uint8_t csMultiplier;
 }ControllerDeviceInfo_t;
 
 typedef struct{

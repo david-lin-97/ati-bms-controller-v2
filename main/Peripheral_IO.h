@@ -62,6 +62,7 @@
 
 #define AUTO_TERN_ENABLE()                       gpio_set_level(GPIO_AUTO_TERN, HIGH)
 #define AUTO_TERN_DISABLE()                      gpio_set_level(GPIO_AUTO_TERN, LOW)
+#define IS_AUTO_TERN_ENABLE()                    gpio_get_level(GPIO_AUTO_TERN)
 
 #define ERR_CELL_LOOP_ENABLE()                   gpio_set_level(GPIO_ERR_CELL_LOOP, HIGH)
 #define ERR_CELL_LOOP_DISABLE()                  gpio_set_level(GPIO_ERR_CELL_LOOP, LOW)

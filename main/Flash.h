@@ -38,6 +38,7 @@ typedef enum {
     NVM_IO_OUTPUT1_CONFIG,
     NVM_IO_OUTPUT2_CONFIG,
     NVM_STATIC_IP_SETTING_FLAG,
+    NVM_CS_MULTIPLIER,
     NVM_TOTAL_KEY
 
 }NVM_KeyString_Index;
@@ -71,7 +72,8 @@ static const char* m_NVM_KeyString[] = {
     "IOinput1",
     "IOoutput1",
     "IOoutput2",                            // 22
-    "staticIpflag"
+    "staticIpflag",
+    "csMult"
 };
 
 

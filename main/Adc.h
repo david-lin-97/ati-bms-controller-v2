@@ -11,12 +11,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define CURRENT_TYPE_25_AMP    25
-#define CURRENT_TYPE_50_AMP    50
-#define CURRENT_TYPE_100_AMP   100
-#define CURRENT_TYPE_200_AMP   200
-#define CURRENT_TYPE_400_AMP   400
-
+#define CURRENT_TYPE_25_AMP                 25
+#define CURRENT_TYPE_50_AMP                 50
+#define CURRENT_TYPE_100_AMP                100
+#define CURRENT_TYPE_200_AMP                200
+#define CURRENT_TYPE_400_AMP                400
+#define MAX_CURRENT_SENSOR_MULTIPLIER       10
+#define MIN_CURRENT_SENSOR_MULTIPLIER       1
 
 void AdcCalibrationInit(void);
 void AdcMeasureCurrentLow(void);

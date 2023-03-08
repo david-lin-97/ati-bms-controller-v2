@@ -14,6 +14,7 @@
 
 #include "Adc.h"
 #include "Flash.h"
+#include "ControlManager.h"
 
 
 #define ADC2_CHANNEL_LOW          ADC2_CHANNEL_4
@@ -190,12 +191,14 @@ void AdcMeasureCurrentHigh(void)
 int16_t AdcGetCurrentData(void)
 {
     int16_t movingAve;
+    ControllerDeviceInfo_t *deviceInfo;
+    deviceInfo = CtrlMngrControlInfo();
 
     ESP_LOGI(ADC_TAG, "raw  data:  %d", m_Adc_raw);
     ESP_LOGI(ADC_TAG, "cali  data: %d", m_AdcVoltage);
 
     movingAve = m_CurrentMovingAveDataLow < LOW_CURRENT_CRITERIA ? m_CurrentMovingAveDataLow : m_CurrentMovingAveDataHigh;
-    return movingAve;
+    return (movingAve * deviceInfo->csMultiplier);
 }
 
 /*
