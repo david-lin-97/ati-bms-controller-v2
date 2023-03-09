@@ -34,6 +34,8 @@ static uint32_t m_totalCellsPaired;              // The total number or paired c
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
 
 uint8_t g_GreenLedStatus;
+extern bool g_HwConfigChangeFromPrevious;
+
 /*
  * Function     : sendControlModToSleep
  * Description  : Puts the control module to deep sleep
@@ -450,76 +452,96 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 
     case BMS_CELL_CFG_CELL_VOLT:
     {
-        m_configParam.maxCellVoltage = value[0];
-        m_configParam.minCellVoltage = value[1];
-        if (FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.maxCellVoltage)){
-            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.minCellVoltage);
-        } else {
-            ret = false;
+        if (m_configParam.maxCellVoltage != value[0] || m_configParam.minCellVoltage != value[1]){
+
+            m_configParam.maxCellVoltage = value[0];
+            m_configParam.minCellVoltage = value[1];
+
+            if (FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.maxCellVoltage)){
+                ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.minCellVoltage);
+            } else {
+                ret = false;
+            }
         }
 
         break;
     }
     case BMS_CELL_CFG_CRTL_VOLT:
     {
-        m_configParam.maxCellBalanceThreshold = value[0];
-        m_configParam.minCellBalanceThreshold = value[1];
-        if (FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.maxCellBalanceThreshold)){
-            ret =FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.minCellBalanceThreshold);
-        } else {
-            ret = false;
-        }
+        if (m_configParam.maxCellBalanceThreshold != value[0] || m_configParam.minCellBalanceThreshold != value[1]){
 
+            m_configParam.maxCellBalanceThreshold = value[0];
+            m_configParam.minCellBalanceThreshold = value[1];
+
+            if (FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.maxCellBalanceThreshold)){
+                ret =FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.minCellBalanceThreshold);
+            } else {
+                ret = false;
+            }
+        }
         break;
     }
     case BMS_CELL_CFG_NTC_RES:
     {
-        m_configParam.maxNtcRes = value[0];
-        m_configParam.minNtcRes = value[1];
-        if (FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.maxNtcRes)){
-            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.minNtcRes);
-        } else {
-            ret = false;
-        }
+        if (m_configParam.maxNtcRes != value[0] || m_configParam.minNtcRes != value[1]){
 
+            m_configParam.maxNtcRes = value[0];
+            m_configParam.minNtcRes = value[1];
+
+            if (FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.maxNtcRes)){
+                ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.minNtcRes);
+            } else {
+                ret = false;
+            }
+        }
         break;
     }
     case BMS_CELL_CFG_SHNT_RTC:
     {
-        m_configParam.maxShuntNtc = value[0];
-        m_configParam.minShuntNtc = value[1];
-        if (FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX],m_configParam.maxShuntNtc)){
-            ret = FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MIN],m_configParam.minShuntNtc);
-        } else {
-            ret = false;
+        if (m_configParam.maxShuntNtc != value[0] || m_configParam.minShuntNtc != value[1]){
+
+            m_configParam.maxShuntNtc = value[0];
+            m_configParam.minShuntNtc = value[1];
+
+            if (FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX],m_configParam.maxShuntNtc)){
+                ret = FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MIN],m_configParam.minShuntNtc);
+            } else {
+                ret = false;
+            }
         }
 
         break;
     }
     case BMS_CELL_CFG_CELL_RES:
     {
-
-        m_configParam.maxCellRes = value[0];
-        ret = FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.maxCellRes);
+        if (m_configParam.maxCellRes != value[0]){
+            m_configParam.maxCellRes = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.maxCellRes);
+        }
         break;
     }
     case BMS_CELL_CFG_VOLT_HYST:
     {
-        m_configParam.cellVoltHyst = value[0];
-        ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST],m_configParam.cellVoltHyst);
+        if (m_configParam.cellVoltHyst != value[0]){
+            m_configParam.cellVoltHyst = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST],m_configParam.cellVoltHyst);
+        }
         break;
     }
     case BMS_CELL_CFG_NTC_HYST:
     {
-        m_configParam.NtcResHyst = value[0];
-        ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.NtcResHyst) ? true : false;
-
+        if (m_configParam.NtcResHyst != value[0]){
+            m_configParam.NtcResHyst = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.NtcResHyst) ? true : false;
+        }
         break;
     }
     case BMS_CELL_CFG_LOW_BATT:
     {
-        m_configParam.sleepVoltageThreshold = value[0];
-        ret = FlashWrite(m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH],m_configParam.sleepVoltageThreshold) ? true : false;
+        if (m_configParam.sleepVoltageThreshold != value[0]){
+            m_configParam.sleepVoltageThreshold = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH],m_configParam.sleepVoltageThreshold) ? true : false;
+        }
         break;
     }
     case BMS_CELL_CFG_LINK_IDLE:
@@ -562,6 +584,7 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
             if(m_device.serialType!=value[0]){
                 m_device.serialType = value[0];
                 ret = FlashWrite(m_NVM_KeyString[NVM_EXTERNAL_DEVICE_SERIAL_TYPE], m_device.serialType) ? true : false;
+                g_HwConfigChangeFromPrevious = true;
             }
         }else{
             ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for external device serial type config, %d ",value[0] );
@@ -599,6 +622,7 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
             if (m_device.currentSensorType != value[0]){
                 m_device.currentSensorType = value[0];
                 ret = FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], m_device.currentSensorType) ? true : false;
+                g_HwConfigChangeFromPrevious = true;
             }
         }else{
             ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for current sensor type:, %d ",value[0] );
