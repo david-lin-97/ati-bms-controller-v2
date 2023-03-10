@@ -23,14 +23,13 @@ static void updateCellData(int cellid){
     CellData_t *cellData;
     cellData = CtrlMngrGetCellData2(cellid);
     cellData->status = false;
-    cellData->volt = 0;
+    cellData->volt = -999;
     cellData->bpuStatus = BPU_STATE_UNKNOWN;
     cellData->cellShuntStatus = false;
     cellData->cellSleepStatus = false;
-    cellData->NtcResistanceEXT = 0;
-    cellData->ntcRes = 0;
+    cellData->NtcResistanceEXT = -999;
+    cellData->ntcRes = -999;
     cellData->cellAlarmStatus = true;
-    cellData->resistance = 0;
 }
 
 /*
