@@ -54,6 +54,8 @@ static char *mRadioFirmware;
 static char *mCellFirmware;
 //static char m_CommandTempStr[4] = { 0, 0, 0, 0 };
 
+bool g_HwConfigChangeFromPrevious;
+
 //static bool mStartConfigureCellsFlag;
 static uint8_t mConfigurationFlag;
 
@@ -2530,6 +2532,7 @@ void ProcessCommandInit(){
 	mCommandLineIndex = 0;
 	mParsePointer = NULL;
 	mConfigurationFlag = CONFIG_NO_UPDATES;
+	g_HwConfigChangeFromPrevious = false;
 }
 
 /*
@@ -2640,9 +2643,10 @@ void ProcessCommandConfigure(){
         }
 
         if ((mConfigurationFlag & CONFIG_HW_UPDATES) == CONFIG_HW_UPDATES){
-            ESP_LOGW(PROCESS_COMMAND_TAG, "Hardware configuration has been updated. Restarting controller module.");
-            CtrlMngrRestartController();
-        }
+            if (g_HwConfigChangeFromPrevious) {
+                ESP_LOGW(PROCESS_COMMAND_TAG, "Hardware configuration has been updated. Restarting controller module.");
+                CtrlMngrRestartController();}
+            }
 
         // Resets the flag to no configuration updates.
         mConfigurationFlag = CONFIG_NO_UPDATES;
