@@ -45,7 +45,9 @@
 
 static const int RX_BUF_SIZE = 1024;
 static const int TX_BUF_SIZE_BPU = 1024;
-static QueueHandle_t uartExternalQueue;
+static QueueHandle_t m_UartExternalQueue;
+static QueueHandle_t m_UartCellQueue;
+static QueueHandle_t m_UartRadioQueue;
 static const char *UART_TAG = "UART_TAG";
 
 
@@ -75,13 +77,15 @@ void uartDeviceInit(void) {
         .source_clk = UART_SCLK_APB,
     };
 
-    ESP_ERROR_CHECK( uart_driver_install(UART_NUM_CELL_MODULES, RX_BUF_SIZE, 0, 0, NULL, 0) );
+    ESP_ERROR_CHECK( uart_driver_install(UART_NUM_CELL_MODULES, RX_BUF_SIZE, 0, sizeof(QueueHandle_t), &m_UartCellQueue, 0) );
     ESP_ERROR_CHECK( uart_param_config(UART_NUM_CELL_MODULES, &uart_cell_config) );
     ESP_ERROR_CHECK( uart_set_pin(UART_NUM_CELL_MODULES, CELL_TXD_PIN, CELL_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
+    ESP_ERROR_CHECK(uart_pattern_queue_reset(UART_NUM_CELL_MODULES, 50));
 
-    ESP_ERROR_CHECK( uart_driver_install(UART_NUM_RADIO_CHIP, RX_BUF_SIZE, 0, 0, NULL, 0) );
+    ESP_ERROR_CHECK( uart_driver_install(UART_NUM_RADIO_CHIP, RX_BUF_SIZE, 0, sizeof(QueueHandle_t), &m_UartRadioQueue, 0) );
     ESP_ERROR_CHECK( uart_param_config(UART_NUM_RADIO_CHIP, &uart_config) );
     ESP_ERROR_CHECK( uart_set_pin(UART_NUM_RADIO_CHIP, RADIO_CHIP_TXD_PIN, RADIO_CHIP_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
+    ESP_ERROR_CHECK(uart_pattern_queue_reset(UART_NUM_RADIO_CHIP, 50));
 
     // Selection if RS485 or RS232 to be used.
     if (deviceInfo->serialType == SERIAL_RS485)
@@ -100,7 +104,7 @@ void uartDeviceInit(void) {
         ESP_LOGW(UART_TAG,"Device configured for RS-485 and baudrate set to: %d", uart_bpu_config.baud_rate);
 
         // Configure UART parameters
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, sizeof(QueueHandle_t), &uartExternalQueue, 0) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, sizeof(QueueHandle_t), &m_UartExternalQueue, 0) );
         ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
         // Set UART pins
         ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS485_TX_PIN, RS485_RX_PIN, RS485_TXnRX, UART_PIN_NO_CHANGE) );
@@ -127,7 +131,7 @@ void uartDeviceInit(void) {
 
         ESP_LOGW(UART_TAG,"Device configured for RS-232 and baudrate set to: %d", uart_bpu_config.baud_rate);
 
-        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, sizeof(QueueHandle_t), &uartExternalQueue, 0) );
+        ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL_DEVICE, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, sizeof(QueueHandle_t), &m_UartExternalQueue, 0) );
         ESP_ERROR_CHECK( uart_param_config(UART_NUM_EXTERNAL_DEVICE, &uart_bpu_config) );
         ESP_ERROR_CHECK( uart_set_pin(UART_NUM_EXTERNAL_DEVICE, RS232_TXD_PIN, RS232_RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) );
         ESP_ERROR_CHECK(uart_pattern_queue_reset(UART_NUM_EXTERNAL_DEVICE, 50));
@@ -143,29 +147,29 @@ void uartDeviceInit(void) {
  * Parameters   :
  * Returns      :
  */
-void UartPeripheralCell()
-{
-    uint8_t uartDataCell[RX_BUF_SIZE+1];
-    uint8_t *ptr;
-
-    memset(uartDataCell, 0, (sizeof(uint8_t)*(RX_BUF_SIZE+1)));
-
-    const int rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, uartDataCell, RX_BUF_SIZE, ( RS232_PACKET_READ_TICS ));
-
-    ptr = uartDataCell;
-    ESP_LOGD(UART_TAG, "Receive data from the STM32 uart peripheral: %c", (int)uartDataCell);
-
-    uartDataCell[rxBytes] = 0;
-
-    for ( int i = 0; i < rxBytes; i++ )
-    {
-        ESP_LOGD(UART_TAG, "Reading CELL uart read bytes: *ptr -> %c", *ptr);
-        CommandCharacterCell(*ptr);
-        ptr++;
-    }
-
-    uart_flush(UART_NUM_CELL_MODULES);
-}
+//void UartPeripheralCell()
+//{
+//    uint8_t uartDataCell[RX_BUF_SIZE+1];
+//    uint8_t *ptr;
+//
+//    memset(uartDataCell, 0, (sizeof(uint8_t)*(RX_BUF_SIZE+1)));
+//
+//    const int rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, uartDataCell, RX_BUF_SIZE, ( RS232_PACKET_READ_TICS ));
+//
+//    ptr = uartDataCell;
+//    ESP_LOGD(UART_TAG, "Receive data from the STM32 uart peripheral: %c", (int)uartDataCell);
+//
+//    uartDataCell[rxBytes] = 0;
+//
+//    for ( int i = 0; i < rxBytes; i++ )
+//    {
+//        ESP_LOGD(UART_TAG, "Reading CELL uart read bytes: *ptr -> %c", *ptr);
+//        CommandCharacterCell(*ptr);
+//        ptr++;
+//    }
+//
+//    uart_flush(UART_NUM_CELL_MODULES);
+//}
 
 /*
  * Function     : UartPeripheralRadio
@@ -173,61 +177,30 @@ void UartPeripheralCell()
  * Parameters   :
  * Returns      :
  */
-void UartPeripheralRadio()
-{
-    uint8_t uartDataRadio[RX_BUF_SIZE+1];
-    uint8_t *ptr;
-
-    memset(uartDataRadio, 0, (sizeof(uint8_t)*(RX_BUF_SIZE+1)));
-
-    const int rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, uartDataRadio, RX_BUF_SIZE, ( RS232_PACKET_READ_TICS ));
-
-    ptr = uartDataRadio;
-
-    ESP_LOGD(UART_TAG, "Receive data from the MSP uart peripheral: %c", (int)uartDataRadio);
-
-    uartDataRadio[rxBytes] = 0;
-
-    for ( int i = 0; i < rxBytes; i++ )
-    {
-
-        CommandCharacter(*ptr);
-        ptr++;
-    }
-
-    uart_flush(UART_NUM_RADIO_CHIP);
-
-}
-
-/*
- * Function     : UartPeripheralBpu
- * Description  : Receiving data through a serial line either RS-232 or RS-485 protocol.
- * Parameters   :
- * Returns      :
- */
-//static void UartPeripheralBpu(uint8_t *uartDataBpu, size_t size  )
+//void UartPeripheralRadio()
 //{
+//    uint8_t uartDataRadio[RX_BUF_SIZE+1];
 //    uint8_t *ptr;
-//    int rxBytes;
 //
-//    rxBytes = m_ControlDeviceInfo.serialType == SERIAL_RS485 ?
-//            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, size, RS485_PACKET_READ_TICS):
-//            uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, uartDataBpu, RX_BUF_SIZE, portMAX_DELAY);
+//    memset(uartDataRadio, 0, (sizeof(uint8_t)*(RX_BUF_SIZE+1)));
 //
-//    ptr = uartDataBpu;
+//    const int rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, uartDataRadio, RX_BUF_SIZE, ( RS232_PACKET_READ_TICS ));
 //
-////    ESP_LOGW(UART_TAG, "Receive data from the BPU uart peripheral: %c", (int)uartDataBpu);
+//    ptr = uartDataRadio;
 //
-//    uartDataBpu[rxBytes] = 0;
-//    SetCommandLineIndex();
+//    ESP_LOGD(UART_TAG, "Receive data from the MSP uart peripheral: %c", (int)uartDataRadio);
+//
+//    uartDataRadio[rxBytes] = 0;
 //
 //    for ( int i = 0; i < rxBytes; i++ )
 //    {
+//
 //        CommandCharacter(*ptr);
 //        ptr++;
 //    }
 //
-//    uart_flush(UART_NUM_EXTERNAL_DEVICE);
+//    uart_flush(UART_NUM_RADIO_CHIP);
+//
 //}
 
 /*
@@ -271,12 +244,192 @@ bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum){
 }
 
 /*
+ * Function     : UartRadioEventTask
+ * Description  : Receiving data through a serial line from the radio.
+ * Parameters   : None
+ * Returns      : None
+ */
+void UartRadioEventTask(){
+
+    ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_RADIO_CHIP);
+
+    uart_event_t event;
+    uint8_t* dtmp = (uint8_t*) malloc(RX_BUF_SIZE);
+    uint8_t *ptr;
+    int rxBytes;
+
+    while (1)
+    {
+        ESP_LOGD(UART_TAG, "Waiting for event. UART Port#: %d", UART_NUM_RADIO_CHIP);
+
+            if(xQueueReceive(m_UartRadioQueue, (void * )&event, (TickType_t)portMAX_DELAY)) {
+                memset(dtmp,0,sizeof(uint8_t)*RX_BUF_SIZE);
+                ESP_LOGD(UART_TAG, "uart[%d] event: %d", UART_NUM_RADIO_CHIP,event.type);
+                switch(event.type) {
+
+                   case UART_DATA:
+
+                       rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, dtmp, event.size, portMAX_DELAY);
+                       ESP_LOGD(UART_TAG, "[UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
+                       if (rxBytes < 3) {
+                           ESP_LOGW(UART_TAG, "Ignore received data. Invalid data size. Data: %s, rxBytes: %d", dtmp, rxBytes);
+                           break;
+                       }
+
+                       ptr = dtmp;
+                       dtmp[rxBytes]=0;
+
+                       for ( int i = 0; i < event.size; i++ )
+                       {
+                           CommandCharacter(*ptr);
+                           ptr++;
+                       }
+
+                       uart_flush_input(UART_NUM_RADIO_CHIP);
+                       xQueueReset(m_UartRadioQueue);
+
+                       break;
+                       //Event of HW FIFO overflow detected
+                  case UART_FIFO_OVF:
+                      ESP_LOGE(UART_TAG, "hw fifo overflow");
+                      uart_flush_input(UART_NUM_RADIO_CHIP);
+                      xQueueReset(m_UartRadioQueue);
+                      break;
+                  //Event of UART ring buffer full
+                  case UART_BUFFER_FULL:
+                     ESP_LOGE(UART_TAG, "ring buffer full");
+                     uart_flush_input(UART_NUM_RADIO_CHIP);
+                     xQueueReset(m_UartRadioQueue);
+                     break;
+                 //Event of UART RX break detected
+                  case UART_BREAK:
+                     ESP_LOGE(UART_TAG, "uart rx break. Check ex. Baudrate settings.");
+                     rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, dtmp, event.size, portMAX_DELAY);
+                     ESP_LOGE(UART_TAG, "[UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
+                     uart_flush_input(UART_NUM_RADIO_CHIP);
+                     xQueueReset(m_UartRadioQueue);
+                     break;
+                  case UART_PARITY_ERR:
+                     ESP_LOGE(UART_TAG, "uart parity error");
+                     break;
+                 //Event of UART frame error
+                 case UART_FRAME_ERR:
+                     ESP_LOGE(UART_TAG, "uart frame error");
+                     break;
+                 //UART_PATTERN_DET
+                 case UART_PATTERN_DET:
+                     ESP_LOGE(UART_TAG, "UART PATTERN DETECTED");
+                     break;
+
+                   default:
+                       ESP_LOGE(UART_TAG,"Invalid event Type for cell module. event.type: %d",event.type);
+                       break;
+                }
+            }
+    }
+    free(dtmp);
+    dtmp = NULL;
+    vTaskDelete(NULL);
+}
+
+
+/*
+ * Function     : UartCellEventTask
+ * Description  : Receiving data through a serial line from the cell modules.
+ * Parameters   : None
+ * Returns      : None
+ */
+void UartCellEventTask(){
+
+    ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
+
+    uart_event_t event;
+    uint8_t* dtmp = (uint8_t*) malloc(RX_BUF_SIZE);
+    uint8_t *ptr;
+    int rxBytes;
+
+    while (1)
+    {
+        ESP_LOGD(UART_TAG, "Waiting for event. UART Port#: %d", UART_NUM_CELL_MODULES);
+
+            if(xQueueReceive(m_UartCellQueue, (void * )&event, (TickType_t)portMAX_DELAY)) {
+                memset(dtmp,0,sizeof(uint8_t)*RX_BUF_SIZE);
+                ESP_LOGD(UART_TAG, "uart[%d] event: %d", UART_NUM_CELL_MODULES,event.type);
+                switch(event.type) {
+
+                   case UART_DATA:
+
+                       rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, dtmp, event.size, portMAX_DELAY);
+                       ESP_LOGD(UART_TAG, "[UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
+                       if (rxBytes < 3) {
+                           ESP_LOGW(UART_TAG, "Ignore received data. Invalid data size. Data: %s, rxBytes: %d", dtmp, rxBytes);
+                           break;
+                       }
+
+                       ptr = dtmp;
+                       dtmp[rxBytes]=0;
+
+                       for ( int i = 0; i < event.size; i++ )
+                       {
+                           CommandCharacter(*ptr);
+                           ptr++;
+                       }
+
+                       uart_flush_input(UART_NUM_CELL_MODULES);
+                       xQueueReset(m_UartCellQueue);
+
+                       break;
+                       //Event of HW FIFO overflow detected
+                  case UART_FIFO_OVF:
+                      ESP_LOGE(UART_TAG, "hw fifo overflow");
+                      uart_flush_input(UART_NUM_CELL_MODULES);
+                      xQueueReset(m_UartCellQueue);
+                      break;
+                  //Event of UART ring buffer full
+                  case UART_BUFFER_FULL:
+                     ESP_LOGE(UART_TAG, "ring buffer full");
+                     uart_flush_input(UART_NUM_CELL_MODULES);
+                     xQueueReset(m_UartCellQueue);
+                     break;
+                 //Event of UART RX break detected
+                  case UART_BREAK:
+                     ESP_LOGE(UART_TAG, "cell module, uart rx break. Check ex. Baudrate settings, or some other noise in the serial line.");
+                     rxBytes = uart_read_bytes(UART_NUM_CELL_MODULES, dtmp, event.size, portMAX_DELAY);
+                     ESP_LOGE(UART_TAG, "[UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
+                     uart_flush_input(UART_NUM_CELL_MODULES);
+                     xQueueReset(m_UartCellQueue);
+                     break;
+                  case UART_PARITY_ERR:
+                     ESP_LOGE(UART_TAG, "uart parity error");
+                     break;
+                 //Event of UART frame error
+                 case UART_FRAME_ERR:
+                     ESP_LOGE(UART_TAG, "uart frame error");
+                     break;
+                 //UART_PATTERN_DET
+                 case UART_PATTERN_DET:
+                     ESP_LOGE(UART_TAG, "UART PATTERN DETECTED");
+                     break;
+
+                   default:
+                       ESP_LOGE(UART_TAG,"Invalid event Type for cell module. event.type: %d",event.type);
+                       break;
+                }
+            }
+    }
+    free(dtmp);
+    dtmp = NULL;
+    vTaskDelete(NULL);
+}
+
+
+/*
  * Function     : UartEventTask
  * Description  : Receiving data through a serial line from the External device either RS-232 or RS-485 protocol.
  * Parameters   : None
  * Returns      : None
  */
-void UartEventTask(){
+void UartExternalEventTask(){
 
     ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
 
@@ -289,7 +442,7 @@ void UartEventTask(){
     {
         ESP_LOGD(UART_TAG, "Waiting for event. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
         //Waiting for UART event.
-        if(xQueueReceive(uartExternalQueue, (void * )&event, (TickType_t)portMAX_DELAY)) {
+        if(xQueueReceive(m_UartExternalQueue, (void * )&event, (TickType_t)portMAX_DELAY)) {
             memset(dtmp,0,sizeof(uint8_t)*RX_BUF_SIZE);
             ESP_LOGD(UART_TAG, "uart[%d] event: %d", UART_NUM_EXTERNAL_DEVICE,event.type);
             switch(event.type) {
@@ -316,7 +469,7 @@ void UartEventTask(){
                    }
 
                    uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
-                   xQueueReset(uartExternalQueue);
+                   xQueueReset(m_UartExternalQueue);
 
                    break;
                //Event of HW FIFO overflow detected
@@ -326,7 +479,7 @@ void UartEventTask(){
                    // The ISR has already reset the rx FIFO,
                    // As an example, we directly flush the rx buffer here in order to read more data.
                    uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
-                   xQueueReset(uartExternalQueue);
+                   xQueueReset(m_UartExternalQueue);
                    break;
                //Event of UART ring buffer full
                case UART_BUFFER_FULL:
@@ -334,7 +487,7 @@ void UartEventTask(){
                    // If buffer full happened, you should consider increasing your buffer size
                    // As an example, we directly flush the rx buffer here in order to read more data.
                    uart_flush_input(UART_NUM_EXTERNAL_DEVICE);
-                   xQueueReset(uartExternalQueue);
+                   xQueueReset(m_UartExternalQueue);
                    break;
                //Event of UART RX break detected
                case UART_BREAK:

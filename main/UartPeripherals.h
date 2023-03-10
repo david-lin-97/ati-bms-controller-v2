@@ -31,7 +31,9 @@ void uartDeviceInit();
 void UartPeripheralRadio();
 void UartPeripheralCell();
 //void UartPeripheralBpu(uint8_t *uartDataBpu, size_t size  );
-void UartEventTask();
+void UartExternalEventTask();
+void UartCellEventTask();
+void UartRadioEventTask();
 
 
 bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum);
