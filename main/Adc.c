@@ -231,7 +231,8 @@ void AdcCalibrationInit(void)
 
     //By default, set these baseline for current sensor type of 200Amp.
     m_CurrentSensorBaseline = CURRENT_SENSOR_BASE_LINE;
-    m_CurrentSensorType = CURRENT_TYPE_200_AMP;
+//    m_CurrentSensorType = CURRENT_TYPE_200_AMP;
+    m_CurrentSensorType = CtrlMngrControlInfo()->currentSensorType;
 
 //    if ( FlashRead( m_NVM_KeyString[NVM_ADC_BASELINE], &value ) == true ){
 //        m_CurrentSensorBaseline = value;
