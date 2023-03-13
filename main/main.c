@@ -18,26 +18,28 @@
 
 static void uart_cell_task(void *arg)
 {
-    while (1)
-    {
-        UartPeripheralCell();
-        vTaskDelay(10/portTICK_PERIOD_MS);
-    }
+    UartCellEventTask();
+//    while (1)
+//    {
+//        UartPeripheralCell();
+//        vTaskDelay(10/portTICK_PERIOD_MS);
+//    }
 }
 
 static void uart_radio_task(void *arg)
 {
+    UartRadioEventTask();
 
-    while (1)
-    {
-        UartPeripheralRadio();
-        vTaskDelay(10/portTICK_PERIOD_MS);
-    }
+//    while (1)
+//    {
+//        UartPeripheralRadio();
+//        vTaskDelay(10/portTICK_PERIOD_MS);
+//    }
 }
 
-static void uart_bpu_task(void *arg)
+static void uart_external_task(void *arg)
 {
-    UartEventTask();
+    UartExternalEventTask();
 }
 
 static void control_task(void *arg)
@@ -83,7 +85,7 @@ void app_main(void)
 //    configUSE_TIME_SLICING
     xTaskCreate(uart_cell_task, "uart_cell", 1024*4, NULL, 2, NULL);
     xTaskCreate(uart_radio_task, "uart_radio", 1024*4, NULL, 4, NULL);
-    xTaskCreate(uart_bpu_task, "uart_bpu", 1024*4, NULL, 1, NULL);
+    xTaskCreate(uart_external_task, "uart_bpu", 1024*4, NULL, 1, NULL);
     xTaskCreate(control_task, "control_manager", 1024*4, NULL, 3, NULL);
     xTaskCreate(adc_task, "adc", 1024*2, NULL, 6, NULL);
     xTaskCreate(gpio_ir_task, "gpio_interrupt", 1024*2, NULL, 5, NULL);
