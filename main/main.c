@@ -47,7 +47,7 @@ static void control_task(void *arg)
     while (1)
     {
         CtrlMngrLoop();
-        vTaskDelay(50/portTICK_PERIOD_MS);
+        vTaskDelay(10/portTICK_PERIOD_MS);
     }
 }
 
