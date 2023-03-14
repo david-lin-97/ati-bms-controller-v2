@@ -754,7 +754,7 @@ void CtrlMngrRestartController()
 void CtrlMngrLoop()
 {
     ProcessCommandConfigure();
-    CellDataProcessLoop();
+//    CellDataProcessLoop();
 //    PairingProcessOp();
     ExtDevPairingProcessOp();
     BpuPairingProcessOp();

@@ -1321,7 +1321,8 @@ static void CommandUpdResponse(void){
     // State transition that we have received data from the cell module.
     // But if state is suspended, don't set back to GETCELLDATA_RECEIVED
     if (GetCellDataProcessStatus() != GETCELLDATA_SUSPENDED){
-        SetCellDataProcessStatus(GETCELLDATA_RECEIVED);
+//        SetCellDataProcessStatus(GETCELLDATA_RECEIVED);
+        cellData_app_send_message(GETCELLDATA_RECEIVED);
     }
 }
 
