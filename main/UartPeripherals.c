@@ -371,7 +371,7 @@ void UartCellEventTask(){
 
                        for ( int i = 0; i < event.size; i++ )
                        {
-                           CommandCharacter(*ptr);
+                           CommandCharacterCell(*ptr);
                            ptr++;
                        }
 
