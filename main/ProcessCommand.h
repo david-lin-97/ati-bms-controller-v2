@@ -16,7 +16,7 @@
 
 #define CELLBUFFERTRANSMITSIZE                   35 // DON'T CHANGE THIS!!! Changing this needs to change in STM32 as well. under main.h line 134
 #define MAX_FAILURE_COUNT                        6
-#define MAX_CELLFAILURE_COUNT_RESET              9
+#define MAX_CELLFAILURE_COUNT_RESET              200
 
 char *m_CommandResult;
 

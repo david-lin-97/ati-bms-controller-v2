@@ -151,12 +151,11 @@ void CtrlMngrAnalysedCellMod()
 
         // Cell not responding for the upd commands. try to reset the cell id.
         if ( m_CellData[x].cellActiveFailureCntr > MAX_CELLFAILURE_COUNT_RESET ){
-            resetCellId(x);
+//            resetCellId(x);
             // Reset the failure counter to MAX_FAILURE_COUNT. This will tag that no cell data will be
             //transmitted to bpu
             m_CellData[x].cellActiveFailureCntr = MAX_FAILURE_COUNT;
         }
-
     }
 
     if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY) && (m_ControlStatus.control_sleep_status == true) )
