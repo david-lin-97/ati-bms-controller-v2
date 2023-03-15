@@ -283,7 +283,7 @@ static bool parseDeviceIdSet(uint64_t *deviceId)
 
 static bool isPairingDisabled()
 {
-    DefPairingStates_e pairState;
+    pairing_app_message_e pairState;
     pairState = GetPairingStatus();
     if ( pairState == PAIRING_DISABLE || pairState == PAIRING_COMPLETED  )
     {
@@ -1539,6 +1539,8 @@ static void CommandStartPair(void)
     }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
+    SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
+    ResumePairingTask();
 
     char *msg = "Pairing Started";
     updateToJsonFormat(true,msg);
@@ -1548,10 +1550,8 @@ static void CommandStartPair(void)
         UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
         free(xbuffer);
     } else {
-        SetPairingStatus( PAIRING_STARTED );
+        pairing_app_send_message( PAIRING_STARTED );
     }
-
-    SetCellDataProcessStatus(GETCELLDATA_SUSPENDED);
     SetBpuPairingState(BPU_PAIRING_STARTED);
 }
 
@@ -1563,18 +1563,15 @@ static void CommandStartPair(void)
  */
 static void CommandPairingRequest(void)
 {
-    DefPairingStates_e pairState = GetPairingStatus();
+    pairing_app_message_e pairState = GetPairingStatus();
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Pairing request received from cell module");
-
-    if ( pairState != PAIRING_WAITING_REQUEST )
-    {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Pairing request not valid. Pairing state is: %d", pairState);
+    if ( pairState == PAIRING_WAITING_REQUEST ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Pairing request received from cell module");
+        pairing_app_send_message( PAIRING_REQUESTED );
+    } else {
+        ESP_LOGE(PROCESS_COMMAND_TAG, "Pairing request not valid. Pairing state is: %d", pairState);
         return;
     }
-
-    SetPairingStatus( PAIRING_REQUESTED );
-
 }
 
 static void CommandPairingResponse(void)

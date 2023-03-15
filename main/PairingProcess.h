@@ -15,7 +15,7 @@
 
 
 
-typedef enum
+typedef enum pairing_app_message
 {
     PAIRING_DISABLE=0,
     PAIRING_STARTED,
@@ -23,14 +23,21 @@ typedef enum
     PAIRING_REQUESTED,
     PAIRING_CELLMODULES_COMPLETED,
     PAIRING_COMPLETED
-}DefPairingStates_e;
+}pairing_app_message_e;
+
+/**
+ * Structure for the message queue
+ * @note Expand this based on application requirements e.g. add another type and parameter as required
+ */
+typedef struct pairing_app_queue_message
+{
+    pairing_app_message_e msgID;
+} pairing_app_queue_message_t;
 
 void PairingInit();
-void PairingProcessOp();
-void PairingProcess();
-DefPairingStates_e GetPairingStatus();
-void SetPairingStatus(DefPairingStates_e pairstatus);
-
-void CtrlMngrCreateCellObject();
+pairing_app_message_e GetPairingStatus();
+BaseType_t pairing_app_send_message(pairing_app_message_e msgID);
+void pairing_req_time_out_callback(void *arg);
+void ResumePairingTask();
 
 #endif /* MAIN_PAIRINGPROCESS_H_ */
