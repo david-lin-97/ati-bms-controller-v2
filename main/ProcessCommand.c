@@ -425,7 +425,7 @@ void SendCellToSleep(uint8_t cellid, bool sleepStatus)
     UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
 
     cellData->cellSleepStatus = true;
-    SetOneCellModuleToSleep(true);
+    set_one_cell_module_to_sleep(true);
 
 }
 
@@ -602,7 +602,7 @@ static void CommandReset(void)
     }
 
     // Suspend the control module from retrieving data from the cell modules.
-    cellData_app_send_message(GETCELLDATA_SUSPENDED);
+    celldata_app_send_message(GETCELLDATA_SUSPENDED);
     vTaskDelay(2000/portTICK_PERIOD_MS);
 
     if ( !GetIntArg(&(param[0]) )){
@@ -638,7 +638,7 @@ static void CommandReset(void)
     }
 
     vTaskDelay(5000/portTICK_PERIOD_MS);
-    cellData_app_send_message(GETCELLDATA_UPD);
+    celldata_app_send_message(GETCELLDATA_UPD);
 }
 
 /*
@@ -1321,8 +1321,8 @@ static void CommandUpdResponse(void){
 
     // State transition that we have received data from the cell module.
     // But if state is suspended, don't set back to GETCELLDATA_RECEIVED
-    if (GetCellDataProcessStatus() != GETCELLDATA_SUSPENDED){
-        cellData_app_send_message(GETCELLDATA_RECEIVED);
+    if (get_cellData_status() != GETCELLDATA_SUSPENDED){
+        celldata_app_send_message(GETCELLDATA_RECEIVED);
         ESP_LOGD(PROCESS_COMMAND_TAG, "cellData_app_send_message, GETCELLDATA_RECEIVED");
 
     } else {
@@ -1363,7 +1363,7 @@ static void CommandRequestParameter(void)
     }
 
     // Suspend retrieving data from the cell module when updating config param
-    cellData_app_send_message(GETCELLDATA_SUSPENDED);
+    celldata_app_send_message(GETCELLDATA_SUSPENDED);
 
     // Update the configuration parameter
     if ( !CtrlMngrUpdateConfigParam(configtype, param) )
@@ -1423,7 +1423,7 @@ static void CommandRequestParameter(void)
     }
 
     // Resume retrieving data after setting the config param
-    cellData_app_send_message(GETCELLDATA_UPD);
+    celldata_app_send_message(GETCELLDATA_UPD);
 }
 
 /*
@@ -1462,7 +1462,7 @@ static void CommandUpdateConfig(void)
     }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandUpdateConfig, xrp command. Configtype: %d, param[0]: %d, param[1]: %d", configtype,param[0], param[1] );
-    cellData_app_send_message(GETCELLDATA_SUSPENDED);
+    celldata_app_send_message(GETCELLDATA_SUSPENDED);
 
     // Set the flag for Hardware configuration settings. If set to true, the controller module needs to reset after configurating cell modules.
     if (configtype >= BMS_CONTROL_CFG_POWERSUPPLY && configtype <= BMS_CONTROL_CFG_OUTPUT2_CONFIGTYPE){
@@ -1546,7 +1546,7 @@ static void CommandStartPair(void)
     }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
-    cellData_app_send_message(GETCELLDATA_SUSPENDED);
+    celldata_app_send_message(GETCELLDATA_SUSPENDED);
     ResumePairingTask();
 
     char *msg = "Pairing Started";
@@ -1991,7 +1991,7 @@ static void CommandDumpFlashMemory(void)
        return;
     }
 
-    cellData_app_send_message(GETCELLDATA_SUSPENDED);
+    celldata_app_send_message(GETCELLDATA_SUSPENDED);
 
     for (int i = 0; i < NVM_TOTAL_KEY; i++)
     {
@@ -1999,7 +1999,7 @@ static void CommandDumpFlashMemory(void)
         {
             ESP_LOGE(PROCESS_COMMAND_TAG, "Failure to read in flash memory. m_NVM_KeyString: %s",m_NVM_KeyString[i]);
             asprintf(&m_CommandResult, "Failure to read in flash memory. m_NVM_KeyString: %s",m_NVM_KeyString[i]);
-            cellData_app_send_message(GETCELLDATA_UPD);
+            celldata_app_send_message(GETCELLDATA_UPD);
             return;
         }
         nvm[i] = value;
@@ -2014,7 +2014,7 @@ static void CommandDumpFlashMemory(void)
 
     asprintf(&m_CommandResult, "%s",temp);
 
-    cellData_app_send_message(GETCELLDATA_UPD);
+    celldata_app_send_message(GETCELLDATA_UPD);
 
 }
 
@@ -2085,10 +2085,10 @@ static void CommandSuspendResumeCellData(void)
 
     if (param[0] == 1){
         ESP_LOGW(PROCESS_COMMAND_TAG, "Suspend retrieval of data from control module to cell modules.");
-        cellData_app_send_message(GETCELLDATA_SUSPENDED);
+        celldata_app_send_message(GETCELLDATA_SUSPENDED);
     }else{
         ESP_LOGW(PROCESS_COMMAND_TAG, "Resume retrieval of data from control module to cell modules.");
-        cellData_app_send_message(GETCELLDATA_UPD);
+        celldata_app_send_message(GETCELLDATA_UPD);
     }
 }
 
@@ -2171,9 +2171,9 @@ static void CommandCalibrateAdc(void)
 
     if ( !GetIntArg(&(cellId))){
         ESP_LOGW(PROCESS_COMMAND_TAG, "Retrieving offset values.");
-        cellData_app_send_message(GETCELLDATA_SUSPENDED);
+        celldata_app_send_message(GETCELLDATA_SUSPENDED);
         displayOffSetValues();
-        cellData_app_send_message(GETCELLDATA_UPD);
+        celldata_app_send_message(GETCELLDATA_UPD);
         return;
     }
 
@@ -2183,7 +2183,7 @@ static void CommandCalibrateAdc(void)
     }
 
     // Stops retrieving of cell data from cell modules
-    cellData_app_send_message(GETCELLDATA_SUSPENDED);
+    celldata_app_send_message(GETCELLDATA_SUSPENDED);
     vTaskDelay(500/portTICK_PERIOD_MS);
 
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
@@ -2247,7 +2247,7 @@ static void CommandCalibrateResp(void)
     }
 
     //Resumes the retrieving of cell data after receiving response from the calibration.
-    cellData_app_send_message(GETCELLDATA_UPD);
+    celldata_app_send_message(GETCELLDATA_UPD);
 }
 
 /*
@@ -2284,7 +2284,7 @@ static void CommandResetOffset(void)
     }
 
     // Stops retrieving of cell data from cell modules
-    cellData_app_send_message(GETCELLDATA_SUSPENDED);
+    celldata_app_send_message(GETCELLDATA_SUSPENDED);
     vTaskDelay(500/portTICK_PERIOD_MS);
 
     if (cellId!=0){
@@ -2305,7 +2305,7 @@ static void CommandResetOffset(void)
         updateToJsonFormat(true, "Clearing all offset");
     }
     //Resumes the retrieval of cell data
-    cellData_app_send_message(GETCELLDATA_UPD);
+    celldata_app_send_message(GETCELLDATA_UPD);
 }
 
 /*
@@ -2614,6 +2614,6 @@ void ProcessCommandConfigure(){
 
         // Resets the flag to no configuration updates.
         mConfigurationFlag = CONFIG_NO_UPDATES;
-        cellData_app_send_message(GETCELLDATA_UPD);
+        celldata_app_send_message(GETCELLDATA_UPD);
     }
 }

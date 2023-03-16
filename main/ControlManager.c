@@ -338,7 +338,7 @@ void CtrlMngrInit(){
     snprintf(cellVer, CELLBUFFERTRANSMITSIZE,"ver 1");
     UartTransmitMessage((uint8_t *)&cellVer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
 
-    CellDataProcessInit();
+    celldata_init();
     PairingInit();
     ExternalPairingProcessInit();
     BpuPairingProcessInit();

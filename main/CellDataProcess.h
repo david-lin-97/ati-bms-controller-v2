@@ -30,15 +30,15 @@ typedef struct cellData_app_queue_message
 } cellData_app_queue_message_t;
 
 
-void CellDataProcessInit();
+void celldata_init();
 void CellDataProcessLoop();
 
 void SetCellDataProcessStatus(cellData_app_message_e state);
-cellData_app_message_e GetCellDataProcessStatus();
-void SetOneCellModuleToSleep(bool value);
+cellData_app_message_e get_cellData_status();
+void set_one_cell_module_to_sleep(bool value);
 
-BaseType_t cellData_app_send_message(cellData_app_message_e msgID);
-void cellData_req_time_out_callback(void *arg);
+BaseType_t celldata_app_send_message(cellData_app_message_e msgID);
+void celldata_req_time_out_callback(void *arg);
 
 
 #endif /* MAIN_CELLDATAPROCESS_H_ */
