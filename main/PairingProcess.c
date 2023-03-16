@@ -123,7 +123,7 @@ static void pairing_app_task(void *pvParameters){
 
                 CtrlMngrSetNumberCellsPaired(mCellPairingReqCntr);
                 pairing_app_send_message(PAIRING_DISABLE);
-                SetCellDataProcessStatus(GETCELLDATA_UPD); // Start the process of sending upd commands to each cell modules
+                cellData_app_send_message(GETCELLDATA_UPD); // Start the process of sending upd commands to each cell modules
                 break;
             default:
                 pairing_app_send_message(PAIRING_DISABLE);
