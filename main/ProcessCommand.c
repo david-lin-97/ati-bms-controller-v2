@@ -52,6 +52,7 @@ static char *mParsePointer;
 static uint8_t mRequestedCellId;
 static char *mRadioFirmware;
 static char *mCellFirmware;
+extern uint8_t g_celldata_id_Cntr;
 //static char m_CommandTempStr[4] = { 0, 0, 0, 0 };
 
 bool g_HwConfigChangeFromPrevious;
@@ -603,7 +604,7 @@ static void CommandReset(void)
 
     // Suspend the control module from retrieving data from the cell modules.
     celldata_app_send_message(GETCELLDATA_SUSPENDED);
-    vTaskDelay(2000/portTICK_PERIOD_MS);
+    vTaskDelay(5000/portTICK_PERIOD_MS);
 
     if ( !GetIntArg(&(param[0]) )){
 
@@ -790,7 +791,7 @@ void CommandResetResponse(void)
     if (!GetIntArg(&(cellid) )){
         return;
     }else{
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Cell id %d has been reset", cellid);
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Cell id %d resets.", cellid);
     }
 }
 
@@ -1263,12 +1264,13 @@ static void CommandUpdResponse(void){
     }
 
     // Check that the received data is from the correct requested cell id.
-//    if ( param[0] != mRequestedCellId ){
-//        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id. Expected cell id: %d, Actual cell id: %d",mRequestedCellId, param[0]);
-//        return;
-//    }
+    if ( param[0] != g_celldata_id_Cntr ){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id. Expected cell id: %d, Actual cell id: %d",g_celldata_id_Cntr, param[0]);
+        vTaskDelay(500/portTICK_PERIOD_MS);
+        return;
+    }
 
-    ESP_LOGD(PROCESS_COMMAND_TAG, "CommandUpdResponse from cell id: %d", param[0]);
+    ESP_LOGI(PROCESS_COMMAND_TAG, "CommandUpdResponse from cell id: %d", param[0]);
     cellData = CtrlMngrGetCellData2(param[0]);
 
     if (cellData == NULL){
@@ -1321,12 +1323,12 @@ static void CommandUpdResponse(void){
 
     // State transition that we have received data from the cell module.
     // But if state is suspended, don't set back to GETCELLDATA_RECEIVED
-    if (get_cellData_status() != GETCELLDATA_SUSPENDED){
+    if (get_cellData_status() == GETCELLDATA_WAITING_REQUEST){
         celldata_app_send_message(GETCELLDATA_RECEIVED);
         ESP_LOGD(PROCESS_COMMAND_TAG, "cellData_app_send_message, GETCELLDATA_RECEIVED");
 
     } else {
-        ESP_LOGE(PROCESS_COMMAND_TAG, "Get cell data is suspended.");
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Get cell data is suspended.");
     }
 
 }
@@ -1548,6 +1550,7 @@ static void CommandStartPair(void)
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
     celldata_app_send_message(GETCELLDATA_SUSPENDED);
     ResumePairingTask();
+    vTaskDelay(500/portTICK_PERIOD_MS);
 
     char *msg = "Pairing Started";
     updateToJsonFormat(true,msg);
