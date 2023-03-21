@@ -65,9 +65,11 @@ void CheckForGpioInterrupts(){
         {
             case GPIO_POLL_IN:
                 if (IS_POLL_IN_DETECTED() == LOW){
-                    ESP_LOGW(GPIO_TAG,"Interrupt in POLL IN Detected. Start Pairing...");
+                    ESP_LOGW(GPIO_TAG,"Interrupt POLL IN Detected. Start Pairing...");
                     g_ExternalDevicePairingStatus |= EXT_DEVICE_SIGNAL_DETECTED;
-                    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DETECTED);
+                    resume_external_pairing_task();
+//                    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DETECTED);
+                    external_pairing_app_send_message(EXT_DEVICE_PAIRING_DETECTED);
                 }
                 break;
 

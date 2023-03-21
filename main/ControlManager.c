@@ -756,7 +756,7 @@ void CtrlMngrLoop()
     ProcessCommandConfigure();
 //    CellDataProcessLoop();
 //    PairingProcessOp();
-    ExtDevPairingProcessOp();
+//    ExtDevPairingProcessOp();
     BpuPairingProcessOp();
 }
 
