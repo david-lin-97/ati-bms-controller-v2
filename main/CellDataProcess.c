@@ -100,7 +100,7 @@ static void celldata_app_task()
 
         if (xQueueReceive(m_celldata_app_queue_handle, &msg, portMAX_DELAY)){
 
-            switch(m_celldata_status)
+            switch(msg.msgID)
             {
                 case GETCELLDATA_SUSPENDED:
                     ESP_LOGW(CELLDATA_TAG, "Suspend acquiring of cell data. ");
