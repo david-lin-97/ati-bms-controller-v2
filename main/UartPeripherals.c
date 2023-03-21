@@ -363,6 +363,8 @@ void UartCellEventTask(){
                        ESP_LOGD(UART_TAG, "[UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
                        if (rxBytes < 3) {
                            ESP_LOGW(UART_TAG, "Ignore received data. Invalid data size. Data: %s, rxBytes: %d", dtmp, rxBytes);
+                           uart_flush_input(UART_NUM_CELL_MODULES);
+                           xQueueReset(m_UartCellQueue);
                            break;
                        }
 
@@ -375,8 +377,8 @@ void UartCellEventTask(){
                            ptr++;
                        }
 
-                       uart_flush_input(UART_NUM_CELL_MODULES);
-                       xQueueReset(m_UartCellQueue);
+//                       uart_flush_input(UART_NUM_CELL_MODULES);
+//                       xQueueReset(m_UartCellQueue);
 
                        break;
                        //Event of HW FIFO overflow detected

@@ -104,12 +104,11 @@ static void setRadioConfigAddress()
  */
 void SetCellModulesToSleep()
 {
-    ESP_LOGW(CONTROL_MANAGER_TAG,"Putting all the cell modules and the control module to sleep.");
-
     // if the control module is powered by the battery, and one cell module requesting for a sleep, then control module
     // to put all cell modules to sleep.
     if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY) )
     {
+        ESP_LOGW(CONTROL_MANAGER_TAG,"Putting all the cell modules and the control module to sleep.");
         for ( int x =1; x <= m_totalCellsPaired; x++ )
         {
             if ( m_CellData[x].cellSleepStatus == false )
@@ -303,10 +302,7 @@ void CtrlMngrInit(){
     updateSettings();
     uartDeviceInit();
     ProcessCommandInit();
-    CellDataProcessInit();
-    PairingInit();
-    ExternalPairingProcessInit();
-    BpuPairingProcessInit();
+
 
     if ( m_totalCellsPaired == 0xff || m_totalCellsPaired > REGRISTERED_CELLS_MAX){
         ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid total number of paired cells. m_totalCellsPaired: %d", m_totalCellsPaired);
@@ -341,6 +337,11 @@ void CtrlMngrInit(){
     char cellVer[CELLBUFFERTRANSMITSIZE];
     snprintf(cellVer, CELLBUFFERTRANSMITSIZE,"ver 1");
     UartTransmitMessage((uint8_t *)&cellVer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
+
+    celldata_init();
+    PairingInit();
+    ExternalPairingProcessInit();
+    BpuPairingProcessInit();
 
 }
 /*
@@ -753,7 +754,7 @@ void CtrlMngrRestartController()
 void CtrlMngrLoop()
 {
     ProcessCommandConfigure();
-    CellDataProcessLoop();
+//    CellDataProcessLoop();
 //    PairingProcessOp();
     ExtDevPairingProcessOp();
     BpuPairingProcessOp();

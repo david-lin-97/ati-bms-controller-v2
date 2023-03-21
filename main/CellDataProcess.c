@@ -8,15 +8,30 @@
 #include <stdio.h>
 #include "CellDataProcess.h"
 
-#define CELL_DATA_WAITING_TIMEOUT                50
+#define CELL_DATA_WAITING_TIMEOUT                2000000   // microseconds
 
-DefGetCellDataStates_e m_GetCellDataStatus;
-uint8_t m_CellIdCounter;
-uint8_t m_WaitingCounter;
-uint8_t m_CellDataRequestTimer;
-static bool m_OneCellModulePutToSleep;
+cellData_app_message_e m_celldata_status;
+uint8_t g_celldata_id_Cntr;
+static bool m_one_cell_module_put_to_sleep;
 
-static const char *GET_CELLDATA_PROCESS_TAG = "GET_CELLDATA_PROCESS";
+// Queue handle used to manipulate the main queue of events
+static QueueHandle_t m_celldata_app_queue_handle;
+static TaskHandle_t m_celldata_task_handler = NULL;
+static const char *CELLDATA_TAG = "GET_CELLDATA_PROCESS";
+static esp_timer_handle_t m_celldata_timer_hanlder=NULL;
+
+/**
+ * ESP32 timer configuration passed to esp_timer_create.
+ */
+const esp_timer_create_args_t cellData_req_time_out_args = {
+        .callback = &celldata_req_time_out_callback,
+        .arg = NULL,
+        .dispatch_method = ESP_TIMER_TASK,
+        .name = "cellTimeOut"
+};
+
+
+
 
 
 static void updateCellData(int cellid){
@@ -33,151 +48,199 @@ static void updateCellData(int cellid){
 }
 
 /*
- * Function     : GetCellDataProcessInit
- * Description  :
+ * Function     : get_celldata_update
+ * Description  : Sending upd command to cell modules
  * Parameters   :
  * Returns      :
  */
-void CellDataProcessInit()
+static bool get_celldata_update(uint8_t cellId)
 {
-    esp_log_level_set(GET_CELLDATA_PROCESS_TAG, ESP_LOG_INFO);
-    ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "CellDataProcess Initialise");
-    m_GetCellDataStatus = GETCELLDATA_UPD;
-    m_CellIdCounter = 1; // points to first cell id.
-    m_WaitingCounter = 0;
-    m_OneCellModulePutToSleep = false;
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+
+    CellData_t cell_data = CtrlMngrGetCellData(cellId);
+    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+
+    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "upd %d %d %d",
+            cell_data.cellid,
+//            s_celldata_id_Cntr,
+            cell_data.bpuStatus,
+            cell_data.controlShunt
+            );
+
+    ESP_LOGD(CELLDATA_TAG, "Send upd to cell module: upd %d %d %d",
+            cell_data.cellid,
+            cell_data.bpuStatus,
+            cell_data.controlShunt);
+
+    if ( !UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES) ){
+        ESP_LOGE(CELLDATA_TAG, "Failed to send command to cell id %d", cellId);
+    }
+
+    return true;
 }
+
+
 
 /*
- * Function     : GetCellDataProcessLoop
+ * Function     : celldata_app_task
  * Description  :
  * Parameters   :
  * Returns      :
  */
-void CellDataProcessLoop()
+static void celldata_app_task()
 {
-    // if one cell module requested for a sleep, then pull all cell modules to sleep.
-    if (m_OneCellModulePutToSleep == true){
-        SetCellModulesToSleep();
-        m_OneCellModulePutToSleep= false;
-    }
+    cellData_app_queue_message_t msg;
 
-    switch(m_GetCellDataStatus)
-    {
-    case GETCELLDATA_SUSPENDED:
-        ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Acquiring cell data suspended. ");
-        m_CellIdCounter = 1;
-        m_WaitingCounter = 0;
-        break;
+    ESP_ERROR_CHECK(esp_timer_create(&cellData_req_time_out_args, &m_celldata_timer_hanlder));
+    g_celldata_id_Cntr = 1;
+    celldata_app_send_message(GETCELLDATA_UPD);
+    vTaskDelay(5000/portTICK_PERIOD_MS);
 
-    case GETCELLDATA_UPD:
+    for (;;){
 
-        if ( CtrlMngrGetNumberCellsPaired() == 0)
-        {
-            ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "No cells paired to this controller!!!");
-            return;
-        }
+        if (xQueueReceive(m_celldata_app_queue_handle, &msg, portMAX_DELAY)){
 
-        m_CellDataRequestTimer = 0;
-
-        if ( !ProcessCommandGetCellUpdate(m_CellIdCounter) )
-        {
-            ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Failed to send the upd command to cell id: %d",m_CellIdCounter );
-            // Do not re-send the upd command, instead just proceed to the next cell modules.
-
-            //Check if the cell id counter is in the last paired cells and reset the counter back to 1.
-            if ( m_CellIdCounter == CtrlMngrGetNumberCellsPaired() )
+            switch(m_celldata_status)
             {
-                m_CellIdCounter = 1;
+                case GETCELLDATA_SUSPENDED:
+                    ESP_LOGW(CELLDATA_TAG, "Suspend acquiring of cell data. ");
+                    g_celldata_id_Cntr = 1;
+                    if (esp_timer_is_active(m_celldata_timer_hanlder)){
+                        ESP_ERROR_CHECK(esp_timer_stop(m_celldata_timer_hanlder));
+                    }
+
+                    break;
+
+                case GETCELLDATA_UPD:
+
+                    if ( CtrlMngrGetNumberCellsPaired() == 0){
+                        ESP_LOGE(CELLDATA_TAG, "No cells paired to this controller!!!");
+
+                    } else {
+                        get_celldata_update(g_celldata_id_Cntr);
+                        celldata_app_send_message(GETCELLDATA_WAITING_REQUEST);
+                    }
+                    break;
+
+                case GETCELLDATA_WAITING_REQUEST:
+
+                    ESP_LOGD(CELLDATA_TAG, "Waiting for cell data of cell id: %d ",g_celldata_id_Cntr);
+                    if (!esp_timer_is_active(m_celldata_timer_hanlder)){
+                        ESP_ERROR_CHECK(esp_timer_start_once(m_celldata_timer_hanlder, CELL_DATA_WAITING_TIMEOUT));
+                    }else{
+                        ESP_LOGW(CELLDATA_TAG,"esp timer is still active. Stopping esp timer.");
+                        ESP_ERROR_CHECK(esp_timer_stop(m_celldata_timer_hanlder));
+                        ESP_ERROR_CHECK(esp_timer_start_once(m_celldata_timer_hanlder, CELL_DATA_WAITING_TIMEOUT));
+                    }
+                    break;
+
+                case GETCELLDATA_RECEIVED:
+
+                    if (esp_timer_is_active(m_celldata_timer_hanlder)){
+                       ESP_ERROR_CHECK(esp_timer_stop(m_celldata_timer_hanlder));
+                    }
+                    ESP_LOGD(CELLDATA_TAG, "Received data of cell id: %d ",g_celldata_id_Cntr);
+
+                    // Resets the failure counter when control module receives data from the cell module being requested.
+                    CtrlMngrGetCellData2(g_celldata_id_Cntr)->cellActiveFailureCntr = 0;
+
+                    if ( g_celldata_id_Cntr < CtrlMngrGetNumberCellsPaired() ){
+                        // Set to continue requesting cell data
+                        g_celldata_id_Cntr++;
+                        ESP_LOGI(CELLDATA_TAG, "Incrementing s_celldata_id_Cntr: %d ",g_celldata_id_Cntr);
+                        celldata_app_send_message(GETCELLDATA_UPD);
+                    } else {
+                        // Received the last cell data. State transition to analyse the cell data.
+                        celldata_app_send_message(GETCELLDATA_ANALYSED_ALL);
+                    }
+
+                    break;
+
+                case GETCELLDATA_ANALYSED_ALL:
+                {
+                    ESP_LOGI(CELLDATA_TAG, "Analysing all cell data gathered....");
+                    // if one cell module requested for a sleep, then pull all cell modules to sleep.
+                    if (m_one_cell_module_put_to_sleep == true){
+                        SetCellModulesToSleep();
+                        m_one_cell_module_put_to_sleep= false;
+                    }
+                    // Check cell data
+                    CtrlMngrAnalysedCellMod();
+                    g_celldata_id_Cntr = 1; // reset back to cell id 1
+                    celldata_app_send_message(GETCELLDATA_UPD);
+
+                    break;
+                }
+                default:
+                    ESP_LOGE(CELLDATA_TAG, "Invalid GETCELLDATA STATES. Try retrieving from cell id 1 again.");
+                    g_celldata_id_Cntr = 1; // reset back to cell id 1
+                    celldata_app_send_message(GETCELLDATA_UPD);
+                    break;
             }
         }
-        else
-        {
-            // Change status to waiting
-            m_GetCellDataStatus = GETCELLDATA_WAITING_REQUEST;
-        }
-        break;
-
-    case GETCELLDATA_WAITING_REQUEST:
-        ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Waiting for cell data of cell id: %d ",m_CellIdCounter);
-        if ( m_CellDataRequestTimer > CELL_DATA_WAITING_TIMEOUT )
-        {
-            ++CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr;
-
-            ESP_LOGW(GET_CELLDATA_PROCESS_TAG, "Timed-out. rpd not received for cell id %d, with failed counter: %d",
-                    m_CellIdCounter,
-                    CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr);
-
-            if (CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr > MAX_FAILURE_COUNT){
-                updateCellData(m_CellIdCounter);
-            }
-
-
-            // rpd command not received. just proceed to the next cell module.
-            if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
-            {
-                // Set to continue requesting cell data
-                m_CellIdCounter++;
-                m_GetCellDataStatus = GETCELLDATA_UPD;
-            }else
-            {
-                // Received the last cell data. State transition to analyse the cell data.
-                m_GetCellDataStatus = GETCELLDATA_ANALYSED_ALL;
-            }
-
-            break;
-        }
-        m_CellDataRequestTimer++;
-        break;
-
-    case GETCELLDATA_RECEIVED:
-        ESP_LOGD(GET_CELLDATA_PROCESS_TAG, "Received data of cell id: %d ",m_CellIdCounter);
-
-        // Resets the failure counter when control module receives data from the cell module being requested.
-        CtrlMngrGetCellData2(m_CellIdCounter)->cellActiveFailureCntr = 0;
-
-        if ( m_CellIdCounter < CtrlMngrGetNumberCellsPaired() )
-        {
-            // Set to continue requesting cell data
-            m_CellIdCounter++;
-            m_GetCellDataStatus = GETCELLDATA_UPD;
-        }else
-        {
-            // Received the last cell data. State transition to analyse the cell data.
-            m_GetCellDataStatus = GETCELLDATA_ANALYSED_ALL;
-        }
-
-        break;
-
-    case GETCELLDATA_ANALYSED_ALL:
-    {
-        ESP_LOGI(GET_CELLDATA_PROCESS_TAG, "Analysing all cell data gathered....");
-        // Check the cell data
-        CtrlMngrAnalysedCellMod();
-        m_CellIdCounter = 1; // reset back to cell id 1
-        m_GetCellDataStatus = GETCELLDATA_UPD;
-        break;
-    }
-    default:
-        ESP_LOGE(GET_CELLDATA_PROCESS_TAG, "Invalid GETCELLDATA STATES. Try retrieving from cell id 1 again.");
-        m_CellIdCounter = 1; // reset back to cell id 1
-        m_GetCellDataStatus = GETCELLDATA_UPD;
-        break;
     }
 }
 
-void SetCellDataProcessStatus(DefGetCellDataStates_e state)
+void celldata_req_time_out_callback(void *arg)
 {
-    m_GetCellDataStatus = state;
+   ++CtrlMngrGetCellData2(g_celldata_id_Cntr)->cellActiveFailureCntr;
+
+   ESP_LOGW(CELLDATA_TAG, "Timed-out. rpd not received for cell id %d, with failed counter: %d",
+            g_celldata_id_Cntr,
+            CtrlMngrGetCellData2(g_celldata_id_Cntr)->cellActiveFailureCntr);
+
+   if (CtrlMngrGetCellData2(g_celldata_id_Cntr)->cellActiveFailureCntr > MAX_FAILURE_COUNT){
+       updateCellData(g_celldata_id_Cntr);
+   }
+
+   // rpd command not received. just proceed to the next cell module.
+   if ( g_celldata_id_Cntr < CtrlMngrGetNumberCellsPaired() ){
+       // Set to continue requesting cell data
+       g_celldata_id_Cntr++;
+       vTaskDelay(1000/portTICK_PERIOD_MS);
+       celldata_app_send_message(GETCELLDATA_UPD);
+   }else{
+       // Received the last cell data. State transition to analyse the cell data.
+       celldata_app_send_message(GETCELLDATA_ANALYSED_ALL);
+   }
 }
 
-DefGetCellDataStates_e GetCellDataProcessStatus()
+cellData_app_message_e get_cellData_status()
 {
-    return m_GetCellDataStatus;
+    return m_celldata_status;
 }
 
 
-void SetOneCellModuleToSleep(bool value)
+void set_one_cell_module_to_sleep(bool value)
 {
-    m_OneCellModulePutToSleep = value;
+    m_one_cell_module_put_to_sleep = value;
+}
+
+BaseType_t celldata_app_send_message(cellData_app_message_e msgID)
+{
+    cellData_app_queue_message_t msg;
+    msg.msgID = msgID;
+    m_celldata_status = msg.msgID;
+    return xQueueSend(m_celldata_app_queue_handle, &msg, portMAX_DELAY);
+}
+
+
+
+/*
+ * Function     : celldata_init
+ * Description  :
+ * Parameters   :
+ * Returns      :
+ */
+void celldata_init()
+{
+    esp_log_level_set(CELLDATA_TAG, ESP_LOG_INFO);
+    ESP_LOGI(CELLDATA_TAG, "CellDataProcess Initialise");
+
+    m_celldata_status = GETCELLDATA_UPD;
+    g_celldata_id_Cntr = 1; // points to first cell id.
+    m_one_cell_module_put_to_sleep = false;
+
+    m_celldata_app_queue_handle = xQueueCreate(10,sizeof(cellData_app_queue_message_t));
+    xTaskCreatePinnedToCore(&celldata_app_task, "cellData_app_task", 4096, NULL, 2, &m_celldata_task_handler, 0);
 }

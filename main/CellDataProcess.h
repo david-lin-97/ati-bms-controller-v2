@@ -10,7 +10,7 @@
 
 #include "ProcessCommand.h"
 
-typedef enum
+typedef enum cellData_app_message
 {
     GETCELLDATA_SUSPENDED=0,
     GETCELLDATA_UPD,
@@ -18,15 +18,27 @@ typedef enum
     GETCELLDATA_RECEIVED,
     GETCELLDATA_ANALYSED_ALL
 
-}DefGetCellDataStates_e;
+}cellData_app_message_e;
+
+/**
+ * Structure for the message queue
+ * @note Expand this based on application requirements e.g. add another type and parameter as required
+ */
+typedef struct cellData_app_queue_message
+{
+    cellData_app_message_e msgID;
+} cellData_app_queue_message_t;
 
 
-void CellDataProcessInit();
+void celldata_init();
 void CellDataProcessLoop();
 
-void SetCellDataProcessStatus(DefGetCellDataStates_e state);
-DefGetCellDataStates_e GetCellDataProcessStatus();
-void SetOneCellModuleToSleep(bool value);
+void SetCellDataProcessStatus(cellData_app_message_e state);
+cellData_app_message_e get_cellData_status();
+void set_one_cell_module_to_sleep(bool value);
+
+BaseType_t celldata_app_send_message(cellData_app_message_e msgID);
+void celldata_req_time_out_callback(void *arg);
 
 
 #endif /* MAIN_CELLDATAPROCESS_H_ */
