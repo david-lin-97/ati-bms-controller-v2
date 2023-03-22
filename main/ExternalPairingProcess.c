@@ -14,7 +14,7 @@
 #include "ExternalPairingProcess.h"
 
 
-#define EXTDEVICE_PAIRING_REQ_TIMEOUT                      10000000 // microseconds
+#define EXTDEVICE_PAIRING_REQ_TIMEOUT                      5000000 // microseconds
 
 static const char *EXT_PAIRING_TAG = "EXT_PAIRING";
 static external_pairing_app_message_e s_external_pairing_state;
