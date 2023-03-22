@@ -17,11 +17,11 @@
 #define EXTDEVICE_PAIRING_REQ_TIMEOUT                      5000000 // microseconds
 
 static const char *EXT_PAIRING_TAG = "EXT_PAIRING";
-external_pairing_app_message_e m_ExtDevPairingState;
-uint8_t g_ExternalDevicePairingStatus = 0;
+static external_pairing_app_message_e s_external_pairing_state;
+uint8_t g_external_pairing_signal_status = 0;
 
 // Queue handle used to manipulate the main queue of events
-static QueueHandle_t s_external_pairing_app_queue_handler;
+static QueueHandle_t s_external_pairing_app_queue_handler=NULL;
 static TaskHandle_t s_external_pairing_task_handler = NULL;
 
 /**
@@ -46,16 +46,6 @@ static void external_paring_req(){
    controlId = CtrlMngrGetDeviceSrn();
    cJSON *root;
    char *out;
-
-//   outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_request\",\"controller_id\":\"%s\",\"number_of_cells\":\"%d\",\"HW\":\"3\",\"FW\":\"1\"}",
-//                             controlId,
-//                             CtrlMngrGetNumberCellsPaired());
-//
-//   UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL_DEVICE);
-//   return true;
-
-
-
 
    ESP_LOGW(EXT_PAIRING_TAG,"external pairing request");
 
@@ -84,8 +74,8 @@ void resume_external_pairing_task(){
 
 
 /*
- * Function     : ExtDevPairingProcessOp
- * Description  : ExtDevPairingProcessOp
+ * Function     : external_pairing_app_task
+ * Description  : external_pairing_app_task
  * Parameters   :
  * Returns      :
  */
@@ -94,7 +84,7 @@ void external_pairing_app_task(void *pvParameters){
     external_pairing_app_queue_message_t msg;
     ESP_ERROR_CHECK(esp_timer_create(&external_pairing_req_time_out_args, &m_external_pairing_timer_Hanlder));
 
-    external_pairing_app_send_message(EXT_DEVICE_PAIRING_DISABLE);
+    external_pairing_app_send_message(EXTERNAL_PAIRING_DISABLE);
 
     for (;;){
 
@@ -102,114 +92,89 @@ void external_pairing_app_task(void *pvParameters){
 
             switch (msg.msgID){
 
-                case EXT_DEVICE_PAIRING_DISABLE:
-                    g_ExternalDevicePairingStatus = 0;
+                case EXTERNAL_PAIRING_DISABLE:
+                    g_external_pairing_signal_status = EXTERNAL_PAIRING_SIGNAL_IDLE;
                     vTaskSuspend(s_external_pairing_task_handler);
                     break;
 
-                case EXT_DEVICE_PAIRING_DETECTED:
+                case EXTERNAL_PAIRING_DETECTED:
 
-                    if (g_ExternalDevicePairingStatus == EXT_DEVICE_PAIRING_START){
-    //                    m_ExtDevPairingState = EXT_DEVICE_PAIRING_STARTED;
-                        external_pairing_app_send_message(EXT_DEVICE_PAIRING_STARTED);
+                    if (g_external_pairing_signal_status == EXTERNAL_PAIRING_START){
+                        // Needs to received both the command and the poll in signal before it actually start external pairing.
+                        external_pairing_app_send_message(EXTERNAL_PAIRING_STARTED);
 
-                    } else if ( g_ExternalDevicePairingStatus == EXT_DEVICE_CMD_RECEIVE ){
+                    } else if ( g_external_pairing_signal_status == EXTERNAL_PAIRING_CMD_RECEIVE ){
 
-                        ESP_LOGW(EXT_PAIRING_TAG,"xpr command received. Waiting for POLL IN SIGNAL");
+                        ESP_LOGW(EXT_PAIRING_TAG,"External command received. Waiting for POLL IN SIGNAL");
                         if(esp_timer_is_active(m_external_pairing_timer_Hanlder)){
                             ESP_ERROR_CHECK(esp_timer_stop(m_external_pairing_timer_Hanlder));
                         }
 
-                        external_pairing_app_send_message(EXT_DEVICE_PAIRING_WAITING_POLL_IN);
+                        external_pairing_app_send_message(EXTERNAL_PAIRING_WAITING_POLL_IN);
 
-    //                    if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
-    //                        ESP_LOGW(EXT_PAIRING_TAG,"Time-out. POL IN SIGNAL not received. State transition to pairing disabled.");
-    //                        m_ExtDevPairingState = EXT_DEVICE_PAIRING_DISABLE;
-    //
-    //                    } else {
-    //                        ESP_LOGW(EXT_PAIRING_TAG,"Waiting for POLL IN SIGNAL");
-    //                        m_ExtDevPairingReqTimer++;
-    //                    }
+                    } else if ( g_external_pairing_signal_status == EXTERNAL_PAIRING_SIGNAL_DETECTED ){
 
-                    } else if ( g_ExternalDevicePairingStatus == EXT_DEVICE_SIGNAL_DETECTED ){
-
-                        ESP_LOGW(EXT_PAIRING_TAG,"POLL-IN SIGNAL received. Waiting for xpr command");
+                        ESP_LOGW(EXT_PAIRING_TAG,"POLL-IN SIGNAL received. Wait for external command");
                         if(esp_timer_is_active(m_external_pairing_timer_Hanlder)){
                             ESP_ERROR_CHECK(esp_timer_stop(m_external_pairing_timer_Hanlder));
                         }
-                        external_pairing_app_send_message(EXT_DEVICE_PAIRING_WAITING_COMMAND);
-
-    //                    if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
-    //                        ESP_LOGW(EXT_PAIRING_TAG,"Time-out. xpr command not received. State transition to pairing disabled.");
-    //                        m_ExtDevPairingState = EXT_DEVICE_PAIRING_DISABLE;
-    //
-    //                    } else {
-    //                        ESP_LOGW(EXT_PAIRING_TAG,"Waiting for xpr command");
-    //                        m_ExtDevPairingReqTimer++;
-    //                    }
+                        external_pairing_app_send_message(EXTERNAL_PAIRING_WAITING_COMMAND);
 
                     } else {
                         ESP_LOGE(EXT_PAIRING_TAG, "Pairing of BPU and controller module not successful");
-                        external_pairing_app_send_message(EXT_DEVICE_PAIRING_DISABLE);
+                        external_pairing_app_send_message(EXTERNAL_PAIRING_DISABLE);
                     }
                     break;
 
-                case EXT_DEVICE_PAIRING_WAITING_POLL_IN:
+                case EXTERNAL_PAIRING_WAITING_POLL_IN:
                     ESP_ERROR_CHECK(esp_timer_start_once(m_external_pairing_timer_Hanlder, EXTDEVICE_PAIRING_REQ_TIMEOUT));
                     break;
 
-                case EXT_DEVICE_PAIRING_WAITING_COMMAND:
+                case EXTERNAL_PAIRING_WAITING_COMMAND:
                     ESP_ERROR_CHECK(esp_timer_start_once(m_external_pairing_timer_Hanlder, EXTDEVICE_PAIRING_REQ_TIMEOUT));
                     break;
 
-                case EXT_DEVICE_PAIRING_STARTED:
-                    ESP_LOGW(EXT_PAIRING_TAG,"EXT Device pairing started.");
+                case EXTERNAL_PAIRING_STARTED:
+                    ESP_LOGW(EXT_PAIRING_TAG,"External pairing started. Requesting pairing to external device.");
                     // Send Pairing request to External Device.
                     external_paring_req();
-    //                    m_ExtDevPairingState = EXT_DEVICE_PAIRING_WAIT_ACK;
-                    external_pairing_app_send_message(EXT_DEVICE_PAIRING_WAIT_ACK);
+                    external_pairing_app_send_message(EXTERNAL_PAIRING_WAIT_ACK);
                     break;
 
-                case EXT_DEVICE_PAIRING_WAIT_ACK:
+                case EXTERNAL_PAIRING_WAIT_ACK:
                     ESP_LOGW(EXT_PAIRING_TAG,"Waiting for pairing acknowledgment from external device.");
                     ESP_ERROR_CHECK(esp_timer_start_once(m_external_pairing_timer_Hanlder, EXTDEVICE_PAIRING_REQ_TIMEOUT));
-    //                if (m_ExtDevPairingReqTimer > EXTDEVICE_PAIRING_REQ_TIMEOUT){
-    //                    ESP_LOGW(EXT_PAIRING_TAG,"Pairing ack timeout from the external device. Perform pairing again.");
-    //                    m_ExtDevPairingState = EXT_DEVICE_PAIRING_COMPLETED;
-    //                }else{
-    //                    ESP_LOGW(EXT_PAIRING_TAG,"Waiting for External device acknowledgment");
-    //                    m_ExtDevPairingReqTimer++;
-    //                }
                     break;
 
-                case EXT_DEVICE_PAIRING_ACK:
+                case EXTERNAL_PAIRING_ACK:
                     ESP_LOGW(EXT_PAIRING_TAG,"Received External Pairing Ack. Sending signal POLL_OUT to next controller.");
                     ESP_ERROR_CHECK(esp_timer_stop(m_external_pairing_timer_Hanlder));
-                    vTaskDelay(500/portTICK_PERIOD_MS);
                     // Set signal to the next controller. POLL OUT HIGH.
                     POLL_OUT_SIGNAL();
-    //                m_ExtDevPairingState = EXT_DEVICE_PAIRING_COMPLETED;
                     ESP_LOGW(EXT_PAIRING_TAG,"External pairing successful.");
-                    external_pairing_app_send_message(EXT_DEVICE_PAIRING_DISABLE);
+                    external_pairing_app_send_message(EXTERNAL_PAIRING_DISABLE);
                     break;
 
                 default:
                     ESP_LOGW(EXT_PAIRING_TAG,"Pairing for this controller id is completed.%s",CtrlMngrGetDeviceSrn());
-    //                m_ExtDevPairingState = EXT_DEVICE_PAIRING_DISABLE;
-                    external_pairing_app_send_message(EXT_DEVICE_PAIRING_DISABLE);
+                    external_pairing_app_send_message(EXTERNAL_PAIRING_DISABLE);
                     break;
             }
         }
     }
 }
 
+/*
+ * Function     : extenal_pairing_req_time_out_callback
+ * Description  : Call back timeout
+ * Parameters   :
+ * Returns      :
+ */
 void extenal_pairing_req_time_out_callback(void *arg)
 {
     ESP_LOGW(EXT_PAIRING_TAG,"External pairing time out.");
-    external_pairing_app_send_message(EXT_DEVICE_PAIRING_DISABLE);
+    external_pairing_app_send_message(EXTERNAL_PAIRING_DISABLE);
 }
-
-
 
 /*
  * Function     : GetExtDevPairingStatus
@@ -217,30 +182,23 @@ void extenal_pairing_req_time_out_callback(void *arg)
  * Parameters   :
  * Returns      :
  */
-external_pairing_app_message_e GetExtDevPairingStatus(){
-    return m_ExtDevPairingState;
+external_pairing_app_message_e get_external_pairing_state(){
+    return s_external_pairing_state;
 }
 
 /*
- * Function     : SetExtDevPairingStatus
- * Description  : SetExtDevPairingStatus
+ * Function     : external_pairing_app_send_message
+ * Description  : Send message to the queue
  * Parameters   :
  * Returns      :
  */
-//void SetExtDevPairingStatus(external_pairing_app_message_e pairstatus){
-//    m_ExtDevPairingState = pairstatus;
-//}
-
 BaseType_t external_pairing_app_send_message(external_pairing_app_message_e msgID)
 {
     external_pairing_app_queue_message_t msg;
     msg.msgID = msgID;
-    m_ExtDevPairingState = msgID;
+    s_external_pairing_state = msg.msgID;
     return xQueueSend(s_external_pairing_app_queue_handler, &msg, portMAX_DELAY);
 }
-
-
-
 
 /*
  * Function     : ExternalPairingProcessInit
@@ -248,13 +206,11 @@ BaseType_t external_pairing_app_send_message(external_pairing_app_message_e msgI
  * Parameters   :
  * Returns      :
  */
-void ExternalPairingProcessInit(){
+void external_pairing_init(){
     esp_log_level_set(EXT_PAIRING_TAG, ESP_LOG_INFO);
     ESP_LOGW(EXT_PAIRING_TAG,"ExternalPairingProcessInit");
-    m_ExtDevPairingState = EXT_DEVICE_PAIRING_DISABLE;
+    s_external_pairing_state = EXTERNAL_PAIRING_DISABLE;
     s_external_pairing_app_queue_handler = xQueueCreate(5,sizeof(external_pairing_app_queue_message_t));
     xTaskCreatePinnedToCore(&external_pairing_app_task, "ext_pair_app_task", 4096, NULL, 2, &s_external_pairing_task_handler, 0);
-
-    //TODO: set the GPIO signals to LOW both for POLL_IN and POLL_OUT.
 }
 

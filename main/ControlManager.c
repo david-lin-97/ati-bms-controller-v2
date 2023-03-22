@@ -340,7 +340,7 @@ void CtrlMngrInit(){
 
     celldata_init();
     PairingInit();
-    ExternalPairingProcessInit();
+    external_pairing_init();
     BpuPairingProcessInit();
 
 }

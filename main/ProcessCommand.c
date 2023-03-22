@@ -103,7 +103,7 @@ static void CommandListPeers(void);
 static void CommandAdcSetCurrentSensorType(void);
 static void CommandAdcGetCurrentBaseline(void);
 
-extern uint8_t g_ExternalDevicePairingStatus;
+extern uint8_t g_external_pairing_signal_status;
 
 typedef void (*TCommandHandler)(void);
 typedef struct {
@@ -1871,16 +1871,11 @@ static void CommandExternalDevPairAck(void){
         return;
     }
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"Device serial number acknowledged by the external device: %s",reqControllerId);
+    ESP_LOGW(PROCESS_COMMAND_TAG,"Device serial number %s acknowledged by the external device.",reqControllerId);
 
     if (!checkControllerId(reqControllerId)){
         return;
     }
-
-//    outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_success\",\"controller_id\":\"%s\"}",
-//            reqControllerId);
-
-
 
     root = cJSON_CreateObject();
     cJSON_AddItemToObject(root, "status", cJSON_CreateString(OK));
@@ -1892,7 +1887,7 @@ static void CommandExternalDevPairAck(void){
     UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_EXTERNAL_DEVICE);
 
 //    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_ACK);
-    external_pairing_app_send_message(EXT_DEVICE_PAIRING_ACK);
+    external_pairing_app_send_message(EXTERNAL_PAIRING_ACK);
     cJSON_Delete(root);
     free(xbuffer);
 
@@ -1908,9 +1903,9 @@ static void CommandExternalDevPairAck(void){
 static void CommandExternalDevPair(void){
     ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevPair");
     resume_external_pairing_task();
-    g_ExternalDevicePairingStatus |= EXT_DEVICE_CMD_RECEIVE;
+    g_external_pairing_signal_status |= EXTERNAL_PAIRING_CMD_RECEIVE;
 //    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DETECTED);
-    external_pairing_app_send_message(EXT_DEVICE_PAIRING_DETECTED);
+    external_pairing_app_send_message(EXTERNAL_PAIRING_DETECTED);
 }
 
 /*
