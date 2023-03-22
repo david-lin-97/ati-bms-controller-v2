@@ -143,12 +143,18 @@ void external_pairing_app_task(void *pvParameters){
 
                 case EXTERNAL_PAIRING_WAIT_ACK:
                     ESP_LOGW(EXT_PAIRING_TAG,"Waiting for pairing acknowledgment from external device.");
+                    if(esp_timer_is_active(m_external_pairing_timer_Hanlder)){
+                        ESP_ERROR_CHECK(esp_timer_stop(m_external_pairing_timer_Hanlder));
+                    }
                     ESP_ERROR_CHECK(esp_timer_start_once(m_external_pairing_timer_Hanlder, EXTDEVICE_PAIRING_REQ_TIMEOUT));
                     break;
 
                 case EXTERNAL_PAIRING_ACK:
                     ESP_LOGW(EXT_PAIRING_TAG,"Received External Pairing Ack. Sending signal POLL_OUT to next controller.");
-                    ESP_ERROR_CHECK(esp_timer_stop(m_external_pairing_timer_Hanlder));
+
+                    if(esp_timer_is_active(m_external_pairing_timer_Hanlder)){
+                        ESP_ERROR_CHECK(esp_timer_stop(m_external_pairing_timer_Hanlder));
+                    }
                     // Set signal to the next controller. POLL OUT HIGH.
                     POLL_OUT_SIGNAL();
                     ESP_LOGW(EXT_PAIRING_TAG,"External pairing successful.");
