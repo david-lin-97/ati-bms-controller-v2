@@ -340,7 +340,7 @@ void CtrlMngrInit(){
 
     celldata_init();
     PairingInit();
-    ExternalPairingProcessInit();
+    external_pairing_init();
     BpuPairingProcessInit();
 
 }
@@ -756,7 +756,7 @@ void CtrlMngrLoop()
     ProcessCommandConfigure();
 //    CellDataProcessLoop();
 //    PairingProcessOp();
-    ExtDevPairingProcessOp();
+//    ExtDevPairingProcessOp();
     BpuPairingProcessOp();
 }
 

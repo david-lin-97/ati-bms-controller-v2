@@ -18,6 +18,7 @@
 #include <inttypes.h>
 //#include <esp_wifi.h>
 #include <cJSON.h>
+#include <CommonStrings.h>
 #include "esp_ota_ops.h"
 #include "mscanf.h"
 #include "ProcessCommand.h"
@@ -33,12 +34,7 @@
 #define COMMAND_LENGTH                           80
 #define RSP_DELAY                                500
 #define CAL_DELAY                                500
-#define OK                                       "ok"
-#define ERR                                      "err"
-#define INVALID_PARAMETER                        "Invalid Parameter"
-#define MISSING_PARAMETER                        "Missing Parameter"
-#define MISSING_CONTROLLER_ID                    "Missing Controller ID"
-#define TRANSMITRADIOERROR                       "Unable to transmit message to radio"
+
 
 //static QueueHandle_t uart0_queue;
 static const char *PROCESS_COMMAND_TAG = "PROC CMD";
@@ -107,7 +103,7 @@ static void CommandListPeers(void);
 static void CommandAdcSetCurrentSensorType(void);
 static void CommandAdcGetCurrentBaseline(void);
 
-extern uint8_t g_ExternalDevicePairingStatus;
+extern uint8_t g_external_pairing_signal_status;
 
 typedef void (*TCommandHandler)(void);
 typedef struct {
@@ -1867,24 +1863,32 @@ static void CommandExternalDevPairAck(void){
     char *reqControllerId;
     char *xbuffer;
     int outString;
+    cJSON *root;
+    char *out;
 
     if ( !GetArg(&reqControllerId) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. Missing controller id.");
         return;
     }
 
-    ESP_LOGI(PROCESS_COMMAND_TAG,"Device serial number acknowledged by the external device: %s",reqControllerId);
+    ESP_LOGW(PROCESS_COMMAND_TAG,"Device serial number %s acknowledged by the external device.",reqControllerId);
 
     if (!checkControllerId(reqControllerId)){
         return;
     }
 
-    outString = asprintf(&xbuffer,"{\"status\":\"ok\",\"msg\":\"pair_success\",\"controller_id\":\"%s\"}",
-            reqControllerId);
+    root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, "status", cJSON_CreateString(OK));
+    cJSON_AddItemToObject(root, "msg", cJSON_CreateString(PAIR_SUCCESS));
+    cJSON_AddItemToObject(root, "controller_id", cJSON_CreateString(reqControllerId));
+
+    out = cJSON_PrintUnformatted(root);
+    outString = asprintf(&xbuffer,"%s",out);
     UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_EXTERNAL_DEVICE);
 
-    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_ACK);
-
+//    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_ACK);
+    external_pairing_app_send_message(EXTERNAL_PAIRING_ACK);
+    cJSON_Delete(root);
     free(xbuffer);
 
 }
@@ -1897,9 +1901,11 @@ static void CommandExternalDevPairAck(void){
  * Returns      :
  */
 static void CommandExternalDevPair(void){
-    ESP_LOGI(PROCESS_COMMAND_TAG,"CommandExternalDevPair");
-    g_ExternalDevicePairingStatus |= EXT_DEVICE_CMD_RECEIVE;
-    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DETECTED);
+    ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevPair");
+    resume_external_pairing_task();
+    g_external_pairing_signal_status |= EXTERNAL_PAIRING_CMD_RECEIVE;
+//    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DETECTED);
+    external_pairing_app_send_message(EXTERNAL_PAIRING_DETECTED);
 }
 
 /*
