@@ -14,7 +14,7 @@
 #include "ExternalPairingProcess.h"
 
 
-#define EXTDEVICE_PAIRING_REQ_TIMEOUT                      5000000 // microseconds
+#define EXTDEVICE_PAIRING_REQ_TIMEOUT                      10000000 // microseconds
 
 static const char *EXT_PAIRING_TAG = "EXT_PAIRING";
 static external_pairing_app_message_e s_external_pairing_state;
@@ -93,6 +93,7 @@ void external_pairing_app_task(void *pvParameters){
             switch (msg.msgID){
 
                 case EXTERNAL_PAIRING_DISABLE:
+                    ESP_LOGW(EXT_PAIRING_TAG,"Suspending s_external_pairing_task_handler.");
                     g_external_pairing_signal_status = EXTERNAL_PAIRING_SIGNAL_IDLE;
                     vTaskSuspend(s_external_pairing_task_handler);
                     break;
@@ -122,7 +123,6 @@ void external_pairing_app_task(void *pvParameters){
 
                     } else {
                         ESP_LOGE(EXT_PAIRING_TAG, "Pairing of BPU and controller module not successful");
-                        external_pairing_app_send_message(EXTERNAL_PAIRING_DISABLE);
                     }
                     break;
 
@@ -156,7 +156,7 @@ void external_pairing_app_task(void *pvParameters){
                     break;
 
                 default:
-                    ESP_LOGW(EXT_PAIRING_TAG,"Pairing for this controller id is completed.%s",CtrlMngrGetDeviceSrn());
+                    ESP_LOGW(EXT_PAIRING_TAG,"Invalid external pairing message.");
                     external_pairing_app_send_message(EXTERNAL_PAIRING_DISABLE);
                     break;
             }
