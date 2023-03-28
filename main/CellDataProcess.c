@@ -104,6 +104,7 @@ static void celldata_app_task()
             {
                 case GETCELLDATA_SUSPENDED:
                     ESP_LOGW(CELLDATA_TAG, "Suspend acquiring of cell data. ");
+                    vTaskSuspend(m_celldata_task_handler);
                     g_celldata_id_Cntr = 1;
                     if (esp_timer_is_active(m_celldata_timer_hanlder)){
                         ESP_ERROR_CHECK(esp_timer_stop(m_celldata_timer_hanlder));
@@ -222,6 +223,15 @@ BaseType_t celldata_app_send_message(cellData_app_message_e msgID)
     msg.msgID = msgID;
     m_celldata_status = msg.msgID;
     return xQueueSend(m_celldata_app_queue_handle, &msg, portMAX_DELAY);
+}
+
+void resume_get_cell_data_task(){
+    ESP_LOGI(CELLDATA_TAG, "Resume get cell data.");
+    if (eTaskGetState(m_celldata_task_handler) == eSuspended ){
+        vTaskResume(m_celldata_task_handler);
+        ESP_LOGW(CELLDATA_TAG, "Resume m_celldata_task_handler.");
+        celldata_app_send_message(GETCELLDATA_UPD);
+    }
 }
 
 

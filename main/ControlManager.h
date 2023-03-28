@@ -84,6 +84,17 @@ typedef struct{
         uint8_t control_sleep_status;
 }ControlStatus_t;
 
+typedef struct{
+        bool is_cell_voltage_update;
+        bool is_cell_balance_threshold_update;
+        bool is_cell_resistance_update;
+        bool is_cell_voltage_hysteresis_update;
+        bool is_ntc_resistance_update;
+        bool is_ntc_resistance_hysteresis_update;
+        bool is_shunt_ntc_update;
+        bool is_sleep_voltage_threshold_update;
+}updateStatusConfig_t;
+
 
 
 void CtrlMngrInit();
@@ -120,5 +131,7 @@ void CtrlMngrAnalysedCellMod();
 ControllerDeviceInfo_t *CtrlMngrControlInfo();
 void CtrlMngrLedStatusUpdate();
 void CtrlMngrRestartController();
+
+updateStatusConfig_t *get_config_status_update();
 
 #endif /* MAIN_CONTROLMANAGER_H_ */
