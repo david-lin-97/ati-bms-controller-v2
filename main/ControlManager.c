@@ -19,11 +19,8 @@
 #include <Wifi.h>
 #include "esp_ota_ops.h"
 
-
 #define WAKEUPTIMERINSEC            10
 #define WAKEUPTIMER                 WAKEUPTIMERINSEC*1000000 //microseconds
-
-
 
 static ControlStatus_t m_ControlStatus;
 static ControllerDeviceInfo_t m_device;
@@ -32,6 +29,7 @@ static CellConfigParam_t m_configParam;
 static uint8_t m_deviceSerialNumFlag;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
+
 
 
 updateStatusConfig_t m_config_status = {
@@ -46,6 +44,7 @@ updateStatusConfig_t m_config_status = {
 };
 
 uint8_t g_GreenLedStatus;
+
 extern bool g_HwConfigChangeFromPrevious;
 
 /*
@@ -760,22 +759,6 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
  */
 ControllerDeviceInfo_t *CtrlMngrControlInfo(){
     return &m_device;
-}
-
-
-void CtrlMngrLedStatusUpdate()
-{
-    switch (g_GreenLedStatus){
-
-    case GREEN_LED_STATUS_ON :
-        TURN_STATUS_LED_ON();
-        break;
-    case GREEN_LED_STATUS_WIFI:
-        flashingStatusLed(2,100);
-        break;
-    default:
-        break;
-    }
 }
 
 void CtrlMngrRestartController()

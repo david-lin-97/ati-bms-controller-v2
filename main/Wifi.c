@@ -22,6 +22,7 @@
 #include "ControlManager.h"
 #include "Flash.h"
 #include "net_logging.h"
+#include "LedStatusUpdate.h"
 
 //#define STATIC_IP_ADDR                "192.168.0.174"
 //#define STATIC_NETMASK_ADDR           "255.255.255.0"
@@ -65,7 +66,7 @@ static QueueHandle_t mWifiAppQueueHandle;
 esp_netif_t* gEspNetIfSta = NULL;
 esp_netif_t* mEspNetIfAp  = NULL;
 
-extern uint8_t g_GreenLedStatus;
+extern uint8_t g_status_led;
 
 
 static esp_err_t set_dns_server(esp_netif_t *netif, uint32_t addr, esp_netif_dns_type_t type)
@@ -387,7 +388,7 @@ static void wifi_app_task(void *pvParameters)
                     xEventGroupSetBits(mWifiAppEventGroup, WIFI_APP_STA_CONNECTED_GOT_IP_BIT);
                     http_server_monitor_send_message(HTTP_MSG_WIFI_CONNECT_SUCCESS);
 
-                    g_GreenLedStatus |= GREEN_LED_STATUS_WIFI;
+                    g_status_led |= STATUS_LED_WIFI;
 
                     #if CONFIG_ENABLE_NET_LOGGING
                     enable_net_logging();
@@ -421,7 +422,7 @@ static void wifi_app_task(void *pvParameters)
                         mRetryNumber = MAX_CONNECTION_RETRIES;
                         ESP_ERROR_CHECK(esp_wifi_disconnect());
                         app_nvs_clear_sta_creds();
-                        g_GreenLedStatus ^= GREEN_LED_STATUS_WIFI;
+                        g_status_led ^= STATUS_LED_WIFI;
                     }
 
                     break;
