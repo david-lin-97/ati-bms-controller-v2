@@ -26,6 +26,7 @@
 #include "Adc.h"
 #include "Flash.h"
 #include "ExternalPairingProcess.h"
+#include "LedStatusUpdate.h"
 
 #define NTC_B_CONSTANT                           3380
 #define CELLID_ZERO                              0
@@ -45,7 +46,6 @@ static char mCommandLineCell[COMMAND_LENGTH+1];
 static unsigned mCommandLineCellIndex;
 static char *mParsePointer;
 //static uint8_t mCommandTableIndex;
-static uint8_t mRequestedCellId;
 static char *mRadioFirmware;
 static char *mCellFirmware;
 extern uint8_t g_celldata_id_Cntr;
@@ -55,6 +55,9 @@ bool g_HwConfigChangeFromPrevious;
 
 //static bool mStartConfigureCellsFlag;
 static uint8_t mConfigurationFlag;
+
+extern uint16_t g_status_led_idt_cntr;
+extern uint8_t g_status_led;
 
 static void CommandHelp(void);
 static void CommandReset(void);
@@ -1064,6 +1067,14 @@ static void CommandChannel(void)
     free(xbuffer);
 }
 
+/*
+* Function     : CommandIdentifyFlash
+* Description  : To identify the controller module or the cell module by flashing an led.
+* Parameters   : Controller Id
+*                param[0]: Cell id or 0 for identifying controller module
+*                param[1]: Flashing counter.
+* Returns      :
+*/
 static void CommandIdentifyFlash(void)
 {
     int param[2];
@@ -1087,14 +1098,19 @@ static void CommandIdentifyFlash(void)
         return;
     }
 
-    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "idt %d %d", param[0], param[1]);
+    if (param[0] != 0){
 
-    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+        memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+        snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "idt %d %d", param[0], param[1]);
+        UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
 
-    char *msg = "Identify led command.";
-    updateToJsonFormat(true,msg);
+        char *msg = "Identify led command.";
+        updateToJsonFormat(true,msg);
 
+    } else {
+        g_status_led_idt_cntr = param[1];
+        g_status_led |= STATUS_LED_IDT;
+    }
 }
 
 /*

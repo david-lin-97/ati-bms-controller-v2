@@ -14,6 +14,7 @@
 #include "Adc.h"
 #include "Wifi.h"
 #include "esp_ota_ops.h"
+#include "LedStatusUpdate.h"
 
 
 static void uart_cell_task(void *arg)
@@ -58,7 +59,7 @@ static void adc_task(void *arg)
     {
         AdcMeasureCurrentLow();
         AdcMeasureCurrentHigh();
-        CtrlMngrLedStatusUpdate();
+        status_led_update();
         vTaskDelay(20/portTICK_PERIOD_MS);
     }
 }
@@ -87,7 +88,7 @@ void app_main(void)
     xTaskCreate(uart_radio_task, "uart_radio", 1024*4, NULL, 4, NULL);
     xTaskCreate(uart_external_task, "uart_bpu", 1024*4, NULL, 1, NULL);
     xTaskCreate(control_task, "control_manager", 1024*4, NULL, 3, NULL);
-    xTaskCreate(adc_task, "adc", 1024*2, NULL, 6, NULL);
+    xTaskCreate(adc_task, "adc", 1024*4, NULL, 6, NULL);
     xTaskCreate(gpio_ir_task, "gpio_interrupt", 1024*2, NULL, 5, NULL);
 
     InstallIsrService();
