@@ -418,7 +418,7 @@ void SendCellToSleep(uint8_t cellid, bool sleepStatus)
 
     cellData = CtrlMngrGetCellData2(cellid);
 
-    ESP_LOGW(PROCESS_COMMAND_TAG, "send sleep cmd to cell id: %d", cellid);
+    ESP_LOGI(PROCESS_COMMAND_TAG, "send sleep cmd to cell id: %d", cellid);
     UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
 
     cellData->cellSleepStatus = true;
@@ -1291,7 +1291,7 @@ static void CommandUpdResponse(void){
 
     if ( cellData->cellSleepRequest == true )
     {
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Cell id %d requesting to go to sleep",cellData->cellid);
+        ESP_LOGI(PROCESS_COMMAND_TAG,"Cell id %d requesting to go to sleep",cellData->cellid);
         SendCellToSleep(cellData->cellid, cellData->cellSleepRequest);
     }
 
