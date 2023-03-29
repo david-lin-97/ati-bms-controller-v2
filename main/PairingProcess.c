@@ -121,9 +121,10 @@ static void pairing_app_task(void *pvParameters){
 
             case PAIRING_COMPLETED:
 
+                ESP_LOGW( PAIRING_PROCESS_TAG, "Disabling pairing and start get cell data" );
                 CtrlMngrSetNumberCellsPaired(mCellPairingReqCntr);
                 pairing_app_send_message(PAIRING_DISABLE);
-                celldata_app_send_message(GETCELLDATA_UPD); // Start the process of sending upd commands to each cell modules
+                resume_get_cell_data_task();// Start the process of sending upd commands to each cell modules
                 break;
             default:
                 pairing_app_send_message(PAIRING_DISABLE);

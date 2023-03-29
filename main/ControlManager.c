@@ -30,6 +30,20 @@ static uint8_t m_deviceSerialNumFlag;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
 
+static updateStatusConfig_t m_config_status;
+
+//m_config_status = {
+//  .is_cell_voltage_update = false,
+//  .is_cell_balance_threshold_update = false,
+//  .is_cell_resistance_update = false,
+//  .is_cell_voltage_hysteresis_update = false,
+//  .is_ntc_resistance_update = false,
+//  .is_ntc_resistance_hysteresis_update = false,
+//  .is_shunt_ntc_update = false,
+//  .is_sleep_voltage_threshold_update = false
+//};
+
+uint8_t g_GreenLedStatus;
 
 extern bool g_HwConfigChangeFromPrevious;
 
@@ -443,6 +457,7 @@ uint8_t CtrlMngrGetNumberCellsPaired(){
 bool CtrlMngrUpdateConfigParam (int type, int *value)
 {
     bool ret = true;
+    ESP_LOGW(CONTROL_MANAGER_TAG,"CtrlMngrUpdateConfigParam with config type: %d, value[0]: %d, value[1]: %d",type, value[0],value[1]);
 
     switch(type)
     {
@@ -453,12 +468,15 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 
             m_configParam.maxCellVoltage = value[0];
             m_configParam.minCellVoltage = value[1];
+            m_config_status.is_cell_voltage_update = true;
 
             if (FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.maxCellVoltage)){
                 ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.minCellVoltage);
             } else {
                 ret = false;
             }
+        }else{
+            m_config_status.is_cell_voltage_update = false;
         }
 
         break;
@@ -469,12 +487,15 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 
             m_configParam.maxCellBalanceThreshold = value[0];
             m_configParam.minCellBalanceThreshold = value[1];
+            m_config_status.is_cell_balance_threshold_update = true;
 
             if (FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.maxCellBalanceThreshold)){
                 ret =FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.minCellBalanceThreshold);
             } else {
                 ret = false;
             }
+        }else{
+            m_config_status.is_cell_balance_threshold_update = false;
         }
         break;
     }
@@ -484,13 +505,17 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 
             m_configParam.maxNtcRes = value[0];
             m_configParam.minNtcRes = value[1];
+            m_config_status.is_ntc_resistance_update = true;
 
             if (FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.maxNtcRes)){
                 ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.minNtcRes);
             } else {
                 ret = false;
             }
+        }else{
+            m_config_status.is_ntc_resistance_update = false;
         }
+
         break;
     }
     case BMS_CELL_CFG_SHNT_RTC:
@@ -499,12 +524,15 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 
             m_configParam.maxShuntNtc = value[0];
             m_configParam.minShuntNtc = value[1];
+            m_config_status.is_shunt_ntc_update = true;
 
             if (FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX],m_configParam.maxShuntNtc)){
                 ret = FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MIN],m_configParam.minShuntNtc);
             } else {
                 ret = false;
             }
+        }else{
+            m_config_status.is_shunt_ntc_update = false;
         }
 
         break;
@@ -513,15 +541,23 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     {
         if (m_configParam.maxCellRes != value[0]){
             m_configParam.maxCellRes = value[0];
+            m_config_status.is_cell_resistance_update = true;
+
             ret = FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.maxCellRes);
+        }else{
+            m_config_status.is_cell_resistance_update = false;
         }
         break;
     }
     case BMS_CELL_CFG_VOLT_HYST:
     {
         if (m_configParam.cellVoltHyst != value[0]){
+
             m_configParam.cellVoltHyst = value[0];
+            m_config_status.is_cell_voltage_hysteresis_update = true;
             ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST],m_configParam.cellVoltHyst);
+        }else{
+            m_config_status.is_cell_voltage_hysteresis_update = false;
         }
         break;
     }
@@ -529,15 +565,25 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     {
         if (m_configParam.NtcResHyst != value[0]){
             m_configParam.NtcResHyst = value[0];
+            m_config_status.is_ntc_resistance_hysteresis_update = true;
+
             ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.NtcResHyst) ? true : false;
+        }else{
+            m_config_status.is_ntc_resistance_hysteresis_update = false;
         }
         break;
     }
     case BMS_CELL_CFG_LOW_BATT:
     {
         if (m_configParam.sleepVoltageThreshold != value[0]){
+
             m_configParam.sleepVoltageThreshold = value[0];
+            m_config_status.is_sleep_voltage_threshold_update = true;
             ret = FlashWrite(m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH],m_configParam.sleepVoltageThreshold) ? true : false;
+            ESP_LOGW(CONTROL_MANAGER_TAG, "is_sleep_voltage_threshold_update, %d ", m_config_status.is_sleep_voltage_threshold_update);
+        }else{
+            m_config_status.is_sleep_voltage_threshold_update = false;
+            ESP_LOGW(CONTROL_MANAGER_TAG, "is_sleep_voltage_threshold_update, %d ", m_config_status.is_sleep_voltage_threshold_update);
         }
         break;
     }
@@ -562,13 +608,10 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
         if ( value[0] == POWER_SUPPLY_BATTERY || value[0] == POWER_SUPPLY_EXTERNAL || value[0] == POWER_SUPPLY_BPU) {
             if(m_device.powerSupply != value[0]){
                 m_device.powerSupply = value[0];
-                ret = FlashWrite(m_NVM_KeyString[NVM_POWERSUPPLY], m_device.powerSupply) ? true : false;
-            }
-
+                ret = FlashWrite(m_NVM_KeyString[NVM_POWERSUPPLY], m_device.powerSupply) ? true : false;            }
         }else{
             ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for power supply config, %d ",value[0] );
             ret = false;
-
         }
         break;
     }
@@ -729,6 +772,10 @@ void CtrlMngrRestartController()
         vTaskDelay(1000/portTICK_PERIOD_MS);
     }
     esp_restart();
+}
+
+updateStatusConfig_t *get_config_status_update(){
+    return &m_config_status;
 }
 
 
