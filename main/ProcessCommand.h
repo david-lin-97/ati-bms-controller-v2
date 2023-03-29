@@ -36,4 +36,6 @@ void CommandRadioConfigAdr(void);
 void SendCellToSleep(uint8_t cellid, bool sleepStatus);
 void ProcessCommandConfigure();
 
+void external_device_command_time_out_callback(void *arg);
+
 #endif /* MAIN_PROCESSCOMMAND_H_ */
