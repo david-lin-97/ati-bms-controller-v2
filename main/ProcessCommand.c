@@ -35,7 +35,8 @@
 #define COMMAND_LENGTH                           80
 #define RSP_DELAY                                500
 #define CAL_DELAY                                500
-
+#define MICROSECOND                              1000000
+#define EXTERNAL_CMD_TIMEOUT                     (300*MICROSECOND)
 
 //static QueueHandle_t uart0_queue;
 static const char *PROCESS_COMMAND_TAG = "PROC CMD";
@@ -58,6 +59,17 @@ static uint8_t mConfigurationFlag;
 
 extern uint16_t g_status_led_idt_cntr;
 extern uint8_t g_status_led;
+esp_timer_handle_t s_external_device_command_time_out_hanlder=NULL;
+
+/**
+ * ESP32 timer configuration passed to esp_timer_create.
+ */
+const esp_timer_create_args_t external_device_command_time_out_args = {
+        .callback = &external_device_command_time_out_callback,
+        .arg = NULL,
+        .dispatch_method = ESP_TIMER_TASK,
+        .name = "cmdTimeOut"
+};
 
 static void CommandHelp(void);
 static void CommandReset(void);
@@ -1858,7 +1870,12 @@ static void CommandExternalDevUpdateShunt(void){
     }
 
     ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevUpdateShunt");
-
+    if (esp_timer_is_active(s_external_device_command_time_out_hanlder)){
+        ESP_ERROR_CHECK(esp_timer_stop(s_external_device_command_time_out_hanlder));
+        ESP_ERROR_CHECK(esp_timer_start_once(s_external_device_command_time_out_hanlder, EXTERNAL_CMD_TIMEOUT));
+    }else{
+        ESP_ERROR_CHECK(esp_timer_start_once(s_external_device_command_time_out_hanlder, EXTERNAL_CMD_TIMEOUT));
+    }
 
     for (int cellId = 1; cellId <= CtrlMngrGetNumberCellsPaired(); cellId++){
         cellData = CtrlMngrGetCellData2(cellId);
@@ -2585,6 +2602,10 @@ void ProcessCommandInit(){
 	mParsePointer = NULL;
 	mConfigurationFlag = CONFIG_NO_UPDATES;
 	g_HwConfigChangeFromPrevious = false;
+
+	ESP_ERROR_CHECK(esp_timer_create(&external_device_command_time_out_args, &s_external_device_command_time_out_hanlder));
+	ESP_ERROR_CHECK(esp_timer_start_once(s_external_device_command_time_out_hanlder, EXTERNAL_CMD_TIMEOUT));
+
 }
 
 
@@ -2686,4 +2707,21 @@ void ProcessCommandConfigure(){
         mConfigurationFlag = CONFIG_NO_UPDATES;
 
     }
+}
+/*
+ * Time out call back when no xus command received from the externa device.
+ */
+void external_device_command_time_out_callback(void *arg)
+{
+    // Ensure that shunting will be off when no xus command is received from the external device.
+    ESP_LOGW(PROCESS_COMMAND_TAG,"external_device_command_time_out_callback");
+
+    CellData_t *cell_data;
+    for (int id = 1; id <= CtrlMngrGetNumberCellsPaired(); id++){
+        cell_data = CtrlMngrGetCellData2(id);
+        cell_data->controlShunt = false;
+    }
+
+    ESP_ERROR_CHECK(esp_timer_start_once(s_external_device_command_time_out_hanlder, EXTERNAL_CMD_TIMEOUT));
+
 }
