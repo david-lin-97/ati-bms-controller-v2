@@ -10,8 +10,8 @@
 
 #define EXTERNAL_PAIRING_SIGNAL_IDLE          0x00
 #define EXTERNAL_PAIRING_SIGNAL_DETECTED      0x01
-#define EXTERNAL_PAIRING_CMD_RECEIVE          0x10
-#define EXTERNAL_PAIRING_START                0x11 // When EXTERNAL_PAIRING_SIGNAL_DETECTED and EXTERNAL_PAIRING_CMD_RECEIVE were received.
+#define EXTERNAL_PAIRING_CMD_RECEIVE          0x02
+#define EXTERNAL_PAIRING_START                0x03 // When EXTERNAL_PAIRING_SIGNAL_DETECTED and EXTERNAL_PAIRING_CMD_RECEIVE were received.
 
 typedef enum external_pairing_app_message
 {

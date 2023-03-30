@@ -18,7 +18,7 @@
 
 static const char *EXT_PAIRING_TAG = "EXT_PAIRING";
 static external_pairing_app_message_e s_external_pairing_state;
-uint8_t g_external_pairing_signal_status = 0;
+uint8_t g_external_pairing_signal_status;
 
 // Queue handle used to manipulate the main queue of events
 static QueueHandle_t s_external_pairing_app_queue_handler=NULL;
@@ -93,29 +93,29 @@ void external_pairing_app_task(void *pvParameters){
             switch (msg.msgID){
 
                 case EXTERNAL_PAIRING_DISABLE:
-                    ESP_LOGW(EXT_PAIRING_TAG,"Suspending s_external_pairing_task_handler.");
-                    g_external_pairing_signal_status = EXTERNAL_PAIRING_SIGNAL_IDLE;
+                    g_external_pairing_signal_status &= EXTERNAL_PAIRING_SIGNAL_IDLE;
+                    ESP_LOGW(EXT_PAIRING_TAG,"Suspending s_external_pairing_task_handler. g_external_pairing_signal_status = %d",g_external_pairing_signal_status);
                     vTaskSuspend(s_external_pairing_task_handler);
                     break;
 
                 case EXTERNAL_PAIRING_DETECTED:
 
-                    if (g_external_pairing_signal_status == EXTERNAL_PAIRING_START){
+                    if ((g_external_pairing_signal_status & EXTERNAL_PAIRING_START) == EXTERNAL_PAIRING_START){
                         // Needs to received both the command and the poll in signal before it actually start external pairing.
                         external_pairing_app_send_message(EXTERNAL_PAIRING_STARTED);
 
-                    } else if ( g_external_pairing_signal_status == EXTERNAL_PAIRING_CMD_RECEIVE ){
+                    } else if ((g_external_pairing_signal_status & EXTERNAL_PAIRING_CMD_RECEIVE) == EXTERNAL_PAIRING_CMD_RECEIVE ){
 
-                        ESP_LOGW(EXT_PAIRING_TAG,"External command received. Waiting for POLL IN SIGNAL");
+                        ESP_LOGW(EXT_PAIRING_TAG,"External command received. Waiting for POLL IN SIGNAL. g_external_pairing_signal_status = %d",g_external_pairing_signal_status);
                         if(esp_timer_is_active(m_external_pairing_timer_Hanlder)){
                             ESP_ERROR_CHECK(esp_timer_stop(m_external_pairing_timer_Hanlder));
                         }
 
                         external_pairing_app_send_message(EXTERNAL_PAIRING_WAITING_POLL_IN);
 
-                    } else if ( g_external_pairing_signal_status == EXTERNAL_PAIRING_SIGNAL_DETECTED ){
+                    } else if ((g_external_pairing_signal_status & EXTERNAL_PAIRING_SIGNAL_DETECTED) == EXTERNAL_PAIRING_SIGNAL_DETECTED ){
 
-                        ESP_LOGW(EXT_PAIRING_TAG,"POLL-IN SIGNAL received. Wait for external command");
+                        ESP_LOGW(EXT_PAIRING_TAG,"POLL-IN SIGNAL received. Wait for external command. g_external_pairing_signal_status = %d",g_external_pairing_signal_status);
                         if(esp_timer_is_active(m_external_pairing_timer_Hanlder)){
                             ESP_ERROR_CHECK(esp_timer_stop(m_external_pairing_timer_Hanlder));
                         }
@@ -135,7 +135,8 @@ void external_pairing_app_task(void *pvParameters){
                     break;
 
                 case EXTERNAL_PAIRING_STARTED:
-                    ESP_LOGW(EXT_PAIRING_TAG,"External pairing started. Requesting pairing to external device.");
+                    g_external_pairing_signal_status &= EXTERNAL_PAIRING_SIGNAL_IDLE;
+                    ESP_LOGW(EXT_PAIRING_TAG,"External pairing started. Requesting pairing to external device. g_external_pairing_signal_status = %d",g_external_pairing_signal_status);
                     // Send Pairing request to External Device.
                     external_paring_req();
                     external_pairing_app_send_message(EXTERNAL_PAIRING_WAIT_ACK);
@@ -178,7 +179,8 @@ void external_pairing_app_task(void *pvParameters){
  */
 void extenal_pairing_req_time_out_callback(void *arg)
 {
-    ESP_LOGW(EXT_PAIRING_TAG,"External pairing time out.");
+    g_external_pairing_signal_status &= EXTERNAL_PAIRING_SIGNAL_IDLE;
+    ESP_LOGW(EXT_PAIRING_TAG,"External pairing time out. g_external_pairing_signal_status = %d",g_external_pairing_signal_status);
     external_pairing_app_send_message(EXTERNAL_PAIRING_DISABLE);
 }
 
