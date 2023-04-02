@@ -60,6 +60,7 @@ static uint8_t mConfigurationFlag;
 extern uint16_t g_status_led_idt_cntr;
 extern uint8_t g_status_led;
 esp_timer_handle_t s_external_device_command_time_out_hanlder=NULL;
+char *m_CommandResult;
 
 /**
  * ESP32 timer configuration passed to esp_timer_create.
@@ -1822,7 +1823,6 @@ static void CommandExternalDevReqData(void)
 
     out = cJSON_PrintUnformatted(root);
     outString = asprintf(&xbuffer,"%s\r\n",out);
-    m_CommandResult = xbuffer;
 
     if (outString == -1) {
         ESP_LOGE(PROCESS_COMMAND_TAG,"Invalid data. Not allowed to be sent out in the UART TX.");
@@ -1831,13 +1831,14 @@ static void CommandExternalDevReqData(void)
             ESP_LOGW(PROCESS_COMMAND_TAG,"Transmitting cell data back to external device");
             UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL_DEVICE);
             ESP_LOGW(PROCESS_COMMAND_TAG,"Transmission complete.");
+        }else if (requestingProcess() == PROCESSTYPE_HTTPD){
+            m_CommandResult = xbuffer;
         }
     }
 
     cJSON_Delete(root);
     free(out);
     free(xbuffer);
-
 }
 
 /*

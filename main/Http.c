@@ -96,6 +96,7 @@ extern const uint8_t app_js_end[]                   asm("_binary_app_js_end");
 //extern const uint8_t favicon_ico_start[]            asm("_binary_favicon_ico_start");
 //extern const uint8_t favicon_ico_end[]              asm("_binary_favicon_ico_end");
 
+extern char *m_CommandResult;
 
 static char *getSerialType(){
     if (CtrlMngrControlInfo()->serialType){
