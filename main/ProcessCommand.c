@@ -355,7 +355,7 @@ static bool checkControllerId(char* reqId){
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Failed incorrect Serial number. Expected is: %s. Received is %s", controllerId, reqId);
         asprintf(&xbuffer,"Failed incorrect Serial numbers. Expected is: %s. Received is %s", controllerId, reqId);
-        m_CommandResult = updateToJsonFormat(false, xbuffer);
+//        m_CommandResult = updateToJsonFormat(false, xbuffer);
         free(xbuffer);
         return false;
     }
@@ -1304,7 +1304,7 @@ static void CommandUpdResponse(void){
     // Check that the received data is from the correct requested cell id.
     if ( param[0] != g_celldata_id_Cntr ){
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id. Expected cell id: %d, Actual cell id: %d",g_celldata_id_Cntr, param[0]);
-        vTaskDelay(500/portTICK_PERIOD_MS);
+//        vTaskDelay(500/portTICK_PERIOD_MS);
         return;
     }
 
@@ -1363,10 +1363,10 @@ static void CommandUpdResponse(void){
     // But if state is suspended, don't set back to GETCELLDATA_RECEIVED
     if (get_cellData_status() == GETCELLDATA_WAITING_REQUEST){
         celldata_app_send_message(GETCELLDATA_RECEIVED);
-        ESP_LOGD(PROCESS_COMMAND_TAG, "cellData_app_send_message, GETCELLDATA_RECEIVED");
+//        ESP_LOGD(PROCESS_COMMAND_TAG, "cellData_app_send_message, GETCELLDATA_RECEIVED");
 
     } else {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Get cell data is suspended.");
+//        ESP_LOGW(PROCESS_COMMAND_TAG, "Get cell data is suspended.");
     }
 
 }
@@ -1837,6 +1837,9 @@ static void CommandExternalDevReqData(void)
     out = cJSON_PrintUnformatted(root);
     outString = asprintf(&xbuffer,"%s\r\n",out);
 
+    ESP_LOGW(PROCESS_COMMAND_TAG,"outString: %d",outString);
+//    ESP_LOGW(PROCESS_COMMAND_TAG,"xbuffer: %s",xbuffer);
+
     if (outString == -1) {
         ESP_LOGE(PROCESS_COMMAND_TAG,"Invalid data. Not allowed to be sent out in the UART TX.");
     } else {
@@ -1919,6 +1922,9 @@ static void CommandExternalDevUpdateShunt(void){
     if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
       UartTransmitMessage((uint8_t*)message, strlen(message), UART_NUM_EXTERNAL_DEVICE);
     }
+    if (s_converted_json_result != NULL){
+        free(s_converted_json_result);
+    }
 }
 
 /*
@@ -1936,7 +1942,7 @@ static void CommandExternalDevPairAck(void){
     char *out;
 
     if ( !GetArg(&reqControllerId) ) {
-        ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevReqData. Missing controller id.");
+        ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevPairAck. Missing controller id.");
         return;
     }
 
@@ -2420,8 +2426,8 @@ static void CommandUnknown(void)
 static void CommandNull(char *str)
 {
     ESP_LOGW(PROCESS_COMMAND_TAG, "Received invalid command  -> %s", str);
-    asprintf(&s_converted_json_result,"Unknown command");
-    m_CommandResult = s_converted_json_result;
+//    asprintf(&s_converted_json_result,"Unknown command");
+//    m_CommandResult = s_converted_json_result;
     return;
 }
 
