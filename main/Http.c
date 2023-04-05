@@ -96,7 +96,7 @@ extern const uint8_t app_js_end[]                   asm("_binary_app_js_end");
 //extern const uint8_t favicon_ico_start[]            asm("_binary_favicon_ico_start");
 //extern const uint8_t favicon_ico_end[]              asm("_binary_favicon_ico_end");
 
-extern char *m_CommandResult;
+extern char *g_http_command_result;
 
 static char *getSerialType(){
     if (CtrlMngrControlInfo()->serialType){
@@ -349,8 +349,8 @@ static esp_err_t post_handler(httpd_req_t *req)
                 ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
                 ESP_LOGD(HTTP_TAG, "count = %d", count);
                 ProcessCommandLine(commandLine);
-                ESP_LOGD(HTTP_TAG, "Command Result = %s", m_CommandResult);
-                httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));
+                ESP_LOGD(HTTP_TAG, "Command Result = %s", g_http_command_result);
+                httpd_resp_send(req, g_http_command_result, strlen(g_http_command_result));
             }
             free(querybuf);
         }
@@ -416,8 +416,8 @@ static esp_err_t get_cell_handler(httpd_req_t *req)
                     snprintf(commandLine, CELLBUFFERTRANSMITSIZE, "%s %s\r\n", command, cellId);
                     ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
                     ProcessCommandLine(commandLine);
-                    ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
-                    httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));
+                    ESP_LOGW(HTTP_TAG, "Command Result = %s", g_http_command_result);
+                    httpd_resp_send(req, g_http_command_result, strlen(g_http_command_result));
                 } else {
                     //ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
                     httpd_resp_send(req, "No cell id provided", 21);
