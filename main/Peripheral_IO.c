@@ -40,6 +40,7 @@ esp_timer_handle_t mWifiResetHanlder;
 static void checkPowerDownDetection(){
     if (IS_DOWN_PORT_DETECTED()){
         ESP_LOGW(GPIO_TAG,"Down port detected. Enabling EN_PWR_DWN_PORT and Disabling AUTO_TERN");
+        vTaskDelay(500/portTICK_PERIOD_MS);
         PWR_DWN_PORT_ENABLE();
         AUTO_TERN_DISABLE();
     } else {
@@ -68,7 +69,6 @@ void CheckForGpioInterrupts(){
                     ESP_LOGW(GPIO_TAG,"Interrupt POLL IN Detected. Start Pairing...");
                     g_external_pairing_signal_status |= EXTERNAL_PAIRING_SIGNAL_DETECTED;
                     resume_external_pairing_task();
-//                    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_DETECTED);
                     external_pairing_app_send_message(EXTERNAL_PAIRING_DETECTED);
                 }
                 break;
