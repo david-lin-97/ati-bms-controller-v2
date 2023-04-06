@@ -61,7 +61,7 @@ const int WIFI_APP_STA_CONNECTED_GOT_IP_BIT                 = BIT3;
 
 // Queue handle used to manipulate the main queue of events
 static QueueHandle_t mWifiAppQueueHandle;
-
+bool g_ip_event_ap_sta_ip_assigned;
 // netif objects for the station and access point
 esp_netif_t* gEspNetIfSta = NULL;
 esp_netif_t* mEspNetIfAp  = NULL;
@@ -218,6 +218,8 @@ static void wifi_app_event_handler(void *arg, esp_event_base_t event_base, int32
 
             case IP_EVENT_AP_STAIPASSIGNED:
                 ESP_LOGW(TAG, "IP_EVENT_AP_STAIPASSIGNED");
+                // Receiving the AP STA IP ASSIGNED which is 192.168.0.1
+                g_ip_event_ap_sta_ip_assigned = true;
                 break;
             default:
                 ESP_LOGW(TAG, "Event ID: %d", event_id);
@@ -341,7 +343,7 @@ static void wifi_app_task(void *pvParameters)
             {
 
             case WIFI_APP_MSG_LOAD_SAVED_CREDENTIALS:
-                    ESP_LOGI(TAG, "WIFI_APP_MSG_LOAD_SAVED_CREDENTIALS");
+                    ESP_LOGW(TAG, "WIFI_APP_MSG_LOAD_SAVED_CREDENTIALS");
 
                     if (app_nvs_load_sta_creds())
                     {
@@ -428,24 +430,24 @@ static void wifi_app_task(void *pvParameters)
                     break;
 
                 case WIFI_APP_MSG_STA_DISCONNECTED:
-                    ESP_LOGI(TAG, "WIFI_APP_MSG_STA_DISCONNECTED");
+                    ESP_LOGW(TAG, "WIFI_APP_MSG_STA_DISCONNECTED");
 
                     eventBits = xEventGroupGetBits(mWifiAppEventGroup);
                     if (eventBits & WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT)
                     {
-                        ESP_LOGI(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: ATTEMPT USING SAVED CREDENTIALS");
+                        ESP_LOGW(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: ATTEMPT USING SAVED CREDENTIALS");
                         xEventGroupClearBits(mWifiAppEventGroup, WIFI_APP_CONNECTING_USING_SAVED_CREDS_BIT);
                         app_nvs_clear_sta_creds();
                     }
                     else if (eventBits & WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT)
                     {
-                        ESP_LOGI(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: ATTEMPT FROM THE HTTP SERVER");
+                        ESP_LOGW(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: ATTEMPT FROM THE HTTP SERVER");
                         xEventGroupClearBits(mWifiAppEventGroup, WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT);
                         http_server_monitor_send_message(HTTP_MSG_WIFI_CONNECT_FAIL);
                     }
                     else if (eventBits & WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT)
                     {
-                        ESP_LOGI(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: USER REQUESTED DISCONNECTION");
+                        ESP_LOGW(TAG, "WIFI_APP_MSG_STA_DISCONNECTED: USER REQUESTED DISCONNECTION");
                         xEventGroupClearBits(mWifiAppEventGroup, WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT);
                         http_server_monitor_send_message(HTTP_MSG_WIFI_USER_DISCONNECT);
                     }
@@ -473,6 +475,8 @@ static void wifi_app_task(void *pvParameters)
                         ESP_LOGW(TAG, "Disable Access point and retain STA.");
                         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
                         wifi_app_connect_sta();
+                    }else{
+                        ESP_LOGW(TAG,"WIFI AP already disabled");
                     }
 
                     break;
@@ -558,6 +562,8 @@ void wifi_app_start(void)
 
     // Create Wifi application event group
     mWifiAppEventGroup = xEventGroupCreate();
+
+    g_ip_event_ap_sta_ip_assigned = false;
 
     // Start the WiFi application task
     xTaskCreatePinnedToCore(&wifi_app_task, "wifi_app_task", WIFI_APP_TASK_STACK_SIZE, NULL, WIFI_APP_TASK_PRIORITY, NULL, WIFI_APP_TASK_CORE_ID);
