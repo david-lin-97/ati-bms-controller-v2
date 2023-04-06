@@ -65,6 +65,7 @@ static QueueHandle_t mHttpServerMonitorQueueHandle;
 // HTTP server monitor task handle
 static TaskHandle_t mTaskHttpServerMonitor = NULL;
 
+extern bool g_ip_event_ap_sta_ip_assigned;
 /**
  * ESP32 timer configuration passed to esp_timer_create.
  */
@@ -162,6 +163,16 @@ static void http_server_monitor(void *parameter)
                 case HTTP_MSG_WIFI_CONNECT_SUCCESS:
                     ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_SUCCESS");
                     mWifiConnectStatus = HTTP_WIFI_STATUS_CONNECT_SUCCESS;
+
+
+                    // if first time connecting, don't disable yet AP.
+                    if (g_ip_event_ap_sta_ip_assigned != true){
+                        ESP_LOGW(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");
+                        wifi_app_send_message(WIFI_APP_MSG_CHECK_WIFI_MODE);
+                    }else{
+                        g_ip_event_ap_sta_ip_assigned = false;
+                    }
+
 
                     break;
 
