@@ -61,6 +61,7 @@ extern uint16_t g_status_led_idt_cntr;
 extern uint8_t g_status_led;
 esp_timer_handle_t s_external_device_command_time_out_hanlder=NULL;
 char *g_http_command_result;
+static char* s_command_result_buffer;
 
 /**
  * ESP32 timer configuration passed to esp_timer_create.
@@ -318,7 +319,6 @@ static bool isPairingDisabled()
 static char* convert_to_json_format(bool status, char *msg) {
 
     cJSON *root;
-    char *out;
 
     if (msg == NULL){
         ESP_LOGE(PROCESS_COMMAND_TAG,"updateToJsonFormat. %s",INVALID_PARAMETER);
@@ -330,9 +330,13 @@ static char* convert_to_json_format(bool status, char *msg) {
     cJSON_AddItemToObject(root, "status", cJSON_CreateString((status) ? OK : ERR));
     cJSON_AddItemToObject(root, "msg", cJSON_CreateString(msg));
 
-    out = cJSON_PrintUnformatted(root);
+    if (s_command_result_buffer != NULL){
+      cJSON_free(s_command_result_buffer);
+    }
+    s_command_result_buffer = cJSON_PrintUnformatted(root);
+
     cJSON_Delete(root);
-    return out;
+    return s_command_result_buffer;
 }
 
 /*
@@ -384,7 +388,6 @@ static char* displayOffSetValues()
 {
     CellData_t *cellData;
     cJSON *root,*data, *cell;
-    char *out;
 
     root = cJSON_CreateObject();
     cJSON_AddItemToObject(root, "status", cJSON_CreateString(OK));
@@ -401,9 +404,13 @@ static char* displayOffSetValues()
       cJSON_AddItemToObject(cell, "resistance_offset", cJSON_CreateNumber(cellData->resOffSet));
   }
 
-  out = cJSON_Print(root);
+  if (s_command_result_buffer != NULL){
+      cJSON_free(s_command_result_buffer);
+  }
+
+  s_command_result_buffer = cJSON_PrintUnformatted(root);
   cJSON_Delete(root);
-  return out;
+  return s_command_result_buffer;
 
 }
 
@@ -1764,13 +1771,10 @@ static void CommandExternalDevReqData(void)
     int bpuStatus;
 
     CellData_t *cellData;
-    int outString;
-    char *xbuffer;
     char *deviceControlId;
     deviceControlId = CtrlMngrGetDeviceSrn();
     int rssi = 0; // For serial communication, rssi level is set to 0.
     cJSON *root, *data, *cell;
-    char *out;
     int fromCellId, toCellId;
 
     if (GetPairingStatus()!=PAIRING_DISABLE){
@@ -1833,28 +1837,30 @@ static void CommandExternalDevReqData(void)
         cellData->bpuStatus = bpuStatus;
     }
 
-    out = cJSON_PrintUnformatted(root);
-    outString = asprintf(&xbuffer,"%s\r\n",out);
+    if (s_command_result_buffer != NULL){
+        cJSON_free(s_command_result_buffer);
+    }
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"outString: %d",outString);
+    s_command_result_buffer= cJSON_PrintUnformatted(root);
 
-    if (outString == -1) {
+    ESP_LOGW(PROCESS_COMMAND_TAG,"s_command_result_buffer strlen: %d",strlen(s_command_result_buffer));
+
+    if (strlen(s_command_result_buffer) == -1) {
         ESP_LOGE(PROCESS_COMMAND_TAG,"Invalid data. Not allowed to be sent out in the UART TX.");
 
     } else {
 
         if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
             ESP_LOGW(PROCESS_COMMAND_TAG,"Transmitting cell data back to external device");
-            UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL_DEVICE);
+            UartTransmitMessage((uint8_t *)s_command_result_buffer, strlen(s_command_result_buffer), UART_NUM_EXTERNAL_DEVICE);
             ESP_LOGW(PROCESS_COMMAND_TAG,"Transmission complete.");
 
         }else if (requestingProcess() == PROCESSTYPE_HTTPD){
-            g_http_command_result = out;
+            g_http_command_result = s_command_result_buffer;
         }
     }
 
     cJSON_Delete(root);
-    free(xbuffer);
 }
 
 /*
@@ -1962,6 +1968,7 @@ static void CommandExternalDevPairAck(void){
 
 //    SetExtDevPairingStatus(EXT_DEVICE_PAIRING_ACK);
     external_pairing_app_send_message(EXTERNAL_PAIRING_ACK);
+    cJSON_free(out);
     cJSON_Delete(root);
     free(xbuffer);
 

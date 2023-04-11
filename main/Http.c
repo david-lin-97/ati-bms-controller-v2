@@ -305,6 +305,8 @@ static esp_err_t post_handler(httpd_req_t *req)
         size_t buf_len;
         char *querybuf;
         char *commandLine;
+        char *cmd_result;
+        int out_string;
 
         buf_len = httpd_req_get_url_query_len(req) + 1;
         ESP_LOGI(HTTP_TAG, "Query length => %d", buf_len);
@@ -361,9 +363,13 @@ static esp_err_t post_handler(httpd_req_t *req)
                 ESP_LOGD(HTTP_TAG, "count = %d", count);
                 ProcessCommandLine(commandLine);
                 ESP_LOGD(HTTP_TAG, "Command Result = %s", g_http_command_result);
-                httpd_resp_send(req, g_http_command_result, strlen(g_http_command_result));
+                out_string = asprintf(&cmd_result, "%s\r\n",g_http_command_result);
+
+                httpd_resp_send(req, cmd_result, strlen(cmd_result));
             }
             free(querybuf);
+            free(cmd_result);
+            free(commandLine);
         }
         return ESP_OK;
 
@@ -866,8 +872,9 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
         cJSON_AddItemToObject(root, "rssi", cJSON_CreateNumber(wifi_data.rssi));
 
         out = cJSON_PrintUnformatted(root);
-        cJSON_Delete(root);
         strcpy(ipInfoJSON, out);
+        cJSON_free(out);
+        cJSON_Delete(root);
 
 //        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"rssi\":\"%d\"}",
 //                                ip, netmask, gw, ssid, wifi_data.rssi );
