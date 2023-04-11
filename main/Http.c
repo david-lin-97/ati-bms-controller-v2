@@ -97,6 +97,7 @@ extern const uint8_t app_js_end[]                   asm("_binary_app_js_end");
 //extern const uint8_t favicon_ico_start[]            asm("_binary_favicon_ico_start");
 //extern const uint8_t favicon_ico_end[]              asm("_binary_favicon_ico_end");
 
+extern char *g_http_command_result;
 
 static char *getSerialType(){
     if (CtrlMngrControlInfo()->serialType){
@@ -304,6 +305,8 @@ static esp_err_t post_handler(httpd_req_t *req)
         size_t buf_len;
         char *querybuf;
         char *commandLine;
+        char *cmd_result;
+        int out_string;
 
         buf_len = httpd_req_get_url_query_len(req) + 1;
         ESP_LOGI(HTTP_TAG, "Query length => %d", buf_len);
@@ -359,10 +362,14 @@ static esp_err_t post_handler(httpd_req_t *req)
                 ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
                 ESP_LOGD(HTTP_TAG, "count = %d", count);
                 ProcessCommandLine(commandLine);
-                ESP_LOGD(HTTP_TAG, "Command Result = %s", m_CommandResult);
-                httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));
+                ESP_LOGD(HTTP_TAG, "Command Result = %s", g_http_command_result);
+                out_string = asprintf(&cmd_result, "%s\r\n",g_http_command_result);
+
+                httpd_resp_send(req, cmd_result, strlen(cmd_result));
             }
             free(querybuf);
+            free(cmd_result);
+            free(commandLine);
         }
         return ESP_OK;
 
@@ -426,8 +433,8 @@ static esp_err_t get_cell_handler(httpd_req_t *req)
                     snprintf(commandLine, CELLBUFFERTRANSMITSIZE, "%s %s\r\n", command, cellId);
                     ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
                     ProcessCommandLine(commandLine);
-                    ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
-                    httpd_resp_send(req, m_CommandResult, strlen(m_CommandResult));
+                    ESP_LOGW(HTTP_TAG, "Command Result = %s", g_http_command_result);
+                    httpd_resp_send(req, g_http_command_result, strlen(g_http_command_result));
                 } else {
                     //ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
                     httpd_resp_send(req, "No cell id provided", 21);
@@ -865,8 +872,9 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
         cJSON_AddItemToObject(root, "rssi", cJSON_CreateNumber(wifi_data.rssi));
 
         out = cJSON_PrintUnformatted(root);
-        cJSON_Delete(root);
         strcpy(ipInfoJSON, out);
+        cJSON_free(out);
+        cJSON_Delete(root);
 
 //        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"rssi\":\"%d\"}",
 //                                ip, netmask, gw, ssid, wifi_data.rssi );

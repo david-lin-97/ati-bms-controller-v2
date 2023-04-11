@@ -18,8 +18,6 @@
 #define MAX_FAILURE_COUNT                        6
 #define MAX_CELLFAILURE_COUNT_RESET              200
 
-char *m_CommandResult;
-
 //void TransmitPairingReq();
 void ProcessCommandLine(char*  commandLine);
 void CommandCharacter(uint8_t c);

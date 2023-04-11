@@ -231,7 +231,6 @@ void resume_get_cell_data_task(){
     if (eTaskGetState(m_celldata_task_handler) == eSuspended ){
         vTaskResume(m_celldata_task_handler);
         ESP_LOGW(CELLDATA_TAG, "Resume m_celldata_task_handler.");
-        vTaskDelay(2000/portTICK_PERIOD_MS);
         celldata_app_send_message(GETCELLDATA_UPD);
     }
 }

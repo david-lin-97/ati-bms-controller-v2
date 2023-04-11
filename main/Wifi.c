@@ -299,6 +299,8 @@ static void wifi_app_soft_ap_config()
     ESP_ERROR_CHECK(esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_AP_BANDWIDTH));     ///> Our default bandwidth 20 MHz
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_STA_POWER_SAVE));                      ///> Power save set to "NONE"
 
+    free(ssidCtrlid);
+
 }
 
 /**
