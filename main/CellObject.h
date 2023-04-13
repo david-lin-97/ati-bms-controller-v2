@@ -26,9 +26,9 @@ typedef struct{
         uint8_t cellid;
         int16_t volt;
         uint16_t resistance;
-        int16_t ntc_res;
+        uint16_t ntc_res;
         uint16_t ntc_res_B;
-        int16_t ntc_res_external;
+        uint16_t ntc_res_external;
         uint16_t ntc_res_external_B;
         int16_t  current;                        // NOTE: This will only have a value for first cell id, otherwise current value is -999.
         uint8_t cell_active_failure_cntr;           // Counter for failure to get the cell data from the cell module.
