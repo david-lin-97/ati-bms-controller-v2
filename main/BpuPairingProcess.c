@@ -38,7 +38,7 @@ void BpuPairingProcessInit()
  */
 void BpuPairingProcessOp()
 {
-    CellData_t *cellData;
+    cell_data_t *cellData;
 
     switch(m_BpuPairingState)
     {
@@ -102,16 +102,16 @@ void BpuPairingProcessOp()
             for (int x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++)
             {
                 cellData = CtrlMngrGetCellData2(x);
-                ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "cell id -> %d, bpuPaired -> %d",cellData->cellid,cellData->bpuPaired);
+                ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "cell id -> %d, bpuPaired -> %d",cellData->cellid,cellData->bpu_paired);
 
-                if ( cellData->bpuPaired == false )
+                if ( cellData->bpu_paired == false )
                 {
                     // Send brp <cell id> back to the msp430 chip
                     SendBroadCastPairResp( cellData->cellid );
 
                     m_BpuBroadcastPairedCntr++;
                     // Tag it that the cellid in process has been paired.
-                    cellData->bpuPaired = true;
+                    cellData->bpu_paired = true;
 //                    CtrlMngrSetCellPairStatus(cellData);
 
                     m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;

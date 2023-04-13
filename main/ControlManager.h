@@ -102,8 +102,8 @@ void CtrlMngrInit();
 
 char *CtrlMngrGetDeviceSrn();
 
-CellData_t CtrlMngrGetCellData( uint8_t cellid );
-CellData_t *CtrlMngrGetCellData2(uint8_t cellid);
+cell_data_t CtrlMngrGetCellData( uint8_t cellid );
+cell_data_t *CtrlMngrGetCellData2(uint8_t cellid);
 //bool CtrlMngrSetCellData( CellData_t data );
 
 void CtrlMngrUpdateCellObjects();
@@ -116,7 +116,7 @@ void CtrlMngrSetCellid( int cellid );
 
 void CtrlMngrSetNumberCellsPaired(uint8_t num);
 uint8_t CtrlMngrGetNumberCellsPaired();
-CellConfigParam_t *CtrlMngrGetConfigParam();
+cell_configuration_parameter_t *CtrlMngrGetConfigParam();
 
 void CtrlMngrLoop();
 

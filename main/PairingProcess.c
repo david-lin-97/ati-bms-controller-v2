@@ -43,7 +43,7 @@ esp_timer_handle_t mPairingReqResetHanlder;
  */
 static void pairing_app_task(void *pvParameters){
 
-    CellData_t *cellDataInfo;
+    cell_data_t *cellDataInfo;
     pairing_app_queue_message_t msg;
     pairing_app_send_message(PAIRING_DISABLE);
 
@@ -96,8 +96,8 @@ static void pairing_app_task(void *pvParameters){
                 //Set the new cell id.
                 CtrlMngrSetCellid(mCellPairingReqCntr);
                 cellDataInfo = CtrlMngrGetCellData2(mCellPairingReqCntr);
-                cellDataInfo->cellPaired = true;
-                cellDataInfo->bpuPaired = false; // force this to false and it will be set in the bpu pairing process
+                cellDataInfo->cell_paired = true;
+                cellDataInfo->bpu_paired = false; // force this to false and it will be set in the bpu pairing process
 
                 // Send pairing response with cell id to the requesting cell module
                 SendPairingResp(mCellPairingReqCntr);
