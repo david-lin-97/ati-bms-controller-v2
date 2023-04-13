@@ -35,16 +35,16 @@ const esp_timer_create_args_t cellData_req_time_out_args = {
 
 
 static void updateCellData(int cellid){
-    CellData_t *cellData;
+    cell_data_t *cellData;
     cellData = CtrlMngrGetCellData2(cellid);
     cellData->status = false;
     cellData->volt = -999;
-    cellData->bpuStatus = BPU_STATE_UNKNOWN;
-    cellData->cellShuntStatus = false;
-    cellData->cellSleepStatus = false;
-    cellData->NtcResistanceEXT = -999;
-    cellData->ntcRes = -999;
-    cellData->cellAlarmStatus = true;
+    cellData->bpu_status = BPU_STATE_UNKNOWN;
+    cellData->cell_shunt_status = false;
+    cellData->cell_sleep_status = false;
+    cellData->ntc_res_external = -999;
+    cellData->ntc_res = -999;
+    cellData->cell_alarm_status = true;
 }
 
 /*
@@ -57,20 +57,20 @@ static bool get_celldata_update(uint8_t cellId)
 {
     char xbuffer[CELLBUFFERTRANSMITSIZE];
 
-    CellData_t cell_data = CtrlMngrGetCellData(cellId);
+    cell_data_t cell_data = CtrlMngrGetCellData(cellId);
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
     snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "upd %d %d %d",
             cell_data.cellid,
 //            s_celldata_id_Cntr,
-            cell_data.bpuStatus,
-            cell_data.controlShunt
+            cell_data.bpu_status,
+            cell_data.control_shunt
             );
 
     ESP_LOGD(CELLDATA_TAG, "Send upd to cell module: upd %d %d %d",
             cell_data.cellid,
-            cell_data.bpuStatus,
-            cell_data.controlShunt);
+            cell_data.bpu_status,
+            cell_data.control_shunt);
 
     if ( !UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES) ){
         ESP_LOGE(CELLDATA_TAG, "Failed to send command to cell id %d", cellId);
@@ -144,7 +144,7 @@ static void celldata_app_task()
                     ESP_LOGD(CELLDATA_TAG, "Received data of cell id: %d ",g_celldata_id_Cntr);
 
                     // Resets the failure counter when control module receives data from the cell module being requested.
-                    CtrlMngrGetCellData2(g_celldata_id_Cntr)->cellActiveFailureCntr = 0;
+                    CtrlMngrGetCellData2(g_celldata_id_Cntr)->cell_active_failure_cntr = 0;
 
                     if ( g_celldata_id_Cntr < CtrlMngrGetNumberCellsPaired() ){
                         // Set to continue requesting cell data
@@ -185,13 +185,13 @@ static void celldata_app_task()
 
 void celldata_req_time_out_callback(void *arg)
 {
-   ++CtrlMngrGetCellData2(g_celldata_id_Cntr)->cellActiveFailureCntr;
+   ++CtrlMngrGetCellData2(g_celldata_id_Cntr)->cell_active_failure_cntr;
 
    ESP_LOGW(CELLDATA_TAG, "Timed-out. rpd not received for cell id %d, with failed counter: %d",
             g_celldata_id_Cntr,
-            CtrlMngrGetCellData2(g_celldata_id_Cntr)->cellActiveFailureCntr);
+            CtrlMngrGetCellData2(g_celldata_id_Cntr)->cell_active_failure_cntr);
 
-   if (CtrlMngrGetCellData2(g_celldata_id_Cntr)->cellActiveFailureCntr > MAX_FAILURE_COUNT){
+   if (CtrlMngrGetCellData2(g_celldata_id_Cntr)->cell_active_failure_cntr > MAX_FAILURE_COUNT){
        updateCellData(g_celldata_id_Cntr);
    }
 

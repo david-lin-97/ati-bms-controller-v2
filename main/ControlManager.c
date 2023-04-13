@@ -24,8 +24,8 @@
 
 static ControlStatus_t m_ControlStatus;
 static ControllerDeviceInfo_t m_device;
-static CellData_t m_CellData[REGRISTERED_CELLS_MAX];
-static CellConfigParam_t m_configParam;
+static cell_data_t m_CellData[REGRISTERED_CELLS_MAX];
+static cell_configuration_parameter_t m_configParam;
 static uint8_t m_deviceSerialNumFlag;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
@@ -125,7 +125,7 @@ void SetCellModulesToSleep()
         ESP_LOGW(CONTROL_MANAGER_TAG,"Putting all the cell modules and the control module to sleep.");
         for ( int x =1; x <= m_totalCellsPaired; x++ )
         {
-            if ( m_CellData[x].cellSleepStatus == false )
+            if ( m_CellData[x].cell_sleep_status == false )
             {
                 SendCellToSleep(x, true);
             }
@@ -154,20 +154,20 @@ void CtrlMngrAnalysedCellMod()
     for ( int x =1; x <= m_totalCellsPaired; x++ )
     {
         // Check if cell is still in sleeping mode by counting the failure response from the upd command.
-        if ( m_CellData[x].cellActiveFailureCntr > 0 ){
+        if ( m_CellData[x].cell_active_failure_cntr > 0 ){
             cellFailCntr++;
         }
 
-        if ( m_CellData[x].cellAlarmStatus == true ){
+        if ( m_CellData[x].cell_alarm_status == true ){
             cellAlarmCtr++;
         }
 
         // Cell not responding for the upd commands. try to reset the cell id.
-        if ( m_CellData[x].cellActiveFailureCntr > MAX_CELLFAILURE_COUNT_RESET ){
+        if ( m_CellData[x].cell_active_failure_cntr > MAX_CELLFAILURE_COUNT_RESET ){
 //            resetCellId(x);
             // Reset the failure counter to MAX_FAILURE_COUNT. This will tag that no cell data will be
             //transmitted to bpu
-            m_CellData[x].cellActiveFailureCntr = MAX_FAILURE_COUNT;
+            m_CellData[x].cell_active_failure_cntr = MAX_FAILURE_COUNT;
         }
     }
 
@@ -238,18 +238,18 @@ static void loadFlashMemory()
     m_totalCellsPaired                    = temp[NVM_TOTAL_CELLSPAIRED];
     m_deviceSerialNumFlag                 = temp[NVM_DEVICE_SERIAL_NUMBER_FLAG];
 
-    m_configParam.maxCellVoltage          = temp[NVM_CELL_VOLT_MAX];
-    m_configParam.minCellVoltage          = temp[NVM_CELL_VOLT_MIN];
-    m_configParam.maxCellBalanceThreshold = temp[NVM_CELL_BALANCE_THRESHOLD_MAX];
-    m_configParam.minCellBalanceThreshold = temp[NVM_CELL_BALANCE_THRESHOLD_MIN];
-    m_configParam.maxNtcRes               = temp[NVM_CELL_NTC_RES_MAX];
-    m_configParam.minNtcRes               = temp[NVM_CELL_NTC_RES_MIN];
-    m_configParam.maxShuntNtc             = temp[NVM_SHUNT_NTC_MAX];
-    m_configParam.minShuntNtc             = temp[NVM_SHUNT_NTC_MIN];
-    m_configParam.maxCellRes              = temp[NVM_CELL_HIGH_RESISTANCE];
-    m_configParam.cellVoltHyst            = temp[NVM_CELL_VOLT_HYST];
-    m_configParam.NtcResHyst              = temp[NVM_CELL_NTC_RES_HYST];
-    m_configParam.sleepVoltageThreshold   = temp[NVM_CELL_SLEEP_VOLTAGE_THRESH];
+    m_configParam.max_shunting_cell_voltage          = temp[NVM_CELL_VOLT_MAX];
+    m_configParam.min_shunting_cell_voltage          = temp[NVM_CELL_VOLT_MIN];
+    m_configParam.max_critical_cell_balance_threshold = temp[NVM_CELL_BALANCE_THRESHOLD_MAX];
+    m_configParam.min_critical_cell_balance_threshold = temp[NVM_CELL_BALANCE_THRESHOLD_MIN];
+    m_configParam.max_ntc_res               = temp[NVM_CELL_NTC_RES_MAX];
+    m_configParam.min_ntc_res               = temp[NVM_CELL_NTC_RES_MIN];
+    m_configParam.max_shunt_ntc             = temp[NVM_SHUNT_NTC_MAX];
+    m_configParam.min_shunt_ntc             = temp[NVM_SHUNT_NTC_MIN];
+    m_configParam.max_cell_res              = temp[NVM_CELL_HIGH_RESISTANCE];
+    m_configParam.cell_volt_hyst            = temp[NVM_CELL_VOLT_HYST];
+    m_configParam.ntc_res_hyst              = temp[NVM_CELL_NTC_RES_HYST];
+    m_configParam.sleep_voltage_threshold   = temp[NVM_CELL_SLEEP_VOLTAGE_THRESH];
 
     m_device.currentBaseline              = temp[NVM_ADC_BASELINE];
     m_device.currentSensorType            = temp[NVM_ADC_CURRENTSENSORTYPE];
@@ -374,7 +374,7 @@ char *CtrlMngrGetDeviceSrn(){
  * Parameters   :
  * Returns      : Returns the address of m_configParam
  */
-CellConfigParam_t *CtrlMngrGetConfigParam()
+cell_configuration_parameter_t *CtrlMngrGetConfigParam()
 {
     return &m_configParam;
 }
@@ -410,12 +410,12 @@ void CtrlMngrUpdateCellObjects(){
  * Parameters   :
  * Returns      :
  */
-CellData_t CtrlMngrGetCellData(uint8_t cellid){
+cell_data_t CtrlMngrGetCellData(uint8_t cellid){
     ESP_LOGD(CONTROL_MANAGER_TAG,"m_CellData[%d].cellid: %d", cellid, m_CellData[cellid].cellid );
     return m_CellData[cellid];
 }
 
-CellData_t *CtrlMngrGetCellData2(uint8_t cellid){
+cell_data_t *CtrlMngrGetCellData2(uint8_t cellid){
     return &m_CellData[cellid];
 }
 
@@ -465,16 +465,16 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     switch(type)
     {
 
-    case BMS_CELL_CFG_CELL_VOLT:
+    case BMS_CELL_CFG_SHUNTING_VOLT:
     {
-        if (m_configParam.maxCellVoltage != value[0] || m_configParam.minCellVoltage != value[1]){
+        if (m_configParam.max_shunting_cell_voltage != value[0] || m_configParam.min_shunting_cell_voltage != value[1]){
 
-            m_configParam.maxCellVoltage = value[0];
-            m_configParam.minCellVoltage = value[1];
+            m_configParam.max_shunting_cell_voltage = value[0];
+            m_configParam.min_shunting_cell_voltage = value[1];
             m_config_status.is_cell_voltage_update = true;
 
-            if (FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.maxCellVoltage)){
-                ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.minCellVoltage);
+            if (FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.max_shunting_cell_voltage)){
+                ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.min_shunting_cell_voltage);
             } else {
                 ret = false;
             }
@@ -484,16 +484,16 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 
         break;
     }
-    case BMS_CELL_CFG_CRTL_VOLT:
+    case BMS_CELL_CFG_CRITICAL_VOLT:
     {
-        if (m_configParam.maxCellBalanceThreshold != value[0] || m_configParam.minCellBalanceThreshold != value[1]){
+        if (m_configParam.max_critical_cell_balance_threshold != value[0] || m_configParam.min_critical_cell_balance_threshold != value[1]){
 
-            m_configParam.maxCellBalanceThreshold = value[0];
-            m_configParam.minCellBalanceThreshold = value[1];
+            m_configParam.max_critical_cell_balance_threshold = value[0];
+            m_configParam.min_critical_cell_balance_threshold = value[1];
             m_config_status.is_cell_balance_threshold_update = true;
 
-            if (FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.maxCellBalanceThreshold)){
-                ret =FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.minCellBalanceThreshold);
+            if (FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.max_critical_cell_balance_threshold)){
+                ret =FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.min_critical_cell_balance_threshold);
             } else {
                 ret = false;
             }
@@ -504,14 +504,14 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_NTC_RES:
     {
-        if (m_configParam.maxNtcRes != value[0] || m_configParam.minNtcRes != value[1]){
+        if (m_configParam.max_ntc_res != value[0] || m_configParam.min_ntc_res != value[1]){
 
-            m_configParam.maxNtcRes = value[0];
-            m_configParam.minNtcRes = value[1];
+            m_configParam.max_ntc_res = value[0];
+            m_configParam.min_ntc_res = value[1];
             m_config_status.is_ntc_resistance_update = true;
 
-            if (FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.maxNtcRes)){
-                ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.minNtcRes);
+            if (FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.max_ntc_res)){
+                ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.min_ntc_res);
             } else {
                 ret = false;
             }
@@ -523,14 +523,14 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_SHNT_RTC:
     {
-        if (m_configParam.maxShuntNtc != value[0] || m_configParam.minShuntNtc != value[1]){
+        if (m_configParam.max_shunt_ntc != value[0] || m_configParam.min_shunt_ntc != value[1]){
 
-            m_configParam.maxShuntNtc = value[0];
-            m_configParam.minShuntNtc = value[1];
+            m_configParam.max_shunt_ntc = value[0];
+            m_configParam.min_shunt_ntc = value[1];
             m_config_status.is_shunt_ntc_update = true;
 
-            if (FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX],m_configParam.maxShuntNtc)){
-                ret = FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MIN],m_configParam.minShuntNtc);
+            if (FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX],m_configParam.max_shunt_ntc)){
+                ret = FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MIN],m_configParam.min_shunt_ntc);
             } else {
                 ret = false;
             }
@@ -542,11 +542,11 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_CELL_RES:
     {
-        if (m_configParam.maxCellRes != value[0]){
-            m_configParam.maxCellRes = value[0];
+        if (m_configParam.max_cell_res != value[0]){
+            m_configParam.max_cell_res = value[0];
             m_config_status.is_cell_resistance_update = true;
 
-            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.maxCellRes);
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.max_cell_res);
         }else{
             m_config_status.is_cell_resistance_update = false;
         }
@@ -554,11 +554,11 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_VOLT_HYST:
     {
-        if (m_configParam.cellVoltHyst != value[0]){
+        if (m_configParam.cell_volt_hyst != value[0]){
 
-            m_configParam.cellVoltHyst = value[0];
+            m_configParam.cell_volt_hyst = value[0];
             m_config_status.is_cell_voltage_hysteresis_update = true;
-            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST],m_configParam.cellVoltHyst);
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST],m_configParam.cell_volt_hyst);
         }else{
             m_config_status.is_cell_voltage_hysteresis_update = false;
         }
@@ -566,11 +566,11 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_NTC_HYST:
     {
-        if (m_configParam.NtcResHyst != value[0]){
-            m_configParam.NtcResHyst = value[0];
+        if (m_configParam.ntc_res_hyst != value[0]){
+            m_configParam.ntc_res_hyst = value[0];
             m_config_status.is_ntc_resistance_hysteresis_update = true;
 
-            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.NtcResHyst) ? true : false;
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.ntc_res_hyst) ? true : false;
         }else{
             m_config_status.is_ntc_resistance_hysteresis_update = false;
         }
@@ -578,11 +578,11 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_LOW_BATT:
     {
-        if (m_configParam.sleepVoltageThreshold != value[0]){
+        if (m_configParam.sleep_voltage_threshold != value[0]){
 
-            m_configParam.sleepVoltageThreshold = value[0];
+            m_configParam.sleep_voltage_threshold = value[0];
             m_config_status.is_sleep_voltage_threshold_update = true;
-            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH],m_configParam.sleepVoltageThreshold) ? true : false;
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH],m_configParam.sleep_voltage_threshold) ? true : false;
             ESP_LOGW(CONTROL_MANAGER_TAG, "is_sleep_voltage_threshold_update, %d ", m_config_status.is_sleep_voltage_threshold_update);
         }else{
             m_config_status.is_sleep_voltage_threshold_update = false;
