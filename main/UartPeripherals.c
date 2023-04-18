@@ -305,7 +305,7 @@ void UartRadioEventTask(){
                   case UART_BREAK:
                      ESP_LOGE(UART_TAG, "uart rx break. Check ex. Baudrate settings.");
                      rxBytes = uart_read_bytes(UART_NUM_RADIO_CHIP, dtmp, event.size, portMAX_DELAY);
-                     ESP_LOGE(UART_TAG, "[UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
+                     ESP_LOGE(UART_TAG, "Radio [UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
                      uart_flush_input(UART_NUM_RADIO_CHIP);
                      xQueueReset(m_UartRadioQueue);
                      break;
@@ -493,7 +493,7 @@ void UartExternalEventTask(){
                    break;
                //Event of UART RX break detected
                case UART_BREAK:
-                   ESP_LOGE(UART_TAG, "uart rx break. Check ex. Baudrate settings.");
+                   ESP_LOGE(UART_TAG, "External device, uart rx break. Check ex. Baudrate settings.");
                    rxBytes = uart_read_bytes(UART_NUM_EXTERNAL_DEVICE, dtmp, event.size, portMAX_DELAY);
                    ESP_LOGE(UART_TAG, "[UART DATA]: %s, size: %d, rxBytes: %d", dtmp, event.size, rxBytes);
                    break;

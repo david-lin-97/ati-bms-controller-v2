@@ -40,8 +40,6 @@
 #define LOW                                      0
 
 #define PAIR_ACK_SIGNAL()                        do { (gpio_set_level(GPIO_PAIR_ACK, LOW)); (vTaskDelay(1000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_PAIR_ACK, HIGH)); } while(0)
-#define PAIR_ACK_LOW()                           gpio_set_level(GPIO_PAIR_ACK, LOW);
-#define PAIR_ACK_HIGH()                          gpio_set_level(GPIO_PAIR_ACK, HIGH);
 
 #define LED_STATUS_ON()                          gpio_set_level(GPIO_ESP_GREEN, LOW)
 #define LED_STATUS_OFF()                         gpio_set_level(GPIO_ESP_GREEN, HIGH)
