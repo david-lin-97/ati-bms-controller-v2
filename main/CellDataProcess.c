@@ -67,7 +67,7 @@ static bool get_celldata_update(uint8_t cellId)
             cell_data.control_shunt
             );
 
-    ESP_LOGD(CELLDATA_TAG, "Send upd to cell module: upd %d %d %d",
+    ESP_LOGI(CELLDATA_TAG, "Send upd to cell module: upd %d %d %d",
             cell_data.cellid,
             cell_data.bpu_status,
             cell_data.control_shunt);
@@ -102,16 +102,6 @@ static void celldata_app_task()
 
             switch(msg.msgID)
             {
-                case GETCELLDATA_SUSPENDED:
-                    ESP_LOGW(CELLDATA_TAG, "Suspend acquiring of cell data. ");
-                    g_celldata_id_Cntr = 1;
-                    if (esp_timer_is_active(m_celldata_timer_hanlder)){
-                        ESP_ERROR_CHECK(esp_timer_stop(m_celldata_timer_hanlder));
-                    }
-                    xQueueReset(m_celldata_app_queue_handle);
-                    vTaskSuspend(m_celldata_task_handler);
-
-                    break;
 
                 case GETCELLDATA_UPD:
 
@@ -227,15 +217,28 @@ BaseType_t celldata_app_send_message(cellData_app_message_e msgID)
 }
 
 void resume_get_cell_data_task(){
-    ESP_LOGI(CELLDATA_TAG, "Resume get cell data.");
+
     if (eTaskGetState(m_celldata_task_handler) == eSuspended ){
         vTaskResume(m_celldata_task_handler);
-        ESP_LOGW(CELLDATA_TAG, "Resume m_celldata_task_handler.");
+        ESP_LOGW(CELLDATA_TAG, "Resume get cell data.");
+        g_celldata_id_Cntr = 1;
         celldata_app_send_message(GETCELLDATA_UPD);
     }
 }
 
+void suspend_get_cell_data_task(){
 
+    if (eTaskGetState(m_celldata_task_handler) != eSuspended ){
+        ESP_LOGW(CELLDATA_TAG, "Suspending get cell data.");
+        vTaskSuspend(m_celldata_task_handler);
+
+        m_celldata_status = GETCELLDATA_SUSPENDED;
+        if (esp_timer_is_active(m_celldata_timer_hanlder)){
+            ESP_ERROR_CHECK(esp_timer_stop(m_celldata_timer_hanlder));
+        }
+        xQueueReset(m_celldata_app_queue_handle);
+    }
+}
 
 /*
  * Function     : celldata_init

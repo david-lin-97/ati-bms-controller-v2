@@ -91,7 +91,6 @@ static void resetCellId(uint8_t cellId){
     ESP_LOGW(CONTROL_MANAGER_TAG, "CellId %d not responding. Cell will be automatically reset", cellId);
     snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d", cellId);
     UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
-    free(xbuffer);
 }
 
 static void setRadioConfigAddress()

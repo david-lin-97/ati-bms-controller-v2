@@ -614,7 +614,7 @@ static void CommandReset(void)
     }
 
     // Suspend the control module from retrieving data from the cell modules.
-    celldata_app_send_message(GETCELLDATA_SUSPENDED);
+    suspend_get_cell_data_task();
     vTaskDelay(1000/portTICK_PERIOD_MS);
 
     if ( !GetIntArg(&(param[0]) )){
@@ -1116,6 +1116,7 @@ static void CommandIdentifyFlash(void)
     int param[2];
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     char *reqControllerId;
+    char *msg = "Identify led command.";
 
     if ( !GetArg(&reqControllerId)){
         g_http_command_result = convert_to_json_format(false, MISSING_CONTROLLER_ID );
@@ -1139,13 +1140,12 @@ static void CommandIdentifyFlash(void)
         memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
         snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "idt %d %d", param[0], param[1]);
         UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-
-        char *msg = "Identify led command.";
         g_http_command_result = convert_to_json_format(true,msg);
 
     } else {
         g_status_led_idt_cntr = param[1];
         g_status_led |= STATUS_LED_IDT;
+        g_http_command_result = convert_to_json_format(true,msg);
     }
 }
 
@@ -1411,7 +1411,7 @@ static void CommandRequestParameter(void)
     }
 
     // Suspend retrieving data from the cell module when updating config param
-    celldata_app_send_message(GETCELLDATA_SUSPENDED);
+    suspend_get_cell_data_task();
 
     // Update the configuration parameter
     if ( !CtrlMngrUpdateConfigParam(configtype, param) )
@@ -1572,7 +1572,7 @@ static void CommandUpdateConfig(void)
             return;
         }
 
-        celldata_app_send_message(GETCELLDATA_SUSPENDED);
+        suspend_get_cell_data_task();
         snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", cellId, configtype, param[0], param[1] );
         UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
         ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
@@ -1614,7 +1614,7 @@ static void CommandStartPair(void)
     }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
-    celldata_app_send_message(GETCELLDATA_SUSPENDED);
+    suspend_get_cell_data_task();
     ResumePairingTask();
     vTaskDelay(500/portTICK_PERIOD_MS);
 
@@ -2055,7 +2055,13 @@ static void CommandChangeTotalCellsPaired()
     }
 
 //    CtrlMngrWriteToFlash(NVM_TOTAL_CELLSPAIRED, newTotalPairedCells );
-    FlashWrite(m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], newTotalPairedCells);
+    if (FlashWrite(m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], newTotalPairedCells)){
+        g_http_command_result = convert_to_json_format(true, "Successful.");
+    }else{
+        g_http_command_result = convert_to_json_format(false, "Unsuccessful.");
+    }
+
+
 }
 
 /*
@@ -2081,8 +2087,6 @@ static void CommandDumpFlashMemory(void)
        return;
     }
 
-    celldata_app_send_message(GETCELLDATA_SUSPENDED);
-
     for (int i = 0; i < NVM_TOTAL_KEY; i++)
     {
         if (!FlashRead(m_NVM_KeyString[i], &value))
@@ -2090,7 +2094,6 @@ static void CommandDumpFlashMemory(void)
             ESP_LOGE(PROCESS_COMMAND_TAG, "Failure to read in flash memory. m_NVM_KeyString: %s",m_NVM_KeyString[i]);
             asprintf(&xbuffer, "Failure to read in flash memory. m_NVM_KeyString: %s",m_NVM_KeyString[i]);
             g_http_command_result = convert_to_json_format(true, xbuffer);
-            resume_get_cell_data_task();
             free(xbuffer);
             return;
         }
@@ -2106,7 +2109,6 @@ static void CommandDumpFlashMemory(void)
 
     asprintf(&xbuffer, "%s",temp);
     g_http_command_result = convert_to_json_format(true, xbuffer);
-    resume_get_cell_data_task();
     free(xbuffer);
 
 }
@@ -2152,18 +2154,20 @@ static void CommandEraseCellModuleFlash(void)
  * Function     : CommandSuspendResumeCellData
  * Description  : Suspends fetching of cell data OR
  *                Resumes fetching of cell data.
- * Parameters   : param0: 1 suspend
- *                param0: not 1 to resume.
+ * Parameters   : param0 (reqControllerId) - controller id
+ *                param1: 0 to resume OR 1 to suspend OR 2 status
  * Returns      : None
  */
 static void CommandSuspendResumeCellData(void)
 {
     int param[1];
-
     char *reqControllerId;
+    char *msg;
+    int out_string;
 
     if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Missing controller id.");
+        ESP_LOGW(PROCESS_COMMAND_TAG, MISSING_CONTROLLER_ID);
+        g_http_command_result = convert_to_json_format(false, MISSING_CONTROLLER_ID);
         return;
     }
 
@@ -2172,16 +2176,32 @@ static void CommandSuspendResumeCellData(void)
     }
 
     if ( !GetIntArg(&(param[0])) ) {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameters");
+        ESP_LOGW(PROCESS_COMMAND_TAG, INVALID_PARAMETER);
+        g_http_command_result = convert_to_json_format(false, INVALID_PARAMETER);
         return;
     }
 
-    if (param[0] == 1){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Suspend retrieval of data from control module to cell modules.");
-        celldata_app_send_message(GETCELLDATA_SUSPENDED);
-    }else{
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Resume retrieval of data from control module to cell modules.");
-        resume_get_cell_data_task();
+    switch (param[0])
+    {
+        case 0:
+            msg = "Resume retrieval of data from control module to cell modules.";
+            ESP_LOGW(PROCESS_COMMAND_TAG, "%s",msg);
+            resume_get_cell_data_task();
+            g_http_command_result = convert_to_json_format(true, msg);
+            break;
+        case 1:
+            msg = "Suspend retrieval of data from control module to cell modules.";
+            ESP_LOGW(PROCESS_COMMAND_TAG, "%s",msg);
+            suspend_get_cell_data_task();
+            g_http_command_result = convert_to_json_format(true, msg);
+            break;
+        case 2:
+        default:
+            asprintf(&msg,"cell data status: %d",get_cellData_status());
+            ESP_LOGW(PROCESS_COMMAND_TAG, "%s",msg);
+            g_http_command_result = convert_to_json_format(true, msg);
+            free(msg);
+            break;
     }
 }
 
@@ -2268,10 +2288,8 @@ static void CommandCalibrateAdc(void)
 
     if ( !GetIntArg(&(cellId))){
         ESP_LOGW(PROCESS_COMMAND_TAG, "Retrieving offset values.");
-        celldata_app_send_message(GETCELLDATA_SUSPENDED);
         vTaskDelay(200/portTICK_PERIOD_MS);
         g_http_command_result = displayOffSetValues();
-        resume_get_cell_data_task();
         return;
     }
 
@@ -2281,7 +2299,7 @@ static void CommandCalibrateAdc(void)
     }
 
     // Stops retrieving of cell data from cell modules
-    celldata_app_send_message(GETCELLDATA_SUSPENDED);
+    suspend_get_cell_data_task();
 //    vTaskDelay(500/portTICK_PERIOD_MS);
 
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
@@ -2300,6 +2318,8 @@ static void CommandCalibrateAdc(void)
         }
         g_http_command_result = convert_to_json_format(true, "Calibrating all cell modules");
     }
+
+    resume_get_cell_data_task();
 }
 
 /*
@@ -2382,7 +2402,7 @@ static void CommandResetOffset(void)
     }
 
     // Stops retrieving of cell data from cell modules
-    celldata_app_send_message(GETCELLDATA_SUSPENDED);
+    suspend_get_cell_data_task();
     vTaskDelay(500/portTICK_PERIOD_MS);
 
     if (cellId!=0){
@@ -2658,7 +2678,7 @@ void ProcessCommandConfigure(){
 
         if ((mConfigurationFlag & CONFIG_CELL_UPDATES) == CONFIG_CELL_UPDATES){
             ESP_LOGW(PROCESS_COMMAND_TAG,"Start configuring cell modules.");
-            celldata_app_send_message(GETCELLDATA_SUSPENDED);
+            suspend_get_cell_data_task();
             configParam = CtrlMngrGetConfigParam();
             vTaskDelay(100/portTICK_PERIOD_MS);
 
