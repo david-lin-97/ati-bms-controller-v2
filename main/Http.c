@@ -923,6 +923,7 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
     if (mWifiConnectStatus == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
     {
         root = cJSON_CreateObject();
+        cJSON_AddItemToObject(root, "tc", cJSON_CreateNumber(CtrlMngrGetNumberCellsPaired()));
         cJSON_AddItemToObject(root, "ci", cJSON_CreateString(CtrlMngrGetDeviceSrn()));
         cJSON_AddItemToObject(root, "est", cJSON_CreateString(getSerialType()));
         cJSON_AddItemToObject(root, "pst", cJSON_CreateString(getPowerSupplyType()));

@@ -1127,13 +1127,14 @@ static void CommandIdentifyFlash(void)
        return;
     }
 
-    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash.");
-
     if ( !GetIntArg(&(param[0]))|| !GetIntArg(&(param[1])) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash. Invalid parameters.");
+        g_http_command_result = convert_to_json_format(false,INVALID_PARAMETER);
         return;
     }
+
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash.");
 
     if (param[0] != 0){
 
@@ -1161,9 +1162,6 @@ static void CommandRequestData(void)
     char *xbuffer;
     cell_data_t *cellData;
 
-
-    ESP_LOGD(PROCESS_COMMAND_TAG, "Received UPD command from msp430.");
-
     if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing");
         return;
@@ -1181,6 +1179,8 @@ static void CommandRequestData(void)
         ESP_LOGW(PROCESS_COMMAND_TAG,"Invalid BPU STATE received. actual bpu state: %d. Expected val: 0 to 3", param[1]);
         return;
     }
+
+    ESP_LOGW(PROCESS_COMMAND_TAG, "Received UPD command from msp430. upd %d %d %d",param[0], param[1], param[2]);
 
     cellData = CtrlMngrGetCellData2(param[0]);
 
@@ -1372,7 +1372,7 @@ static void CommandUpdResponse(void){
         ESP_LOGD(PROCESS_COMMAND_TAG, "cellData_app_send_message, GETCELLDATA_RECEIVED");
 
     } else {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Get cell data is suspended.");
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Get cell data is not in waiting request.");
     }
 
 }
