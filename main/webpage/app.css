@@ -44,6 +44,10 @@ h4 {
 	color: #1d3557;
 }
 
+#total_cells_id_label, #total_cells_id {
+	display:inline;
+}
+
 #controller_id_label, #controller_id {
 	display:inline;
 }
@@ -109,6 +113,10 @@ h4 {
 }
 
 #wifi_connect_gw {
+	color: #1d3557;
+}
+
+#total_cells_id {
 	color: #1d3557;
 }
 

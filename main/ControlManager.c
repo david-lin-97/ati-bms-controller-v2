@@ -334,8 +334,10 @@ void CtrlMngrInit(){
 
     if (m_deviceSerialNumFlag == 0xff){
         ESP_LOGW(CONTROL_MANAGER_TAG, "Set RFID Address of %s to msp430 chip.", m_device.controlSerialNumber);
+        vTaskDelay(400/portTICK_PERIOD_MS);
         //Send srn command to msp430 chip to set the
         CommandRadioSetRfidAdr();
+        vTaskDelay(400/portTICK_PERIOD_MS);
         setRadioConfigAddress();
     }
 

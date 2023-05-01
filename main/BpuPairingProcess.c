@@ -7,12 +7,12 @@
 
 #include "BpuPairingProcess.h"
 
-#define BPU_BROADCAST_PAIR_REQ_TIMEOUT           120
+#define BPU_BROADCAST_PAIR_REQ_TIMEOUT           500
 
 static const char *BPU_PAIRING_PROCESS_TAG = "BPU PAIRING PROCESS";
 Def_Bpu_PairingStates_e m_BpuPairingState;
 static uint8_t m_BpuBroadcastPairedCntr;
-static uint8_t m_BpuBroadcastPairReqTimeout;
+static uint16_t m_BpuBroadcastPairReqTimeout;
 
 /*
  * Function     : BpuPairingProcessInit
@@ -131,7 +131,7 @@ void BpuPairingProcessOp()
         //
         case BPU_PAIRING_BROADCAST_WAITING_PAIRING_PAIRED:
         {
-            ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Waiting for the response from the brp command");
+            ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Waiting for bpp command from the radio module. m_BpuBroadcastPairReqTimeout : %d",m_BpuBroadcastPairReqTimeout);
 
             if (!m_BpuBroadcastPairReqTimeout--) {
                 ESP_LOGW(BPU_PAIRING_PROCESS_TAG, "Broadcast waiting for pairig paired (BPP) has timed-out. Exit BPU pairing process.");
