@@ -197,6 +197,7 @@ static void wifi_app_event_handler(void *arg, esp_event_base_t event_base, int32
 
                 if (mRetryNumber < MAX_CONNECTION_RETRIES)
                 {
+                    ESP_LOGW(TAG, "wifi reconnecting. retry count: %d",mRetryNumber);
                     esp_wifi_connect();
                     mRetryNumber ++;
                 }
@@ -416,12 +417,13 @@ static void wifi_app_task(void *pvParameters)
                     break;
 
                 case WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT:
-                    ESP_LOGI(TAG, "WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT");
+                    ESP_LOGW(TAG, "WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT");
 
                     eventBits = xEventGroupGetBits(mWifiAppEventGroup);
 
                     if (eventBits & WIFI_APP_STA_CONNECTED_GOT_IP_BIT)
                     {
+                        ESP_LOGW(TAG, "WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT: WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT");
                         xEventGroupSetBits(mWifiAppEventGroup, WIFI_APP_USER_REQUESTED_STA_DISCONNECT_BIT);
                         mRetryNumber = MAX_CONNECTION_RETRIES;
                         ESP_ERROR_CHECK(esp_wifi_disconnect());

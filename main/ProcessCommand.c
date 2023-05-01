@@ -2372,12 +2372,11 @@ static void CommandCalibrateResp(void)
  * Function     : commandResetOffset
  * Description  : Command to reset all or specific offset.
  * Parameters   : controller Id
- *                cellId: Cell Id
+ *                cellId: Cell Id OR 0 to reset offset for all cell modules.
  *                type: 38 - voltage
  *                      39 - temperature
  *                      40 - resistance
- *                      41 - current
- *                      0  - reset all type
+ *                      0  - clear all config type offset.
  * Returns      :
  */
 static void CommandResetOffset(void)
