@@ -954,10 +954,9 @@ static void CommandVersionInfoResp(void){
 
 /*
  * Function     : CommandRadioSetRfidAdr
- * Description  : Sets the RFID Address to msp430
- *              : srn command.
+ * Description  : Command (srn) to set the RFID Address of the radio module.
  *              : Wait for the rrn response from the msp430 chip to complete the settings.
- * Parameters   : None
+ * Parameters   : deviceid: Adress to set, if NULL, take the controller mac address.
  * Returns      : None
  */
 void CommandRadioSetRfidAdr(void)
@@ -983,17 +982,16 @@ void CommandRadioSetRfidAdr(void)
 }
 /*
  * Function     : CommandRadioRfidAdrResp
- * Description  : A response from the msp430 chip after setting the rfid address
- *              : rrn command
- * Parameters   : None
+ * Description  : A command response (rrn) from CommandRadioSetRfidAdr (srn).
+ *                This response is from the radio module.
+ * Parameters   : Result. 1 as successful, 2 not successful.
  * Returns      : None
  */
 static void CommandRadioRfidAdrResp(void)
 {
     int result;
 
-    if (!GetIntArg(&result))
-    {
+    if (!GetIntArg(&result)){
         ESP_LOGE(PROCESS_COMMAND_TAG,"CommandRadioRfidAdrResp, invalid parameter");
         return;
     }
@@ -1008,8 +1006,11 @@ static void CommandRadioRfidAdrResp(void)
 
 /*
  * Function     : ProcessCommandConfigureAddress
- * Description  : Configure the msp430 chips address by sending this command
- * Parameters   : None
+ * Description  : This conmmand configures the radio module configuration address.
+ * Parameters   : controller id.
+ *                conveyor: If null, default will be set to 1.
+ *                position: If null, default will be set to 0.
+ *                frame   : If null, default will be set to 0.
  * Returns      : None
  */
 void CommandRadioConfigAdr(void)
@@ -1044,16 +1045,16 @@ void CommandRadioConfigAdr(void)
 
 /*
  * Function     : CommandRadioConfigAdrRsp
- * Description  : rad command. a response command from adr coming from radio module.
- * Parameters   : None
+ * Description  : A command response (rad) from the CommandRadioConfigAdr (adr).
+ *                This response is sent by the radio module.
+ * Parameters   : Result. 1 as successful, 2 not successful.
  * Returns      : None
  */
 static void CommandRadioConfigAdrRsp(void)
 {
     int result;
 
-    if (!GetIntArg(&result))
-    {
+    if (!GetIntArg(&result)){
         ESP_LOGE(PROCESS_COMMAND_TAG,"CommandRadioConfigAdrRsp, invalid parameter");
         return;
     }
@@ -1064,14 +1065,15 @@ static void CommandRadioConfigAdrRsp(void)
     }else{
         ESP_LOGE(PROCESS_COMMAND_TAG,"Setting of config Address not correct. Try resending adr command again.");
     }
-
 }
 
 /*
  * Function     : CommandChannel
- * Description  :
- * Parameters   : None: Get the channel
- *                param1: Setting the channel
+ * Description  : Command to set the radio channel via serial or http.
+ * Parameters   : controller id.
+ *                param0: Channel
+ *                param1: Settings. Set 1 to save radio channel to the radio module flash memory otherwise
+ *                        0 or NULL.
  * Returns      :
  */
 static void CommandChannel(void)
@@ -1105,9 +1107,10 @@ static void CommandChannel(void)
 
 /*
 * Function     : CommandIdentifyFlash
-* Description  : To identify the controller module or the cell module by flashing an led.
-* Parameters   : Controller Id
-*                param[0]: Cell id or 0 for identifying controller module
+* Description  : To identify the controller module or the cell module by flashing an led in the controller or cell module.
+*                This process the commands coming from serial, http or radio module.
+* Parameters   : Controller Id if coming from serial or http only. No need of controller id if it is coming from radio module.
+*                param[0]: Cell id OR 0 to identify the controller module
 *                param[1]: Flashing counter.
 * Returns      :
 */
@@ -1118,22 +1121,31 @@ static void CommandIdentifyFlash(void)
     char *reqControllerId;
     char *msg = "Identify led command.";
 
-    if ( !GetArg(&reqControllerId)){
-        g_http_command_result = convert_to_json_format(false, MISSING_CONTROLLER_ID );
+    ProcessNumType_t process_type = requestingProcess();
+
+    if (process_type == PROCESSTYPE_EXTERNAL_DEVICE || process_type == PROCESSTYPE_HTTPD){
+
+        if ( !GetArg(&reqControllerId)){
+            g_http_command_result = convert_to_json_format(false, MISSING_CONTROLLER_ID );
+            return;
+        }
+
+        if (!checkControllerId(reqControllerId)){
+           return;
+        }
+    }else if (process_type != PROCESSTYPE_RADIO_CHIP){
+        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandIdentifyFlash. Not a valid process type for idt.");
         return;
     }
-
-    if (!checkControllerId(reqControllerId)){
-       return;
-    }
-
-    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash.");
 
     if ( !GetIntArg(&(param[0]))|| !GetIntArg(&(param[1])) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash. Invalid parameters.");
+        g_http_command_result = convert_to_json_format(false,INVALID_PARAMETER);
         return;
     }
+
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash.");
 
     if (param[0] != 0){
 
@@ -1161,9 +1173,6 @@ static void CommandRequestData(void)
     char *xbuffer;
     cell_data_t *cellData;
 
-
-    ESP_LOGD(PROCESS_COMMAND_TAG, "Received UPD command from msp430.");
-
     if ( !GetIntArg(&(param[0]) ) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestData parameter missing");
         return;
@@ -1181,6 +1190,8 @@ static void CommandRequestData(void)
         ESP_LOGW(PROCESS_COMMAND_TAG,"Invalid BPU STATE received. actual bpu state: %d. Expected val: 0 to 3", param[1]);
         return;
     }
+
+    ESP_LOGW(PROCESS_COMMAND_TAG, "Received UPD command from msp430. upd %d %d %d",param[0], param[1], param[2]);
 
     cellData = CtrlMngrGetCellData2(param[0]);
 
@@ -1372,7 +1383,7 @@ static void CommandUpdResponse(void){
         ESP_LOGD(PROCESS_COMMAND_TAG, "cellData_app_send_message, GETCELLDATA_RECEIVED");
 
     } else {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Get cell data is suspended.");
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Get cell data is not in waiting request.");
     }
 
 }

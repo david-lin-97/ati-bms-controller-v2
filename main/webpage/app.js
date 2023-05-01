@@ -337,6 +337,8 @@ function getHardwareSettingsInfo()
 {
 	$.getJSON('/hardwareSettingsInfo', function(data)
 	{
+		$("#total_cells_id_label").html("Total cells: ");
+		$("#total_cells_id").text(data["tc"]);
 		
 		$("#controller_id_label").html("Controller Id: ");
 		$("#controller_id").text(data["ci"]);
