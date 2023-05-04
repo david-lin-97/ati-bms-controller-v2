@@ -768,45 +768,40 @@ static void CommandAdcSetCurrentSensorType(void)
 
 /*
  * Function     : CommandAdcGetCurrentBaseline
- * Description  : Calibrates the baseline for the selected current type.
+ * Description  : Calibrates the high and low baselines for the selected current type.
  *              : IMPORTANT NOTE: When acquiring the current baseline, the current sensor type
- *                should not be connected to any wirings.
+ *                should not be connected to any live wires.
  * Parameters   :
  * Returns      :
  */
 static void CommandAdcGetCurrentBaseline(void)
 {
-    uint16_t adc_baseline =0, adc_voltage =0;
+    uint16_t adc_baseline_low =0, adc_voltage_low =0;
+    uint16_t adc_baseline_high =0, adc_voltage_high =0;
     char *errorMsg;
     char *xbuffer;
 
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAdcGetCurrentBaseline");
 
     // Calibration for LOW CHANNEL
-    if ( AdcEvalCurrentBaseline(&adc_baseline, &adc_voltage, ADC2_CHANNEL_LOW) )
-    {
-        asprintf(&xbuffer, "adc baseline is %d, adc voltage is %d", adc_baseline, adc_voltage );
-        g_http_command_result = convert_to_json_format(true, xbuffer);
-        free(xbuffer);
-
-    }else{
+    if ( !AdcEvalCurrentBaseline(&adc_baseline_low, &adc_voltage_low, ADC2_CHANNEL_LOW) ) {
         errorMsg = "Invalid current sensor. Check your current sensor transformer connections.";
         ESP_LOGE(PROCESS_COMMAND_TAG, "%s",errorMsg);
         g_http_command_result = convert_to_json_format(false, errorMsg);
+        return;
     }
 
     // Calibration for HIGH CHANNEL
-    if ( AdcEvalCurrentBaseline(&adc_baseline, &adc_voltage, ADC2_CHANNEL_HIGH) )
-    {
-        asprintf(&xbuffer, "adc baseline is %d, adc voltage is %d", adc_baseline, adc_voltage );
-        g_http_command_result = convert_to_json_format(true, xbuffer);
-        free(xbuffer);
-
-    }else{
+    if ( !AdcEvalCurrentBaseline(&adc_baseline_high, &adc_voltage_high, ADC2_CHANNEL_HIGH) ) {
         errorMsg = "Invalid current sensor. Check your current sensor transformer connections.";
         ESP_LOGE(PROCESS_COMMAND_TAG, "%s",errorMsg);
         g_http_command_result = convert_to_json_format(false, errorMsg);
+        return;
     }
+
+    asprintf(&xbuffer, "adc_baseline_high is %d, adc_baseline_low is %d", adc_baseline_high, adc_baseline_low );
+    g_http_command_result = convert_to_json_format(true, xbuffer);
+    free(xbuffer);
 }
 
 

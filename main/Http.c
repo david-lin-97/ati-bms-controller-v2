@@ -1011,21 +1011,6 @@ static esp_err_t http_server_restart_controller_json_handler(httpd_req_t *req)
             }else{
                 ESP_LOGW(HTTP_TAG,"Current sensor type not updated");
             }
-
-
-//            if(strcmp(currentSensorType_str, CS_25AMP) == 0){
-//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_25_AMP));
-//            } else if (strcmp(currentSensorType_str, CS_50AMP) == 0) {
-//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_50_AMP));
-//            } else if (strcmp(currentSensorType_str, CS_100AMP) == 0) {
-//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_100_AMP));
-//            } else if (strcmp(currentSensorType_str, CS_200AMP) == 0) {
-//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_200_AMP));
-//            } else if (strcmp(currentSensorType_str, CS_400AMP) == 0) {
-//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_400_AMP));
-//            } else {
-//                ESP_LOGW(HTTP_TAG,"Current sensor type not updated");
-//            }
         }
     }
 

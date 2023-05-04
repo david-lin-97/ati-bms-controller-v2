@@ -21,8 +21,8 @@
 #define MOVING_AVG_SIZE           4
 #define SAMPLING_SIZE             16
 
-#define LOW_CURRENT_CRITERIA      80  // Tested with David to come up with the low current criteria.
-#define CURRENT_SENSOR_BASE_LINE  1551
+#define LOW_CURRENT_CRITERIA      50  // Tested with David to come up with the low current criteria.
+
 
 typedef struct{ __attribute__((__packed__))
         int averageBuffer[MOVING_AVG_SIZE];
@@ -43,12 +43,9 @@ static MovingAvedef_t m_CurrentLow;
 static MovingAvedef_t m_CurrentHigh;
 
 
-uint16_t m_current_sensor_baseline_low;
-uint16_t m_current_sensor_baseline_high;
-uint8_t  m_CurrentSensorType;
-int16_t m_VoltageFactor = 388;
-
-
+uint16_t s_current_sensor_baseline_low;
+uint16_t s_current_sensor_baseline_high;
+int16_t s_voltage_factor = 388;
 
 /*
  * Function     :scaleCurrent
@@ -60,20 +57,23 @@ static int16_t scaleCurrent(uint16_t adcRawVal, uint8_t high_low)
 {
     int16_t scaledCurrent =0;
     scaledCurrent = adcRawVal;
+    uint16_t current_sensor_type = CtrlMngrControlInfo()->currentSensorType;
+
 
     ESP_LOGD(ADC_TAG, " scaledCurrent before before substracting baseline is %d",scaledCurrent);
 
     if(scaledCurrent > 3){
         if (high_low == ADC2_CHANNEL_LOW){
-            scaledCurrent -= m_current_sensor_baseline_low;
+            scaledCurrent -= s_current_sensor_baseline_low;
             ESP_LOGI(ADC_TAG, " low scaledCurrent: %d",scaledCurrent);
+
         }else if (high_low == ADC2_CHANNEL_HIGH){
-            scaledCurrent -= m_current_sensor_baseline_high;
+            scaledCurrent -= s_current_sensor_baseline_high;
             ESP_LOGI(ADC_TAG, " high scaledCurrent %d",scaledCurrent);
         }
     }
 
-    return (scaledCurrent * m_CurrentSensorType / m_VoltageFactor);
+    return (scaledCurrent * current_sensor_type / s_voltage_factor);
 }
 
 /*
@@ -135,7 +135,7 @@ void AdcMeasureCurrentLow(void)
 
     int len = sizeof( m_CurrentLow.averageBuffer) / sizeof( int );
 
-    for ( int i = 0; i <= SAMPLING_SIZE; i++ )
+    for ( int i = 0; i < SAMPLING_SIZE; i++ )
     {
         readAdcChannel(ADC2_CHANNEL_LOW, &adc_raw, &adc_voltage);
         currentSamples += scaleCurrent(adc_raw, ADC2_CHANNEL_LOW);
@@ -166,7 +166,7 @@ void AdcMeasureCurrentHigh(void)
 
     int len = sizeof( m_CurrentHigh.averageBuffer) / sizeof( int );
 
-    for ( int i = 0; i <= SAMPLING_SIZE; i++ )
+    for ( int i = 0; i < SAMPLING_SIZE; i++ )
     {
         readAdcChannel(ADC2_CHANNEL_HIGH, &adc_raw, &adc_voltage);
         currentSamples += scaleCurrent(adc_raw, ADC2_CHANNEL_HIGH);
@@ -231,9 +231,8 @@ void AdcCalibrationInit(void)
     ESP_ERROR_CHECK(adc2_config_channel_atten(ADC2_CHANNEL_HIGH, ADC_ATTENUATION));
 
     //By default, set these baseline for current sensor type of 200Amp.
-    m_current_sensor_baseline_low = CURRENT_SENSOR_BASE_LINE;
-    m_current_sensor_baseline_high = CURRENT_SENSOR_BASE_LINE;
-    m_CurrentSensorType = CtrlMngrControlInfo()->currentSensorType;
+    s_current_sensor_baseline_low = CtrlMngrControlInfo()->current_baseline_low;
+    s_current_sensor_baseline_high = CtrlMngrControlInfo()->current_baseline_high;
 
 }
 
@@ -241,7 +240,7 @@ void AdcCalibrationInit(void)
  * Function     : AdcEvalCurrentBaseline
  * Description  : Evaluates the current baseline.
  *              : IMPORTANT: HW setup - Current Transformer(ex. HSTS016L) should NOT
- *                be connected to any wiresin order to get the baseline current.
+ *                be connected to any wire since order to get the baseline current.
  * Parameters   :
  * Returns      :
  */
@@ -254,7 +253,7 @@ bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltag
     uint16_t adc_raw, adc_voltage;
     uint16_t adc_raw_average, adc_voltageg_ave;
 
-    for ( int i = 0; i <= SAMPLING_SIZE; i++)
+    for ( int i = 0; i < SAMPLING_SIZE; i++)
     {
         readAdcChannel(high_low, &adc_raw, &adc_voltage);
         currentSamples+= adc_raw;
@@ -270,31 +269,18 @@ bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltag
 
     // This is to check that we are in the range of 2500 mV when we are setting for the baseline.
     // 2500 voltage is the value that means no current is flowing in the current transformer.
-    if ( adc_voltageg_ave > 1400 && adc_voltageg_ave < 1600 )
-    {
+    if ( adc_raw_average > 1400 && adc_raw_average < 1600 ){
         if (high_low == ADC2_CHANNEL_LOW) {
-            m_current_sensor_baseline_low = adc_raw_average;
-            FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_LOW], m_current_sensor_baseline_low );
+            s_current_sensor_baseline_low = adc_raw_average;
+            FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_LOW], s_current_sensor_baseline_low );
 
         }else if(high_low == ADC2_CHANNEL_HIGH){
-            m_current_sensor_baseline_high = adc_raw_average;
-            FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_HIGH], m_current_sensor_baseline_high );
+            s_current_sensor_baseline_high = adc_raw_average;
+            FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_HIGH], s_current_sensor_baseline_high );
         }
         return true;
-    }
-    else
-    {
+    }else{
         return false;
     }
-}
-
-/*
- * Function     : AdcSetCurrentSensorType
- * Description  : Sets the current sensor type to be used during scaling.
- * Parameters   : See Adc.h for the current sensor type
- * Returns      :
- */
-void AdcSetCurrentSensorType(uint8_t type){
-    m_CurrentSensorType = type;
 }
 

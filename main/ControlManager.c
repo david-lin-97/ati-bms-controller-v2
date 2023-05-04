@@ -287,6 +287,13 @@ static void updateSettings(){
         m_device.csMultiplier = MIN_CURRENT_SENSOR_MULTIPLIER;
     }
 
+    if (m_device.current_baseline_low == 0xff){
+        m_device.current_baseline_low = CURRENT_SENSOR_BASE_LINE;
+    }
+
+    if (m_device.current_baseline_high == 0xff){
+        m_device.current_baseline_high = CURRENT_SENSOR_BASE_LINE;
+    }
 }
 
 static void flashingStatusLed(uint8_t cntr, uint16_t delay)
@@ -669,6 +676,7 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
                 ret = FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], m_device.currentSensorType) ? true : false;
                 g_HwConfigChangeFromPrevious = true;
             }
+
         }else{
             ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for current sensor type:, %d ",value[0] );
             ret = false;

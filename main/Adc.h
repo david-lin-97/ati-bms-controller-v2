@@ -22,6 +22,7 @@
 
 #define ADC2_CHANNEL_LOW                    ADC2_CHANNEL_4
 #define ADC2_CHANNEL_HIGH                   ADC2_CHANNEL_1
+#define CURRENT_SENSOR_BASE_LINE            1493
 
 void AdcCalibrationInit(void);
 void AdcMeasureCurrentLow(void);
