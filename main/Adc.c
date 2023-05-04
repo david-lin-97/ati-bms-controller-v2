@@ -24,7 +24,7 @@
 #define MOVING_AVG_SIZE           4
 #define SAMPLING_SIZE             16
 
-#define LOW_CURRENT_CRITERIA      20
+#define LOW_CURRENT_CRITERIA      80  // Tested with David to come up with the low current criteria.
 #define CURRENT_SENSOR_BASE_LINE  1551
 
 typedef struct{ __attribute__((__packed__))
@@ -129,7 +129,7 @@ static void readAdcChannel(uint8_t adc2_channel, uint16_t *adc_raw, uint16_t *ad
  */
 void AdcMeasureCurrentLow(void)
 {
-    int16_t scaledCurrentAve =0;
+    int32_t scaledCurrentAve =0;
     int32_t currentSamples =0 ;
     uint16_t adc_raw=0, adc_voltage=0;
 
@@ -142,6 +142,7 @@ void AdcMeasureCurrentLow(void)
     }
 
     scaledCurrentAve= currentSamples / SAMPLING_SIZE;
+    scaledCurrentAve /= 11;
 
     m_CurrentMovingAveDataLow = movingAvg(m_CurrentLow.averageBuffer, &m_CurrentLow.sum, m_CurrentLow.bufferPos, len, scaledCurrentAve);
 
@@ -159,7 +160,7 @@ void AdcMeasureCurrentLow(void)
  */
 void AdcMeasureCurrentHigh(void)
 {
-    int16_t scaledCurrentAve =0;
+    int32_t scaledCurrentAve =0;
     int32_t currentSamples =0 ;
     uint16_t adc_raw=0, adc_voltage=0;
 
@@ -197,7 +198,7 @@ int16_t AdcGetCurrentData(void)
     ESP_LOGI(ADC_TAG, "raw  data:  %d", m_Adc_raw);
     ESP_LOGI(ADC_TAG, "cali  data: %d", m_AdcVoltage);
 
-    movingAve = m_CurrentMovingAveDataLow < LOW_CURRENT_CRITERIA ? m_CurrentMovingAveDataLow : m_CurrentMovingAveDataHigh;
+    movingAve = abs(m_CurrentMovingAveDataLow) < LOW_CURRENT_CRITERIA ? m_CurrentMovingAveDataLow : m_CurrentMovingAveDataHigh;
     return (movingAve * deviceInfo->csMultiplier);
 }
 

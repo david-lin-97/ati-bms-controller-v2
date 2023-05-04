@@ -781,14 +781,16 @@ static void CommandAdcGetCurrentBaseline(void)
     char *reqControllerId;
     char *xbuffer;
 
-    if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, MISSING_CONTROLLER_ID);
-        return;
-    }
+//    if ( !GetArg(&reqControllerId)){
+//        ESP_LOGW(PROCESS_COMMAND_TAG, MISSING_CONTROLLER_ID);
+//        return;
+//    }
+//
+//    if (!checkControllerId(reqControllerId)){
+//       return;
+//    }
 
-    if (!checkControllerId(reqControllerId)){
-       return;
-    }
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAdcGetCurrentBaseline");
 
     if ( AdcEvalCurrentBaseline(&adc_baseline, &adc_voltage) )
     {
@@ -798,7 +800,7 @@ static void CommandAdcGetCurrentBaseline(void)
         free(xbuffer);
 
     }else{
-        errorMsg = "Invalid Adc current baseline. Check your current transformer connections.";
+        errorMsg = "Invalid current sensor. Check your current sensor transformer connections.";
         ESP_LOGE(PROCESS_COMMAND_TAG, "%s",errorMsg);
         g_http_command_result = convert_to_json_format(false, errorMsg);
     }
@@ -1583,12 +1585,18 @@ static void CommandUpdateConfig(void)
             return;
         }
 
-        suspend_get_cell_data_task();
-        snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", cellId, configtype, param[0], param[1] );
-        UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-        ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-        vTaskDelay(200/portTICK_PERIOD_MS);
-        resume_get_cell_data_task();
+        if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
+            CommandAdcGetCurrentBaseline();
+
+        }else{
+
+            suspend_get_cell_data_task();
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", cellId, configtype, param[0], param[1] );
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(200/portTICK_PERIOD_MS);
+            resume_get_cell_data_task();
+        }
     } else {
         //do nothing
         ESP_LOGW(PROCESS_COMMAND_TAG, "Config type: %d", configtype);
@@ -1813,6 +1821,11 @@ static void CommandExternalDevReqData(void)
     } else {
         if (fromCellId > toCellId){
             ESP_LOGW(PROCESS_COMMAND_TAG, "toCellId should be greater than fromCellId. fromCellId: %d, toCellId: %d",fromCellId,toCellId );
+            return;
+        }
+
+        if (fromCellId == 0){
+            ESP_LOGW(PROCESS_COMMAND_TAG, "fromCellId should not be zero.");
             return;
         }
 
