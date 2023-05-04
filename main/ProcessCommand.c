@@ -117,7 +117,6 @@ static void CommandNull(char *str);
 static void CommandFlashWrite(void);
 static void CommandFlashRead(void);
 static void CommandListPeers(void);
-static void CommandAdcSetCurrentSensorType(void);
 static void CommandAdcGetCurrentBaseline(void);
 
 extern uint8_t g_external_pairing_signal_status;
@@ -490,7 +489,6 @@ static const TCommand commandTable[] = {
 	{ "etp",    CommandChangeTotalCellsPaired, "<total cells paired>" },
 	{ "erf",    CommandDumpFlashMemory, "" },
 	{ "ecb",    CommandAdcGetCurrentBaseline, "" },
-    { "ect",    CommandAdcSetCurrentSensorType, "" },
     { "eef",    CommandEraseCellModuleFlash, "" },
     { "esr",    CommandSuspendResumeCellData, "" },
     { "egf",    CommandGetCellResRef, "" },
@@ -717,56 +715,6 @@ static void CommandListPeers(void)
 }
 
 /*
- * Function     : CommandAdcSetCurrentSensorType
- * Description  : From postman, send the ect command with the current type.
- *              : After selecting the current sensor type, it will run to get the
- *                current baseline, by running CommandAdcGetCurrentBaseline().
- * Parameters   :
- * Returns      :
- */
-static void CommandAdcSetCurrentSensorType(void)
-{
-    int currentSensorType;
-    char *reqControllerId;
-    char *xbuffer;
-
-    if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, MISSING_CONTROLLER_ID);
-        return;
-    }
-
-    if (!checkControllerId(reqControllerId)){
-       return;
-    }
-
-    if (!GetIntArg(&(currentSensorType) )){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAdcSetCurrentSensorType: Missing parameter");
-        return;
-    }
-
-    if ( currentSensorType != CURRENT_TYPE_25_AMP  ||
-         currentSensorType != CURRENT_TYPE_50_AMP  ||
-         currentSensorType != CURRENT_TYPE_100_AMP ||
-         currentSensorType != CURRENT_TYPE_200_AMP ||
-         currentSensorType != CURRENT_TYPE_400_AMP )
-    {
-        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandAdcSetCurrentSensorType: Incorrect Parameter");
-        g_http_command_result = convert_to_json_format(false, "Not supported. Enter either 25, 50, 100, 200 and 400");
-        return;
-    }
-
-    AdcSetCurrentSensorType(currentSensorType);
-    FlashWrite( m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], currentSensorType );
-
-    asprintf(&xbuffer, "adc current type is %d AMP", currentSensorType );
-    g_http_command_result = convert_to_json_format(true, xbuffer);
-
-    CommandAdcGetCurrentBaseline();
-    free(xbuffer);
-
-}
-
-/*
  * Function     : CommandAdcGetCurrentBaseline
  * Description  : Calibrates the high and low baselines for the selected current type.
  *              : IMPORTANT NOTE: When acquiring the current baseline, the current sensor type
@@ -784,7 +732,7 @@ static void CommandAdcGetCurrentBaseline(void)
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAdcGetCurrentBaseline");
 
     // Calibration for LOW CHANNEL
-    if ( !AdcEvalCurrentBaseline(&adc_baseline_low, &adc_voltage_low, ADC2_CHANNEL_LOW) ) {
+    if ( !adc_calibrate_baseline(&adc_baseline_low, &adc_voltage_low, ADC2_CHANNEL_LOW) ) {
         errorMsg = "Invalid current sensor. Check your current sensor transformer connections.";
         ESP_LOGE(PROCESS_COMMAND_TAG, "%s",errorMsg);
         g_http_command_result = convert_to_json_format(false, errorMsg);
@@ -792,7 +740,7 @@ static void CommandAdcGetCurrentBaseline(void)
     }
 
     // Calibration for HIGH CHANNEL
-    if ( !AdcEvalCurrentBaseline(&adc_baseline_high, &adc_voltage_high, ADC2_CHANNEL_HIGH) ) {
+    if ( !adc_calibrate_baseline(&adc_baseline_high, &adc_voltage_high, ADC2_CHANNEL_HIGH) ) {
         errorMsg = "Invalid current sensor. Check your current sensor transformer connections.";
         ESP_LOGE(PROCESS_COMMAND_TAG, "%s",errorMsg);
         g_http_command_result = convert_to_json_format(false, errorMsg);
@@ -1351,7 +1299,7 @@ static void CommandUpdResponse(void){
     cellData->cell_sleep_request    = param[7]; // sleep request status
 
     // Control module will store the measured current only in cell id 1.
-    cellData->current = param[0] == 1 ? AdcGetCurrentData() : -999;
+    cellData->current = param[0] == 1 ? adc_get_current() : -999;
 
     if ( cellData->cell_sleep_request == true )
     {

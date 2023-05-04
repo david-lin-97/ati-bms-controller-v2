@@ -24,13 +24,12 @@
 #define ADC2_CHANNEL_HIGH                   ADC2_CHANNEL_1
 #define CURRENT_SENSOR_BASE_LINE            1493
 
-void AdcCalibrationInit(void);
-void AdcMeasureCurrentLow(void);
-void AdcMeasureCurrentHigh(void);
-int16_t AdcGetCurrentData(void);
+void adc_init(void);
+void adc_measure_current_low(void);
+void adc_measure_current_high(void);
+int16_t adc_get_current(void);
 // Should be done during the current sensor calibration....
-bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltage, uint8_t high_low);
-void AdcSetCurrentSensorType(uint8_t type);
+bool adc_calibrate_baseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltage, uint8_t high_low);
 
 
 #endif /* MAIN_ADC_H_ */

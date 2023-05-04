@@ -317,7 +317,7 @@ void CtrlMngrInit(){
 
     GpioInit();
     loadFlashMemory();
-    AdcCalibrationInit();
+    adc_init();
 
     getMacAddress();
     updateSettings();
