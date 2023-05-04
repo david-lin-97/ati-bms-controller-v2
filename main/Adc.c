@@ -39,13 +39,12 @@ static int16_t s_current_moving_ave_data_high;
 
 static esp_adc_cal_characteristics_t m_adc2_chars;
 static bool s_calibration_enable;
-static MovingAvedef_t m_current_low;
-static MovingAvedef_t m_current_high;
+static MovingAvedef_t s_current_low;
+static MovingAvedef_t s_current_high;
+static char s_current_reading[10];
 
+static int16_t s_voltage_factor = 388;
 
-uint16_t s_current_sensor_baseline_low;
-uint16_t s_current_sensor_baseline_high;
-int16_t s_voltage_factor = 388;
 
 /*
  * Function     :scale_current
@@ -64,12 +63,12 @@ static int16_t scale_current(uint16_t adcRawVal, uint8_t high_low)
 
     if(scaledCurrent > 3){
         if (high_low == ADC2_CHANNEL_LOW){
-            scaledCurrent -= s_current_sensor_baseline_low;
-            ESP_LOGI(ADC_TAG, " low scaledCurrent: %d",scaledCurrent);
+            scaledCurrent -= CtrlMngrControlInfo()->current_baseline_low;
+            ESP_LOGD(ADC_TAG, " low scaledCurrent: %d",scaledCurrent);
 
         }else if (high_low == ADC2_CHANNEL_HIGH){
-            scaledCurrent -= s_current_sensor_baseline_high;
-            ESP_LOGI(ADC_TAG, " high scaledCurrent %d",scaledCurrent);
+            scaledCurrent -= CtrlMngrControlInfo()->current_baseline_high;
+            ESP_LOGD(ADC_TAG, " high scaledCurrent %d",scaledCurrent);
         }
     }
 
@@ -111,11 +110,11 @@ static void read_adc_channel(uint8_t adc2_channel, uint16_t *adc_raw, uint16_t *
         ret = adc2_get_raw(adc2_channel, ADC_WIDTH_BIT_DEFAULT, (int*)&s_Adc_raw);
     } while (ret == ESP_ERR_INVALID_STATE);
     ESP_ERROR_CHECK(ret);
-    ESP_LOGD(ADC_TAG, "raw  data: %d", s_Adc_raw);
+    ESP_LOGD(ADC_TAG, "received data from adc2_get_raw(): %d", s_Adc_raw);
 
     if (s_calibration_enable) {
         s_adc_voltage = esp_adc_cal_raw_to_voltage(s_Adc_raw, &m_adc2_chars);
-        ESP_LOGD(ADC_TAG, "cali data: %d mV", s_adc_voltage);
+        ESP_LOGD(ADC_TAG, "received data from esp_adc_cal_raw_to_voltage(): %d mV", s_adc_voltage);
     }
     *adc_raw = s_Adc_raw;
     *adc_voltage = s_adc_voltage;
@@ -133,7 +132,7 @@ void adc_measure_current_low(void)
     int32_t currentSamples =0 ;
     uint16_t adc_raw=0, adc_voltage=0;
 
-    int len = sizeof( m_current_low.averageBuffer) / sizeof( int );
+    int len = sizeof( s_current_low.averageBuffer) / sizeof( int );
 
     for ( int i = 0; i < SAMPLING_SIZE; i++ )
     {
@@ -144,11 +143,11 @@ void adc_measure_current_low(void)
     scaledCurrentAve= currentSamples / SAMPLING_SIZE;
     scaledCurrentAve /= 11;
 
-    s_current_moving_ave_data_low = moving_avg(m_current_low.averageBuffer, &m_current_low.sum, m_current_low.bufferPos, len, scaledCurrentAve);
+    s_current_moving_ave_data_low = moving_avg(s_current_low.averageBuffer, &s_current_low.sum, s_current_low.bufferPos, len, scaledCurrentAve);
 
-    m_current_low.bufferPos++;
-    if (m_current_low.bufferPos >= len){
-        m_current_low.bufferPos = 0;
+    s_current_low.bufferPos++;
+    if (s_current_low.bufferPos >= len){
+        s_current_low.bufferPos = 0;
     }
 }
 
@@ -164,7 +163,7 @@ void adc_measure_current_high(void)
     int32_t currentSamples =0 ;
     uint16_t adc_raw=0, adc_voltage=0;
 
-    int len = sizeof( m_current_high.averageBuffer) / sizeof( int );
+    int len = sizeof( s_current_high.averageBuffer) / sizeof( int );
 
     for ( int i = 0; i < SAMPLING_SIZE; i++ )
     {
@@ -174,11 +173,11 @@ void adc_measure_current_high(void)
 
     scaledCurrentAve= currentSamples / SAMPLING_SIZE;
 
-    s_current_moving_ave_data_high = moving_avg(m_current_high.averageBuffer, &m_current_high.sum, m_current_high.bufferPos, len, scaledCurrentAve);
+    s_current_moving_ave_data_high = moving_avg(s_current_high.averageBuffer, &s_current_high.sum, s_current_high.bufferPos, len, scaledCurrentAve);
 
-    m_current_high.bufferPos++;
-    if (m_current_high.bufferPos >= len){
-        m_current_high.bufferPos = 0;
+    s_current_high.bufferPos++;
+    if (s_current_high.bufferPos >= len){
+        s_current_high.bufferPos = 0;
     }
 }
 
@@ -195,10 +194,19 @@ int16_t adc_get_current(void)
     ControllerDeviceInfo_t *deviceInfo;
     deviceInfo = CtrlMngrControlInfo();
 
-    ESP_LOGI(ADC_TAG, "raw  data:  %d", s_Adc_raw);
-    ESP_LOGI(ADC_TAG, "voltage  data: %d", s_adc_voltage);
+    memset(s_current_reading,' ', sizeof(s_current_reading));
+
+    ESP_LOGI(ADC_TAG, "s_Adc_raw:  %d", s_Adc_raw);
+    ESP_LOGI(ADC_TAG, "s_adc_voltage: %d", s_adc_voltage);
 
     movingAve = abs(s_current_moving_ave_data_low) < LOW_CURRENT_CRITERIA ? s_current_moving_ave_data_low : s_current_moving_ave_data_high;
+
+//    sprintf(s_current_reading,"%d",(movingAve * deviceInfo->csMultiplier));
+
+    ESP_LOGI(ADC_TAG, "s_current_moving_ave_data_low: %d", s_current_moving_ave_data_low);
+    ESP_LOGI(ADC_TAG, "s_current_moving_ave_data_high: %d", s_current_moving_ave_data_high);
+    ESP_LOGI(ADC_TAG, "Current reading: %s", s_current_reading);
+
     return (movingAve * deviceInfo->csMultiplier);
 }
 
@@ -231,8 +239,8 @@ void adc_init(void)
     ESP_ERROR_CHECK(adc2_config_channel_atten(ADC2_CHANNEL_HIGH, ADC_ATTENUATION));
 
     //By default, set these baseline for current sensor type of 200Amp.
-    s_current_sensor_baseline_low = CtrlMngrControlInfo()->current_baseline_low;
-    s_current_sensor_baseline_high = CtrlMngrControlInfo()->current_baseline_high;
+    ESP_LOGW(ADC_TAG, "csb(L): %d", CtrlMngrControlInfo()->current_baseline_low);
+    ESP_LOGW(ADC_TAG, "csb(H): %d",CtrlMngrControlInfo()->current_baseline_high);
 }
 
 /*
@@ -270,12 +278,12 @@ bool adc_calibrate_baseline(uint16_t *baseline, uint16_t *adcVoltage, uint8_t hi
     // 2500 voltage is the value that means no current is flowing in the current transformer.
     if ( adc_raw_average > 1400 && adc_raw_average < 1600 ){
         if (high_low == ADC2_CHANNEL_LOW) {
-            s_current_sensor_baseline_low = adc_raw_average;
-            FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_LOW], s_current_sensor_baseline_low );
+            CtrlMngrControlInfo()->current_baseline_low = adc_raw_average;
+            FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_LOW], adc_raw_average );
 
         }else if(high_low == ADC2_CHANNEL_HIGH){
-            s_current_sensor_baseline_high = adc_raw_average;
-            FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_HIGH], s_current_sensor_baseline_high );
+            CtrlMngrControlInfo()->current_baseline_high = adc_raw_average;
+            FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_HIGH], adc_raw_average );
         }
         return true;
     }else{

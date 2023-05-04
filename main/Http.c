@@ -933,9 +933,10 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
         cJSON_AddItemToObject(root, "ats", cJSON_CreateString(IS_AUTO_TERN_ENABLE()?DISABLE:ENABLE));
 
         out = cJSON_PrintUnformatted(root);
-        cJSON_Delete(root);
         strcpy(hwInfoJSON, out);
         ESP_LOGW(HTTP_TAG, "%s",out);
+        cJSON_free(out);
+        cJSON_Delete(root);
     }
 
 //    memcpy(ipInfoJSON,out,sizeof(ipInfoJSON));
@@ -1061,6 +1062,37 @@ esp_err_t http_server_restart_status_handler(httpd_req_t *req)
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, restartJSON, strlen(restartJSON));
+
+    return ESP_OK;
+}
+
+/*
+ * Current readings.
+ */
+static esp_err_t http_server_get_current_readings_handler(httpd_req_t *req)
+{
+    ESP_LOGI(HTTP_TAG,"/currentReading.json");
+//    char current_reading_json[100];
+    cJSON *root;
+    char *out;
+
+//    memset(current_reading_json, 0, sizeof(current_reading_json));
+
+    root = cJSON_CreateObject();
+//    cJSON_AddItemToObject(root, "current_reading", cJSON_CreateNumber(adc_get_current()));
+    cJSON_AddItemToObject(root, "current_reading", cJSON_CreateNumber(adc_get_current()));
+    cJSON_AddItemToObject(root, "baseline_low", cJSON_CreateNumber(CtrlMngrControlInfo()->current_baseline_low));
+    cJSON_AddItemToObject(root, "baseline_high", cJSON_CreateNumber(CtrlMngrControlInfo()->current_baseline_high));
+    out = cJSON_PrintUnformatted(root);
+//    strcpy(current_reading_json, out);
+    ESP_LOGW(HTTP_TAG, "%s",out);
+
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, out, strlen(out));
+
+    cJSON_free(out);
+    cJSON_Delete(root);
 
     return ESP_OK;
 }
@@ -1253,6 +1285,15 @@ static httpd_handle_t start_webserver(void)
                 .user_ctx = NULL
         };
         httpd_register_uri_handler(http_server_handle, &restart_status);
+
+        // register currentReadings
+        httpd_uri_t current_reading = {
+                .uri = "/currentReading.json",
+                .method = HTTP_GET,
+                .handler = http_server_get_current_readings_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &current_reading);
 
         httpd_register_basic_auth(http_server_handle);
 

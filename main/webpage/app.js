@@ -12,6 +12,7 @@ $(document).ready(function(){
 	hideStaticIpLabelDefault();
 	getConnectInfo();
 	getHardwareSettingsInfo();
+	startCurrentReadingInterval();
 	$("#connect_wifi").on("click", function(){
 		checkCredentials();
 	}); 
@@ -434,4 +435,22 @@ function restartTimer()
         restartTimerVar = setTimeout(restartTimer, 1000);
     }
 }
+
+/**
+ * Gets the measured current readings from the current sensor.
+ */
+function getCurrentReadings()
+{
+	$.getJSON('/currentReading.json',function(data) {
+		$("#measured_current_reading").text(data["current_reading"]);
+		$("#curren_baseline_low").text(data["baseline_low"]);
+		$("#curren_baseline_high").text(data["baseline_high"]);		
+	});	
+}
+
+function startCurrentReadingInterval()
+{
+	setInterval(getCurrentReadings, 5000);
+}
+
 

@@ -96,6 +96,21 @@ h4 {
 	display:inline;
 }
 
+#measured_current_label,#measured_current_reading {
+	display:inline;
+	color: #1d3557;
+}
+
+#curren_baseline_low_label,#curren_baseline_low {
+	display:inline;
+	color: #1d3557;
+}
+
+#curren_baseline_high_label,#curren_baseline_high {
+	display:inline;
+	color: #1d3557;
+}
+
 #rssi {
 	color: #1d3557;
 }

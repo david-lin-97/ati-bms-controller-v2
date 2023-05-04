@@ -317,10 +317,10 @@ void CtrlMngrInit(){
 
     GpioInit();
     loadFlashMemory();
+    updateSettings();
     adc_init();
 
     getMacAddress();
-    updateSettings();
     uartDeviceInit();
     ProcessCommandInit();
 
