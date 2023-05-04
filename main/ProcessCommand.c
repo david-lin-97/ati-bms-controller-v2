@@ -778,23 +778,26 @@ static void CommandAdcGetCurrentBaseline(void)
 {
     uint16_t adc_baseline =0, adc_voltage =0;
     char *errorMsg;
-    char *reqControllerId;
     char *xbuffer;
-
-//    if ( !GetArg(&reqControllerId)){
-//        ESP_LOGW(PROCESS_COMMAND_TAG, MISSING_CONTROLLER_ID);
-//        return;
-//    }
-//
-//    if (!checkControllerId(reqControllerId)){
-//       return;
-//    }
 
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAdcGetCurrentBaseline");
 
-    if ( AdcEvalCurrentBaseline(&adc_baseline, &adc_voltage) )
+    // Calibration for LOW CHANNEL
+    if ( AdcEvalCurrentBaseline(&adc_baseline, &adc_voltage, ADC2_CHANNEL_LOW) )
     {
-        FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE], adc_baseline );
+        asprintf(&xbuffer, "adc baseline is %d, adc voltage is %d", adc_baseline, adc_voltage );
+        g_http_command_result = convert_to_json_format(true, xbuffer);
+        free(xbuffer);
+
+    }else{
+        errorMsg = "Invalid current sensor. Check your current sensor transformer connections.";
+        ESP_LOGE(PROCESS_COMMAND_TAG, "%s",errorMsg);
+        g_http_command_result = convert_to_json_format(false, errorMsg);
+    }
+
+    // Calibration for HIGH CHANNEL
+    if ( AdcEvalCurrentBaseline(&adc_baseline, &adc_voltage, ADC2_CHANNEL_HIGH) )
+    {
         asprintf(&xbuffer, "adc baseline is %d, adc voltage is %d", adc_baseline, adc_voltage );
         g_http_command_result = convert_to_json_format(true, xbuffer);
         free(xbuffer);

@@ -27,7 +27,8 @@ typedef enum {
     NVM_CELL_NTC_RES_HYST,
     NVM_CELL_SLEEP_VOLTAGE_THRESH,
     // key string for adc baseline
-    NVM_ADC_BASELINE,
+    NVM_ADC_BASELINE_LOW,
+    NVM_ADC_BASELINE_HIGH,
     NVM_ADC_CURRENTSENSORTYPE,
     // Device Info
     NVM_POWERSUPPLY,
@@ -61,17 +62,18 @@ static const char* m_NVM_KeyString[] = {
     "CellVoltHyst",                        // 11, configParam->cellVoltHyst
     "NtcResHyst",                          // 12, configParam->NtcResHyst
     "SleepVoltThresh",                     // 13, configParam->sleepVoltageThreshold
-    // key string for adc baseline
-    "AdcBaseline",
+    // key string for current sensor baseline
+    "AdcBLLow",
+    "AdcBLHigh",
     "AdcCurrentType",
     // Device Info
-    "PwrSupply",                            // 16
+    "PwrSupply",                            // 17
     "SlpCtrlStatus",
     "ExtDevSerialTyp",
     "Rs485TernEn",
     "IOinput1",
     "IOoutput1",
-    "IOoutput2",                            // 22
+    "IOoutput2",
     "staticIpflag",
     "csMult"
 };

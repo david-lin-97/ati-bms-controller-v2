@@ -10,15 +10,12 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/adc.h"
-#include "esp_adc_cal.h"
+
 
 #include "Adc.h"
 #include "Flash.h"
 #include "ControlManager.h"
 
-
-#define ADC2_CHANNEL_LOW          ADC2_CHANNEL_4
-#define ADC2_CHANNEL_HIGH         ADC2_CHANNEL_1
 #define ADC_ATTENUATION           ADC_ATTEN_DB_11
 #define ADC_CALI_SCHEME           ESP_ADC_CAL_VAL_EFUSE_TP_FIT
 #define MOVING_AVG_SIZE           4
@@ -46,7 +43,8 @@ static MovingAvedef_t m_CurrentLow;
 static MovingAvedef_t m_CurrentHigh;
 
 
-uint16_t m_CurrentSensorBaseline;
+uint16_t m_current_sensor_baseline_low;
+uint16_t m_current_sensor_baseline_high;
 uint8_t  m_CurrentSensorType;
 int16_t m_VoltageFactor = 388;
 
@@ -58,20 +56,22 @@ int16_t m_VoltageFactor = 388;
  * Parameters   :
  * Returns      :
  */
-static int16_t scaleCurrent(uint16_t adcRawVal)
+static int16_t scaleCurrent(uint16_t adcRawVal, uint8_t high_low)
 {
     int16_t scaledCurrent =0;
     scaledCurrent = adcRawVal;
 
-//    ESP_LOGW(ADC_TAG, " m_CurrentSensorBaseline is %d",m_CurrentSensorBaseline);
     ESP_LOGD(ADC_TAG, " scaledCurrent before before substracting baseline is %d",scaledCurrent);
 
-    if(scaledCurrent > 3)
-    {
-        scaledCurrent -= m_CurrentSensorBaseline;
+    if(scaledCurrent > 3){
+        if (high_low == ADC2_CHANNEL_LOW){
+            scaledCurrent -= m_current_sensor_baseline_low;
+            ESP_LOGI(ADC_TAG, " low scaledCurrent: %d",scaledCurrent);
+        }else if (high_low == ADC2_CHANNEL_HIGH){
+            scaledCurrent -= m_current_sensor_baseline_high;
+            ESP_LOGI(ADC_TAG, " high scaledCurrent %d",scaledCurrent);
+        }
     }
-
-    ESP_LOGD(ADC_TAG, " scaledCurrent before dividing current sensor type is %d",scaledCurrent);
 
     return (scaledCurrent * m_CurrentSensorType / m_VoltageFactor);
 }
@@ -138,7 +138,7 @@ void AdcMeasureCurrentLow(void)
     for ( int i = 0; i <= SAMPLING_SIZE; i++ )
     {
         readAdcChannel(ADC2_CHANNEL_LOW, &adc_raw, &adc_voltage);
-        currentSamples += scaleCurrent(adc_raw);
+        currentSamples += scaleCurrent(adc_raw, ADC2_CHANNEL_LOW);
     }
 
     scaledCurrentAve= currentSamples / SAMPLING_SIZE;
@@ -169,7 +169,7 @@ void AdcMeasureCurrentHigh(void)
     for ( int i = 0; i <= SAMPLING_SIZE; i++ )
     {
         readAdcChannel(ADC2_CHANNEL_HIGH, &adc_raw, &adc_voltage);
-        currentSamples += scaleCurrent(adc_raw);
+        currentSamples += scaleCurrent(adc_raw, ADC2_CHANNEL_HIGH);
     }
 
     scaledCurrentAve= currentSamples / SAMPLING_SIZE;
@@ -196,7 +196,7 @@ int16_t AdcGetCurrentData(void)
     deviceInfo = CtrlMngrControlInfo();
 
     ESP_LOGI(ADC_TAG, "raw  data:  %d", m_Adc_raw);
-    ESP_LOGI(ADC_TAG, "cali  data: %d", m_AdcVoltage);
+    ESP_LOGI(ADC_TAG, "voltage  data: %d", m_AdcVoltage);
 
     movingAve = abs(m_CurrentMovingAveDataLow) < LOW_CURRENT_CRITERIA ? m_CurrentMovingAveDataLow : m_CurrentMovingAveDataHigh;
     return (movingAve * deviceInfo->csMultiplier);
@@ -231,17 +231,10 @@ void AdcCalibrationInit(void)
     ESP_ERROR_CHECK(adc2_config_channel_atten(ADC2_CHANNEL_HIGH, ADC_ATTENUATION));
 
     //By default, set these baseline for current sensor type of 200Amp.
-    m_CurrentSensorBaseline = CURRENT_SENSOR_BASE_LINE;
-//    m_CurrentSensorType = CURRENT_TYPE_200_AMP;
+    m_current_sensor_baseline_low = CURRENT_SENSOR_BASE_LINE;
+    m_current_sensor_baseline_high = CURRENT_SENSOR_BASE_LINE;
     m_CurrentSensorType = CtrlMngrControlInfo()->currentSensorType;
 
-//    if ( FlashRead( m_NVM_KeyString[NVM_ADC_BASELINE], &value ) == true ){
-//        m_CurrentSensorBaseline = value;
-//    }
-//
-//    if ( FlashRead( m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], &value ) == true ){
-//        m_CurrentSensorType = value;
-//    }
 }
 
 /*
@@ -252,7 +245,7 @@ void AdcCalibrationInit(void)
  * Parameters   :
  * Returns      :
  */
-bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltage)
+bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltage, uint8_t high_low)
 {
 
     //Get a good sample size of the raw data....
@@ -263,7 +256,7 @@ bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltag
 
     for ( int i = 0; i <= SAMPLING_SIZE; i++)
     {
-        readAdcChannel(ADC2_CHANNEL_LOW, &adc_raw, &adc_voltage);
+        readAdcChannel(high_low, &adc_raw, &adc_voltage);
         currentSamples+= adc_raw;
         calibVoltageSamples+= adc_voltage;
         vTaskDelay(50/portTICK_PERIOD_MS);
@@ -279,7 +272,14 @@ bool AdcEvalCurrentBaseline(uint16_t *currentSensorBaseline, uint16_t *adcVoltag
     // 2500 voltage is the value that means no current is flowing in the current transformer.
     if ( adc_voltageg_ave > 1400 && adc_voltageg_ave < 1600 )
     {
-        m_CurrentSensorBaseline = adc_raw_average;
+        if (high_low == ADC2_CHANNEL_LOW) {
+            m_current_sensor_baseline_low = adc_raw_average;
+            FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_LOW], m_current_sensor_baseline_low );
+
+        }else if(high_low == ADC2_CHANNEL_HIGH){
+            m_current_sensor_baseline_high = adc_raw_average;
+            FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_HIGH], m_current_sensor_baseline_high );
+        }
         return true;
     }
     else
