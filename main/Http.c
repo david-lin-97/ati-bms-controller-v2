@@ -25,6 +25,7 @@
 #include "ProcessCommand.h"
 #include "tasksCommon.h"
 #include "Adc.h"
+#include "CommonStrings.h"
 
 
 /* A simple example that demonstrates how to create GET and POST
@@ -1097,6 +1098,28 @@ static esp_err_t http_server_get_current_readings_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+/*
+ * Current sensor calibration
+ */
+static esp_err_t http_server_calibrate_current_sensor_handler(httpd_req_t *req)
+{
+    ESP_LOGI(HTTP_TAG,"/calibrateCurrentSensor");
+    uint16_t adc_baseline_low =0, adc_voltage_low =0;
+    uint16_t adc_baseline_high =0, adc_voltage_high =0;
+
+    // Calibration for LOW CHANNEL
+    if ( !adc_calibrate_baseline(&adc_baseline_low, &adc_voltage_low, ADC2_CHANNEL_LOW) ) {
+        ESP_LOGE(HTTP_TAG, "%s",INVALID_CURRENT_SENSOR);
+    }
+
+    // Calibration for HIGH CHANNEL
+    if ( !adc_calibrate_baseline(&adc_baseline_high, &adc_voltage_high, ADC2_CHANNEL_HIGH) ) {
+        ESP_LOGE(HTTP_TAG, "%s",INVALID_CURRENT_SENSOR);
+    }
+
+    return ESP_OK;
+}
+
 
 
 static void httpd_register_basic_auth(httpd_handle_t server)
@@ -1288,12 +1311,21 @@ static httpd_handle_t start_webserver(void)
 
         // register currentReadings
         httpd_uri_t current_reading = {
-                .uri = "/currentReading.json",
+                .uri = "/currentReading",
                 .method = HTTP_GET,
                 .handler = http_server_get_current_readings_handler,
                 .user_ctx = NULL
         };
         httpd_register_uri_handler(http_server_handle, &current_reading);
+
+        // register currentReadings
+        httpd_uri_t calibrate_current_sensor = {
+                .uri = "/calibrateCurrentSensor",
+                .method = HTTP_POST,
+                .handler = http_server_calibrate_current_sensor_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &calibrate_current_sensor);
 
         httpd_register_basic_auth(http_server_handle);
 

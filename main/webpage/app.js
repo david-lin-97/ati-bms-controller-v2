@@ -441,7 +441,7 @@ function restartTimer()
  */
 function getCurrentReadings()
 {
-	$.getJSON('/currentReading.json',function(data) {
+	$.getJSON('/currentReading',function(data) {
 		$("#measured_current_reading").text(data["current_reading"]);
 		$("#curren_baseline_low").text(data["baseline_low"]);
 		$("#curren_baseline_high").text(data["baseline_high"]);		
@@ -451,6 +451,21 @@ function getCurrentReadings()
 function startCurrentReadingInterval()
 {
 	setInterval(getCurrentReadings, 5000);
+}
+
+/**
+ * Retrieves the selected data options and restarts the controller module
+ */
+function calibrateCurrentSensor()
+{
+	
+	$.ajax({
+		url: '/calibrateCurrentSensor',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,
+		data: { 'timestamp': Date.now() }
+	});	
 }
 
 

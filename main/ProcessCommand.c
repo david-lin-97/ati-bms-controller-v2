@@ -728,22 +728,21 @@ static void CommandAdcGetCurrentBaseline(void)
     uint16_t adc_baseline_high =0, adc_voltage_high =0;
     char *errorMsg;
     char *xbuffer;
-    errorMsg = "Invalid current sensor. Check your current sensor transformer connections.";
 
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAdcGetCurrentBaseline");
 
 
     // Calibration for LOW CHANNEL
     if ( !adc_calibrate_baseline(&adc_baseline_low, &adc_voltage_low, ADC2_CHANNEL_LOW) ) {
-        ESP_LOGE(PROCESS_COMMAND_TAG, "%s",errorMsg);
-        g_http_command_result = convert_to_json_format(false, errorMsg);
+        ESP_LOGE(PROCESS_COMMAND_TAG, "%s",INVALID_CURRENT_SENSOR);
+        g_http_command_result = convert_to_json_format(false, INVALID_CURRENT_SENSOR);
         return;
     }
 
     // Calibration for HIGH CHANNEL
     if ( !adc_calibrate_baseline(&adc_baseline_high, &adc_voltage_high, ADC2_CHANNEL_HIGH) ) {
-        ESP_LOGE(PROCESS_COMMAND_TAG, "%s",errorMsg);
-        g_http_command_result = convert_to_json_format(false, errorMsg);
+        ESP_LOGE(PROCESS_COMMAND_TAG, "%s",INVALID_CURRENT_SENSOR);
+        g_http_command_result = convert_to_json_format(false, INVALID_CURRENT_SENSOR);
         return;
     }
 

@@ -16,6 +16,7 @@
 #define TRANSMITRADIOERROR                       "Unable to transmit message to radio"
 #define PAIR_REQUEST                             "pair_request"
 #define PAIR_SUCCESS                             "pair_success"
+#define INVALID_CURRENT_SENSOR                   "Invalid current sensor. Check your current sensor transformer connections."
 
 
 #endif /* MAIN_COMMONSTRINGS_H_ */
