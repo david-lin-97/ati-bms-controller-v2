@@ -319,6 +319,10 @@ function getConnectInfo()
  */
 function disconnectWifi()
 {
+	if(!confirm('Disconnecting wifi?')){
+		e.preventDefault();
+	}
+		
 	$.ajax({
 		url: '/wifiDisconnect',
 		dataType: 'json',
@@ -456,16 +460,35 @@ function startCurrentReadingInterval()
 /**
  * Retrieves the selected data options and restarts the controller module
  */
-function calibrateCurrentSensor()
+function calibrateCurrentSensor(event)
 {
+	if(!confirm('Continue calibrating current sensor?')){
+		e.preventDefault();
+	}
 	
-	$.ajax({
-		url: '/calibrateCurrentSensor',
-		dataType: 'json',
-		method: 'POST',
-		cache: false,
-		data: { 'timestamp': Date.now() }
-	});	
+	calibration_status = "";
+	
+    var xhr = new XMLHttpRequest();
+    var requestURL = "/calibrateCurrentSensor";
+    xhr.open('GET', requestURL, false);
+    xhr.send('current_sensor_calibration_status');	
+
+    if (xhr.readyState == 4 && xhr.status == 200) 
+	{		
+        var response = JSON.parse(xhr.responseText);							 
+		
+        if (response.current_sensor_calibration_status == 1) 
+		{
+			
+    		document.getElementById("calibrate_update_status").innerHTML = "!!! Current sensor calibration successful !!!";
+			
+        } 
+        else
+		{			
+			document.getElementById("calibrate_update_status").style.color = '#FF0000';
+            document.getElementById("calibrate_update_status").innerHTML = "!!! Failed to calibrate current sensor !!!";
+        }
+    }
 }
 
 

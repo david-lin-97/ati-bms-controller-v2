@@ -118,15 +118,11 @@
 		    <option value="8">8</option>
 		    <option value="9">9</option>
 		    <option value="10">10</option>		    		    
-		</select>
-				
-				  		 
-		<br><br>		
-		
+		</select>								  
+		<br><br>				
 		<div class="buttons">		
 			<input type="button" value="Restart" onclick="restartController()" />
-		</div>			
-				
+		</div>							
 		<p>Click the "Restart" button to apply controller hardware settings.</p>
 		
 		<h4 id="restart_update_status"></h4>
@@ -142,19 +138,12 @@
 		<label for="curren_baseline_high_label">Current sensor baseline high: </label><div id="curren_baseline_high"></div>
 		</section>		
 		
-		<br><br>		
-		
-		<div class="buttons">		
-			<input type="button" value="Calibrate Current Sensor" onclick="calibrateCurrentSensor()" />
-		</div>
-		
-		<p>Note: Check current sensor is connected to the controller board before calibrating.</p>
-		
+		<br>		
 		<h4 id="calibrate_update_status"></h4>
-		
-		
+		<div class="buttons"><input type="button" value="Calibrate Current Sensor" onclick="calibrateCurrentSensor(event)" /></div>		
+		<p>Note: Check current sensor is connected to the controller board before calibrating.</p>				
+		<br>			
 	</div>	
 	<hr>
-
 	</body>
 </html>

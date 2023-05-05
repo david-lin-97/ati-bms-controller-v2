@@ -43,7 +43,8 @@ static MovingAvedef_t s_current_low;
 static MovingAvedef_t s_current_high;
 static char s_current_reading[10];
 
-static int16_t s_voltage_factor = 388;
+//static int16_t s_voltage_factor = 388;
+static int16_t s_voltage_factor = 336;
 
 
 /*
