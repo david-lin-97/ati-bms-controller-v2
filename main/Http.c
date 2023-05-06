@@ -25,6 +25,7 @@
 #include "ProcessCommand.h"
 #include "tasksCommon.h"
 #include "Adc.h"
+#include "CommonStrings.h"
 
 
 /* A simple example that demonstrates how to create GET and POST
@@ -933,9 +934,10 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
         cJSON_AddItemToObject(root, "ats", cJSON_CreateString(IS_AUTO_TERN_ENABLE()?DISABLE:ENABLE));
 
         out = cJSON_PrintUnformatted(root);
-        cJSON_Delete(root);
         strcpy(hwInfoJSON, out);
         ESP_LOGW(HTTP_TAG, "%s",out);
+        cJSON_free(out);
+        cJSON_Delete(root);
     }
 
 //    memcpy(ipInfoJSON,out,sizeof(ipInfoJSON));
@@ -1011,21 +1013,6 @@ static esp_err_t http_server_restart_controller_json_handler(httpd_req_t *req)
             }else{
                 ESP_LOGW(HTTP_TAG,"Current sensor type not updated");
             }
-
-
-//            if(strcmp(currentSensorType_str, CS_25AMP) == 0){
-//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_25_AMP));
-//            } else if (strcmp(currentSensorType_str, CS_50AMP) == 0) {
-//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_50_AMP));
-//            } else if (strcmp(currentSensorType_str, CS_100AMP) == 0) {
-//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_100_AMP));
-//            } else if (strcmp(currentSensorType_str, CS_200AMP) == 0) {
-//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_200_AMP));
-//            } else if (strcmp(currentSensorType_str, CS_400AMP) == 0) {
-//                FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], (CtrlMngrControlInfo()->currentSensorType = CURRENT_TYPE_400_AMP));
-//            } else {
-//                ESP_LOGW(HTTP_TAG,"Current sensor type not updated");
-//            }
         }
     }
 
@@ -1076,6 +1063,72 @@ esp_err_t http_server_restart_status_handler(httpd_req_t *req)
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, restartJSON, strlen(restartJSON));
+
+    return ESP_OK;
+}
+
+/*
+ * Current readings.
+ */
+static esp_err_t http_server_get_current_readings_handler(httpd_req_t *req)
+{
+    ESP_LOGI(HTTP_TAG,"/currentReading");
+    cJSON *root;
+    char *out;
+
+
+    root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, "current_reading", cJSON_CreateNumber(adc_get_current()));
+    cJSON_AddItemToObject(root, "baseline_low", cJSON_CreateNumber(CtrlMngrControlInfo()->current_baseline_low));
+    cJSON_AddItemToObject(root, "baseline_high", cJSON_CreateNumber(CtrlMngrControlInfo()->current_baseline_high));
+    out = cJSON_PrintUnformatted(root);
+
+//    ESP_LOGW(HTTP_TAG, "%s",out);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, out, strlen(out));
+
+    cJSON_free(out);
+    cJSON_Delete(root);
+
+    return ESP_OK;
+}
+
+/*
+ * Current sensor calibration
+ */
+static esp_err_t http_server_calibrate_current_sensor_handler(httpd_req_t *req)
+{
+    ESP_LOGI(HTTP_TAG,"/calibrateCurrentSensor");
+    cJSON *root;
+    char *out;
+    uint16_t adc_baseline_low =0, adc_voltage_low =0;
+    uint16_t adc_baseline_high =0, adc_voltage_high =0;
+    bool status = true;
+
+    // Calibration for LOW CHANNEL
+    if ( !adc_calibrate_baseline(&adc_baseline_low, &adc_voltage_low, ADC2_CHANNEL_LOW) ) {
+        ESP_LOGE(HTTP_TAG, "%s",INVALID_CURRENT_SENSOR);
+        status = false;
+    }
+
+    // Calibration for HIGH CHANNEL
+    if ( !adc_calibrate_baseline(&adc_baseline_high, &adc_voltage_high, ADC2_CHANNEL_HIGH) ) {
+        ESP_LOGE(HTTP_TAG, "%s",INVALID_CURRENT_SENSOR);
+        status = false;
+    }
+
+    root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, "current_sensor_calibration_status", cJSON_CreateNumber(status));
+    out = cJSON_PrintUnformatted(root);
+
+    ESP_LOGW(HTTP_TAG, "%s",out);
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, out, strlen(out));
+
+
+    cJSON_free(out);
+    cJSON_Delete(root);
 
     return ESP_OK;
 }
@@ -1268,6 +1321,24 @@ static httpd_handle_t start_webserver(void)
                 .user_ctx = NULL
         };
         httpd_register_uri_handler(http_server_handle, &restart_status);
+
+        // register currentReadings
+        httpd_uri_t current_reading = {
+                .uri = "/currentReading",
+                .method = HTTP_GET,
+                .handler = http_server_get_current_readings_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &current_reading);
+
+        // register currentReadings
+        httpd_uri_t calibrate_current_sensor = {
+                .uri = "/calibrateCurrentSensor",
+                .method = HTTP_GET,
+                .handler = http_server_calibrate_current_sensor_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &calibrate_current_sensor);
 
         httpd_register_basic_auth(http_server_handle);
 

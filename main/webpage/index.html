@@ -70,30 +70,14 @@
 	<div id="ControllerHardwareSettings">
 		<h2>Controller Hardware Settings</h2>		
 		
-		<section>		
-			<div id="total_cells_id_label"></div> <div id="total_cells_id"></div>
-		</section>
-		<section>		
-			<div id="controller_id_label"></div> <div id="controller_id"></div>
-		</section>				
-		<section>	
-			<div id="external_serial_type_label"></div> <div id="external_serial_type_id"></div>
-		</section>				
-		<section>
-			<div id="power_supply_type_label"></div> <div id="power_supply_type_id"></div>
-		</section>		
-		<section>
-			<div id="current_sensory_type_label"></div> <div id="current_sensory_type_id"></div>								
-		</section>
-		<section>
-			<div id="current_sensor_multiplier_label"></div> <div id="current_sensor_multiplier_id"></div>					
-		</section>
-		<section>
-			<div id="down_port_label"></div> <div id="down_port_id"></div>					
-		</section>
-		<section>
-			<div id="auto_terminator_label"></div> <div id="auto_terminator_id"></div>					
-		</section>
+		<section><div id="total_cells_id_label"></div> <div id="total_cells_id"></div></section>
+		<section><div id="controller_id_label"></div> <div id="controller_id"></div></section>				
+		<section><div id="external_serial_type_label"></div> <div id="external_serial_type_id"></div></section>				
+		<section><div id="power_supply_type_label"></div> <div id="power_supply_type_id"></div></section>		
+		<section><div id="current_sensory_type_label"></div> <div id="current_sensory_type_id"></div></section>
+		<section><div id="current_sensor_multiplier_label"></div> <div id="current_sensor_multiplier_id"></div></section>
+		<section><div id="down_port_label"></div> <div id="down_port_id"></div></section>
+		<section><div id="auto_terminator_label"></div> <div id="auto_terminator_id"></div></section>
 		<br><br>
 		
 		<label for="serialType">Serial Type:</label>
@@ -134,19 +118,32 @@
 		    <option value="8">8</option>
 		    <option value="9">9</option>
 		    <option value="10">10</option>		    		    
-		</select>
-				
-				  		 
-		<br><br>		
-		
+		</select>								  
+		<br><br>				
 		<div class="buttons">		
 			<input type="button" value="Restart" onclick="restartController()" />
-		</div>			
-				
+		</div>							
 		<p>Click the "Restart" button to apply controller hardware settings.</p>
 		
 		<h4 id="restart_update_status"></h4>
 						
 	</div>
+	<hr>
+	
+	<div id="CurrentMeasurment">
+	    <h2>Current Sensor Readings</h2>
+		<label for="measured_current_label">Current sensor readings: </label><div id="measured_current_reading"></div>
+		<section>
+		<label for="curren_baseline_low_label">Current sensor baseline low: </label><div id="curren_baseline_low"></div>
+		<label for="curren_baseline_high_label">Current sensor baseline high: </label><div id="curren_baseline_high"></div>
+		</section>		
+		
+		<br>		
+		<h4 id="calibrate_update_status"></h4>
+		<div class="buttons"><input type="button" value="Calibrate Current Sensor" onclick="calibrateCurrentSensor(event)" /></div>		
+		<p>Note: Check current sensor is connected to the controller board before calibrating.</p>				
+		<br>			
+	</div>	
+	<hr>
 	</body>
 </html>

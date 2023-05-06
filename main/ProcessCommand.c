@@ -117,7 +117,6 @@ static void CommandNull(char *str);
 static void CommandFlashWrite(void);
 static void CommandFlashRead(void);
 static void CommandListPeers(void);
-static void CommandAdcSetCurrentSensorType(void);
 static void CommandAdcGetCurrentBaseline(void);
 
 extern uint8_t g_external_pairing_signal_status;
@@ -490,7 +489,6 @@ static const TCommand commandTable[] = {
 	{ "etp",    CommandChangeTotalCellsPaired, "<total cells paired>" },
 	{ "erf",    CommandDumpFlashMemory, "" },
 	{ "ecb",    CommandAdcGetCurrentBaseline, "" },
-    { "ect",    CommandAdcSetCurrentSensorType, "" },
     { "eef",    CommandEraseCellModuleFlash, "" },
     { "esr",    CommandSuspendResumeCellData, "" },
     { "egf",    CommandGetCellResRef, "" },
@@ -717,91 +715,40 @@ static void CommandListPeers(void)
 }
 
 /*
- * Function     : CommandAdcSetCurrentSensorType
- * Description  : From postman, send the ect command with the current type.
- *              : After selecting the current sensor type, it will run to get the
- *                current baseline, by running CommandAdcGetCurrentBaseline().
- * Parameters   :
- * Returns      :
- */
-static void CommandAdcSetCurrentSensorType(void)
-{
-    int currentSensorType;
-    char *reqControllerId;
-    char *xbuffer;
-
-    if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, MISSING_CONTROLLER_ID);
-        return;
-    }
-
-    if (!checkControllerId(reqControllerId)){
-       return;
-    }
-
-    if (!GetIntArg(&(currentSensorType) )){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAdcSetCurrentSensorType: Missing parameter");
-        return;
-    }
-
-    if ( currentSensorType != CURRENT_TYPE_25_AMP  ||
-         currentSensorType != CURRENT_TYPE_50_AMP  ||
-         currentSensorType != CURRENT_TYPE_100_AMP ||
-         currentSensorType != CURRENT_TYPE_200_AMP ||
-         currentSensorType != CURRENT_TYPE_400_AMP )
-    {
-        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandAdcSetCurrentSensorType: Incorrect Parameter");
-        g_http_command_result = convert_to_json_format(false, "Not supported. Enter either 25, 50, 100, 200 and 400");
-        return;
-    }
-
-    AdcSetCurrentSensorType(currentSensorType);
-    FlashWrite( m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], currentSensorType );
-
-    asprintf(&xbuffer, "adc current type is %d AMP", currentSensorType );
-    g_http_command_result = convert_to_json_format(true, xbuffer);
-
-    CommandAdcGetCurrentBaseline();
-    free(xbuffer);
-
-}
-
-/*
  * Function     : CommandAdcGetCurrentBaseline
- * Description  : Calibrates the baseline for the selected current type.
+ * Description  : Calibrates the high and low baselines for the selected current type.
  *              : IMPORTANT NOTE: When acquiring the current baseline, the current sensor type
- *                should not be connected to any wirings.
+ *                should not be connected to any live wires.
  * Parameters   :
  * Returns      :
  */
 static void CommandAdcGetCurrentBaseline(void)
 {
-    uint16_t adc_baseline =0, adc_voltage =0;
+    uint16_t adc_baseline_low =0, adc_voltage_low =0;
+    uint16_t adc_baseline_high =0, adc_voltage_high =0;
     char *errorMsg;
-    char *reqControllerId;
     char *xbuffer;
 
-    if ( !GetArg(&reqControllerId)){
-        ESP_LOGW(PROCESS_COMMAND_TAG, MISSING_CONTROLLER_ID);
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAdcGetCurrentBaseline");
+
+
+    // Calibration for LOW CHANNEL
+    if ( !adc_calibrate_baseline(&adc_baseline_low, &adc_voltage_low, ADC2_CHANNEL_LOW) ) {
+        ESP_LOGE(PROCESS_COMMAND_TAG, "%s",INVALID_CURRENT_SENSOR);
+        g_http_command_result = convert_to_json_format(false, INVALID_CURRENT_SENSOR);
         return;
     }
 
-    if (!checkControllerId(reqControllerId)){
-       return;
+    // Calibration for HIGH CHANNEL
+    if ( !adc_calibrate_baseline(&adc_baseline_high, &adc_voltage_high, ADC2_CHANNEL_HIGH) ) {
+        ESP_LOGE(PROCESS_COMMAND_TAG, "%s",INVALID_CURRENT_SENSOR);
+        g_http_command_result = convert_to_json_format(false, INVALID_CURRENT_SENSOR);
+        return;
     }
 
-    if ( AdcEvalCurrentBaseline(&adc_baseline, &adc_voltage) )
-    {
-        FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE], adc_baseline );
-        asprintf(&xbuffer, "adc baseline is %d, adc voltage is %d", adc_baseline, adc_voltage );
-        g_http_command_result = convert_to_json_format(true, xbuffer);
-        free(xbuffer);
-
-    }else{
-        errorMsg = "Invalid Adc current baseline. Check your current transformer connections.";
-        ESP_LOGE(PROCESS_COMMAND_TAG, "%s",errorMsg);
-        g_http_command_result = convert_to_json_format(false, errorMsg);
-    }
+    asprintf(&xbuffer, "adc_baseline_high is %d, adc_baseline_low is %d", adc_baseline_high, adc_baseline_low );
+    g_http_command_result = convert_to_json_format(true, xbuffer);
+    free(xbuffer);
 }
 
 
@@ -1351,7 +1298,7 @@ static void CommandUpdResponse(void){
     cellData->cell_sleep_request    = param[7]; // sleep request status
 
     // Control module will store the measured current only in cell id 1.
-    cellData->current = param[0] == 1 ? AdcGetCurrentData() : -999;
+    cellData->current = param[0] == 1 ? adc_get_current() : -999;
 
     if ( cellData->cell_sleep_request == true )
     {
@@ -1583,12 +1530,18 @@ static void CommandUpdateConfig(void)
             return;
         }
 
-        suspend_get_cell_data_task();
-        snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", cellId, configtype, param[0], param[1] );
-        UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-        ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-        vTaskDelay(200/portTICK_PERIOD_MS);
-        resume_get_cell_data_task();
+        if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
+            CommandAdcGetCurrentBaseline();
+
+        }else{
+
+            suspend_get_cell_data_task();
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", cellId, configtype, param[0], param[1] );
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(200/portTICK_PERIOD_MS);
+            resume_get_cell_data_task();
+        }
     } else {
         //do nothing
         ESP_LOGW(PROCESS_COMMAND_TAG, "Config type: %d", configtype);
@@ -1813,6 +1766,11 @@ static void CommandExternalDevReqData(void)
     } else {
         if (fromCellId > toCellId){
             ESP_LOGW(PROCESS_COMMAND_TAG, "toCellId should be greater than fromCellId. fromCellId: %d, toCellId: %d",fromCellId,toCellId );
+            return;
+        }
+
+        if (fromCellId == 0){
+            ESP_LOGW(PROCESS_COMMAND_TAG, "fromCellId should not be zero.");
             return;
         }
 

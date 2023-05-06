@@ -237,28 +237,29 @@ static void loadFlashMemory()
     m_totalCellsPaired                    = temp[NVM_TOTAL_CELLSPAIRED];
     m_deviceSerialNumFlag                 = temp[NVM_DEVICE_SERIAL_NUMBER_FLAG];
 
-    m_configParam.max_shunting_cell_voltage          = temp[NVM_CELL_VOLT_MAX];
-    m_configParam.min_shunting_cell_voltage          = temp[NVM_CELL_VOLT_MIN];
+    m_configParam.max_shunting_cell_voltage           = temp[NVM_CELL_VOLT_MAX];
+    m_configParam.min_shunting_cell_voltage           = temp[NVM_CELL_VOLT_MIN];
     m_configParam.max_critical_cell_balance_threshold = temp[NVM_CELL_BALANCE_THRESHOLD_MAX];
     m_configParam.min_critical_cell_balance_threshold = temp[NVM_CELL_BALANCE_THRESHOLD_MIN];
-    m_configParam.max_ntc_res               = temp[NVM_CELL_NTC_RES_MAX];
-    m_configParam.min_ntc_res               = temp[NVM_CELL_NTC_RES_MIN];
-    m_configParam.max_shunt_ntc             = temp[NVM_SHUNT_NTC_MAX];
-    m_configParam.min_shunt_ntc             = temp[NVM_SHUNT_NTC_MIN];
-    m_configParam.max_cell_res              = temp[NVM_CELL_HIGH_RESISTANCE];
-    m_configParam.cell_volt_hyst            = temp[NVM_CELL_VOLT_HYST];
-    m_configParam.ntc_res_hyst              = temp[NVM_CELL_NTC_RES_HYST];
-    m_configParam.sleep_voltage_threshold   = temp[NVM_CELL_SLEEP_VOLTAGE_THRESH];
+    m_configParam.max_ntc_res                         = temp[NVM_CELL_NTC_RES_MAX];
+    m_configParam.min_ntc_res                         = temp[NVM_CELL_NTC_RES_MIN];
+    m_configParam.max_shunt_ntc                       = temp[NVM_SHUNT_NTC_MAX];
+    m_configParam.min_shunt_ntc                       = temp[NVM_SHUNT_NTC_MIN];
+    m_configParam.max_cell_res                        = temp[NVM_CELL_HIGH_RESISTANCE];
+    m_configParam.cell_volt_hyst                      = temp[NVM_CELL_VOLT_HYST];
+    m_configParam.ntc_res_hyst                        = temp[NVM_CELL_NTC_RES_HYST];
+    m_configParam.sleep_voltage_threshold             = temp[NVM_CELL_SLEEP_VOLTAGE_THRESH];
 
-    m_device.currentBaseline              = temp[NVM_ADC_BASELINE];
-    m_device.currentSensorType            = temp[NVM_ADC_CURRENTSENSORTYPE];
-    m_device.powerSupply                  = temp[NVM_POWERSUPPLY];
-    m_ControlStatus.control_sleep_status  = temp[NVM_CONTROL_MOD_SLEEP_STATUS];
-    m_device.serialType                   = temp[NVM_EXTERNAL_DEVICE_SERIAL_TYPE];
-    m_device.rs485TerminatorEnable        = temp[NVM_RS485_TERMINATOR_ENABLE];
-    m_device.in1Config                    = temp[NVM_IO_INPUT1_CONFIG];
-    m_device.out1Config                   = temp[NVM_IO_OUTPUT1_CONFIG];
-    m_device.out2Config                   = temp[NVM_IO_OUTPUT2_CONFIG];
+    m_device.current_baseline_low                     = temp[NVM_ADC_BASELINE_LOW];
+    m_device.current_baseline_high                    = temp[NVM_ADC_BASELINE_HIGH];
+    m_device.currentSensorType                        = temp[NVM_ADC_CURRENTSENSORTYPE];
+    m_device.powerSupply                              = temp[NVM_POWERSUPPLY];
+    m_ControlStatus.control_sleep_status              = temp[NVM_CONTROL_MOD_SLEEP_STATUS];
+    m_device.serialType                               = temp[NVM_EXTERNAL_DEVICE_SERIAL_TYPE];
+    m_device.rs485TerminatorEnable                    = temp[NVM_RS485_TERMINATOR_ENABLE];
+    m_device.in1Config                                = temp[NVM_IO_INPUT1_CONFIG];
+    m_device.out1Config                               = temp[NVM_IO_OUTPUT1_CONFIG];
+    m_device.out2Config                               = temp[NVM_IO_OUTPUT2_CONFIG];
     SetStaticIpFlag(temp[NVM_STATIC_IP_SETTING_FLAG]);
     m_device.csMultiplier                 = temp[NVM_CS_MULTIPLIER];
 
@@ -286,6 +287,13 @@ static void updateSettings(){
         m_device.csMultiplier = MIN_CURRENT_SENSOR_MULTIPLIER;
     }
 
+    if (m_device.current_baseline_low == 0xff){
+        m_device.current_baseline_low = CURRENT_SENSOR_BASE_LINE;
+    }
+
+    if (m_device.current_baseline_high == 0xff){
+        m_device.current_baseline_high = CURRENT_SENSOR_BASE_LINE;
+    }
 }
 
 static void flashingStatusLed(uint8_t cntr, uint16_t delay)
@@ -309,10 +317,10 @@ void CtrlMngrInit(){
 
     GpioInit();
     loadFlashMemory();
-    AdcCalibrationInit();
+    updateSettings();
+    adc_init();
 
     getMacAddress();
-    updateSettings();
     uartDeviceInit();
     ProcessCommandInit();
 
@@ -668,6 +676,7 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
                 ret = FlashWrite(m_NVM_KeyString[NVM_ADC_CURRENTSENSORTYPE], m_device.currentSensorType) ? true : false;
                 g_HwConfigChangeFromPrevious = true;
             }
+
         }else{
             ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid value for current sensor type:, %d ",value[0] );
             ret = false;
