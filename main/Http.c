@@ -97,6 +97,11 @@ extern const uint8_t app_js_start[]                 asm("_binary_app_js_start");
 extern const uint8_t app_js_end[]                   asm("_binary_app_js_end");
 //extern const uint8_t favicon_ico_start[]            asm("_binary_favicon_ico_start");
 //extern const uint8_t favicon_ico_end[]              asm("_binary_favicon_ico_end");
+extern const uint8_t config_html_start[]             asm("_binary_config_html_start");
+extern const uint8_t config_html_end[]               asm("_binary_config_html_end");
+extern const uint8_t config_js_start[]                 asm("_binary_config_js_start");
+extern const uint8_t config_js_end[]                   asm("_binary_config_js_end");
+
 
 extern char *g_http_command_result;
 
@@ -560,6 +565,23 @@ static esp_err_t http_server_index_html_handler(httpd_req_t *req)
 }
 
 /**
+ * Sends the config.html page.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_config_html_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "config.html requested");
+
+
+
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_send(req, (const char *)config_html_start, config_html_end - config_html_start);
+
+    return ESP_OK;
+}
+
+/**
  * app.css get handler is requested when accessing the web page.
  * @param req HTTP request for which the uri needs to be handled.
  * @return ESP_OK
@@ -585,6 +607,21 @@ static esp_err_t http_server_app_js_handler(httpd_req_t *req)
 
     httpd_resp_set_type(req, "application/javascript");
     httpd_resp_send(req, (const char *)app_js_start, app_js_end - app_js_start);
+
+    return ESP_OK;
+}
+
+/**
+ * app.js get handler is requested when accessing the web page.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_config_js_handler(httpd_req_t *req)
+{
+    ESP_LOGW(HTTP_TAG, "config requested");
+
+    httpd_resp_set_type(req, "application/javascript");
+    httpd_resp_send(req, (const char *)config_js_start, config_js_end - config_js_start);
 
     return ESP_OK;
 }
@@ -1236,6 +1273,24 @@ static httpd_handle_t start_webserver(void)
                 .user_ctx = NULL
         };
         httpd_register_uri_handler(http_server_handle, &app_js);
+
+        // register config.js handler
+        httpd_uri_t config_js = {
+                .uri = "/config.js",
+                .method = HTTP_GET,
+                .handler = http_server_config_js_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &config_js);
+
+        // register config_html handler
+        httpd_uri_t config_html = {
+                .uri = "/config",
+                .method = HTTP_GET,
+                .handler = http_server_config_html_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &config_html);
 
         // register OTAupdate handler
         httpd_uri_t OTA_update = {
