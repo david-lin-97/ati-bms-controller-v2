@@ -12,6 +12,7 @@ $(document).ready(function(){
 	hideStaticIpLabelDefault();
 	getConnectInfo();
 	getHardwareSettingsInfo();	
+	startCellDataReadingInterval();
 	$("#connect_wifi").on("click", function(){
 		checkCredentials();
 	}); 
@@ -440,7 +441,69 @@ function restartTimer()
 }
 
 
+function startCellDataReadingInterval()
+{
+	getCellData();
+	setInterval(getCellData, 60000);
+}
 
 
+
+function clearTable(){
+	while (tableBody.firstChild){
+		tableBody.removeChild(tableBody.firstChild);
+	}
+}
+
+
+function getCellData()
+{
+	clearTable();
+	// Use $.getJSON() to retrieve the JSON data
+	$.getJSON('/updateCellData', function(data) {
+		
+	  console.log(data);
+		
+	  // Get a reference to the table body element
+	  const tableBody = document.getElementById('tableBody');
+	  	
+	  // Loop through the data and create a row for each item
+      data.forEach(item => {
+      // Create a new table row element
+      const row = document.createElement('tr');
+
+      // Create a new table data element for each column
+      const colId = document.createElement('td');
+      colId.textContent = item.cell_id;
+      row.appendChild(colId);
+
+      const colCell = document.createElement('td');
+      colCell.textContent = item.cell;
+      row.appendChild(colCell);
+
+      const colRes = document.createElement('td');
+      colRes.textContent = item.resistance;
+      row.appendChild(colRes);
+
+	  const colTemp = document.createElement('td');
+      colTemp.textContent = item.temperature;
+      row.appendChild(colTemp);
+
+	const colShuntStatus = document.createElement('td');
+      colShuntStatus.textContent = item.shunt_status;
+      row.appendChild(colShuntStatus);
+
+	const colCellLoop = document.createElement('td');
+      colCellLoop.textContent = item.cell_loop;
+      row.appendChild(colCellLoop);
+
+      // Add the row to the table body
+      tableBody.appendChild(row);
+  });
+})
+.fail(function(error) {
+  console.error(error);
+});
+}
 
 

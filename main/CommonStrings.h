@@ -17,6 +17,10 @@
 #define PAIR_REQUEST                             "pair_request"
 #define PAIR_SUCCESS                             "pair_success"
 #define INVALID_CURRENT_SENSOR                   "Invalid current sensor. Check your current sensor transformer connections."
+#define INACTIVE                                 "INACTIVE"
+#define ACTIVE                                   "ACTIVE"
+#define ALARM_DETECTED                           "ALARM DETECTED"
+#define NO_ALARM                                 "NO ALARM"
 
 
 #endif /* MAIN_COMMONSTRINGS_H_ */

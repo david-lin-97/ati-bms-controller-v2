@@ -26,6 +26,7 @@
 #include "tasksCommon.h"
 #include "Adc.h"
 #include "CommonStrings.h"
+#include <Math.h>
 
 
 /* A simple example that demonstrates how to create GET and POST
@@ -56,15 +57,15 @@ char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
 
 static const char *HTTP_TAG = "HTTP";
 // Wifi connect status
-static int mWifiConnectStatus = NONE;
+static int s_wifi_connect_status = NONE;
 // Firmware update status
-static int mFwUpdateStatus = UPDATE_PENDING;
-static int mRestartUpdateStatus = UPDATE_PENDING;
+static int s_fw_update_status = UPDATE_PENDING;
+static int s_restart_update_status = UPDATE_PENDING;
 
 // Queue handle used to manipulate the main queue of events
-static QueueHandle_t mHttpServerMonitorQueueHandle;
+static QueueHandle_t s_http_server_monitor_queue_handle;
 // HTTP server monitor task handle
-static TaskHandle_t mTaskHttpServerMonitor = NULL;
+static TaskHandle_t s_task_http_server_monitor = NULL;
 
 extern bool g_ip_event_ap_sta_ip_assigned;
 /**
@@ -77,7 +78,7 @@ const esp_timer_create_args_t update_reset_timer_args = {
         .name = "mUpdateReset"
 };
 
-esp_timer_handle_t mUpdateReset;
+esp_timer_handle_t s_update_reset;
 
 
 
@@ -105,7 +106,13 @@ extern const uint8_t config_js_end[]                   asm("_binary_config_js_en
 
 extern char *g_http_command_result;
 
-static char *getSerialType(){
+static double calcTemp(double temp){
+    double log_res = log(temp/10000);
+    double one_over_t = (log_res * (1/3380.0)) + (1/298.15);
+    return ((1 / one_over_t)- 273.15);
+}
+
+static char *get_serial_type(){
     if (CtrlMngrControlInfo()->serialType){
         return RS_485;
     }else{
@@ -113,7 +120,7 @@ static char *getSerialType(){
     }
 }
 
-static char *getPowerSupplyType(){
+static char *get_power_supply_type(){
     switch ((CtrlMngrControlInfo()->powerSupply))
     {
     case POWER_SUPPLY_BATTERY:
@@ -133,13 +140,13 @@ static char *getPowerSupplyType(){
  */
 static void http_server_update_reset_timer(void)
 {
-    if (mFwUpdateStatus == UPDATE_SUCCESSFUL || mRestartUpdateStatus == UPDATE_SUCCESSFUL)
+    if (s_fw_update_status == UPDATE_SUCCESSFUL || s_restart_update_status == UPDATE_SUCCESSFUL)
     {
         ESP_LOGW(HTTP_TAG, "http_server_update_reset_timer: FW updated successful starting FW update reset timer");
 
         // Give the web page a chance to receive an acknowledge back and initialize the timer
-        ESP_ERROR_CHECK(esp_timer_create(&update_reset_timer_args, &mUpdateReset));
-        ESP_ERROR_CHECK(esp_timer_start_once(mUpdateReset, 4000000));
+        ESP_ERROR_CHECK(esp_timer_create(&update_reset_timer_args, &s_update_reset));
+        ESP_ERROR_CHECK(esp_timer_start_once(s_update_reset, 4000000));
     }
     else
     {
@@ -157,19 +164,19 @@ static void http_server_monitor(void *parameter)
 
     for (;;)
     {
-        if (xQueueReceive(mHttpServerMonitorQueueHandle, &msg, portMAX_DELAY))
+        if (xQueueReceive(s_http_server_monitor_queue_handle, &msg, portMAX_DELAY))
         {
             switch (msg.msgID)
             {
                 case HTTP_MSG_WIFI_CONNECT_INIT:
                     ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_INIT");
-                    mWifiConnectStatus = HTTP_WIFI_STATUS_CONNECTING;
+                    s_wifi_connect_status = HTTP_WIFI_STATUS_CONNECTING;
 
                     break;
 
                 case HTTP_MSG_WIFI_CONNECT_SUCCESS:
                     ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_SUCCESS");
-                    mWifiConnectStatus = HTTP_WIFI_STATUS_CONNECT_SUCCESS;
+                    s_wifi_connect_status = HTTP_WIFI_STATUS_CONNECT_SUCCESS;
 
 
                     // if first time connecting, don't disable yet AP.
@@ -185,13 +192,13 @@ static void http_server_monitor(void *parameter)
 
                 case HTTP_MSG_WIFI_CONNECT_FAIL:
                     ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_FAIL");
-                    mWifiConnectStatus = HTTP_WIFI_STATUS_CONNECT_FAILED;
+                    s_wifi_connect_status = HTTP_WIFI_STATUS_CONNECT_FAILED;
 
                     break;
 
                 case HTTP_MSG_WIFI_USER_DISCONNECT:
                     ESP_LOGI(HTTP_TAG, "HTTP_MSG_WIFI_USER_DISCONNECT");
-                    mWifiConnectStatus = HTTP_WIFI_STATUS_DISCONNECTED;
+                    s_wifi_connect_status = HTTP_WIFI_STATUS_DISCONNECTED;
 
                     wifi_app_send_message(WIFI_APP_MSG_START_AP_FROM_USER_STA_DISCONNECT);
 
@@ -199,14 +206,14 @@ static void http_server_monitor(void *parameter)
 
                 case HTTP_MSG_OTA_UPDATE_SUCCESSFUL:
                    ESP_LOGI(HTTP_TAG, "HTTP_MSG_OTA_UPDATE_SUCCESSFUL");
-                   mFwUpdateStatus = UPDATE_SUCCESSFUL;
+                   s_fw_update_status = UPDATE_SUCCESSFUL;
                    http_server_update_reset_timer();
 
                    break;
 
                case HTTP_MSG_OTA_UPDATE_FAILED:
                    ESP_LOGI(HTTP_TAG, "HTTP_MSG_OTA_UPDATE_FAILED");
-                   mFwUpdateStatus = UPDATE_FAILED;
+                   s_fw_update_status = UPDATE_FAILED;
 
                    break;
 
@@ -626,7 +633,6 @@ static esp_err_t http_server_config_js_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
-
 /**
  * Receives the .bin file fia the web page and handles the firmware update
  * @param req HTTP request for which the uri needs to be handled.
@@ -645,6 +651,12 @@ esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
 
     const esp_partition_t *update_partition = esp_ota_get_next_update_partition(NULL);
 
+    ESP_LOGW(HTTP_TAG, "req->uri is %s", req->uri);
+    ESP_LOGW(HTTP_TAG, "req->content_len is %d", req->content_len);
+//    ESP_LOGW(HTTP_TAG, "req->handle is %s", req->handle);
+//    ESP_LOGW(HTTP_TAG, "req->handle is %s", req->user_ctx);
+
+
     do
     {
         // Read the data for the request
@@ -653,10 +665,10 @@ esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
             // Check if timeout occurred
             if (recv_len == HTTPD_SOCK_ERR_TIMEOUT)
             {
-                ESP_LOGW(HTTP_TAG, "http_server_OTA_update_handler: Socket Timeout");
+                ESP_LOGE(HTTP_TAG, "http_server_OTA_update_handler: Socket Timeout");
                 continue; ///> Retry receiving if timeout occurred
             }
-            ESP_LOGW(HTTP_TAG, "http_server_OTA_update_handler: OTA other Error %d", recv_len);
+            ESP_LOGE(HTTP_TAG, "http_server_OTA_update_handler: OTA other Error %d", recv_len);
             return ESP_FAIL;
         }
         printf("http_server_OTA_update_handler: OTA RX: %d of %d\r", content_received, content_length);
@@ -668,10 +680,12 @@ esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
             is_req_body_started = true;
 
             // Get the location of the .bin file content (remove the web form data)
+            ESP_LOGW(HTTP_TAG, "ota_buff:  %s", ota_buff);
             char *body_start_p = strstr(ota_buff, "\r\n\r\n") + 4;  // TODO: define this and take the strlen.
             int body_part_len = recv_len - (body_start_p - ota_buff);
 
             printf("http_server_OTA_update_handler: OTA file size: %d\r\n", content_length);
+            ESP_LOGW(HTTP_TAG, "body_start_p:  %s", body_start_p);
 
             esp_err_t err = esp_ota_begin(update_partition, OTA_SIZE_UNKNOWN, &ota_handle);
             if (err != ESP_OK)
@@ -741,7 +755,7 @@ esp_err_t http_server_OTA_status_handler(httpd_req_t *req)
 
     ESP_LOGW(HTTP_TAG, "OTAstatus requested");
 
-    sprintf(otaJSON, "{\"ota_update_status\":%d,\"firware_ver\":\"%s\",\"compile_date\":\"%s-%s\"}", mFwUpdateStatus, ver->version, ver->date, ver->time);
+    sprintf(otaJSON, "{\"ota_update_status\":%d,\"firware_ver\":\"%s\",\"compile_date\":\"%s-%s\"}", s_fw_update_status, ver->version, ver->date, ver->time);
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, otaJSON, strlen(otaJSON));
@@ -862,7 +876,7 @@ static esp_err_t http_server_wifi_connect_status_json_handler(httpd_req_t *req)
 
     char statusJSON[100];
 
-    sprintf(statusJSON, "{\"wifi_connect_status\":%d}", mWifiConnectStatus);
+    sprintf(statusJSON, "{\"wifi_connect_status\":%d}", s_wifi_connect_status);
     ESP_LOGW(HTTP_TAG,"%s",statusJSON);
 
     httpd_resp_set_type(req, "application/json");
@@ -888,9 +902,9 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
     char netmask[IP4ADDR_STRLEN_MAX];
     char gw[IP4ADDR_STRLEN_MAX];
 
-    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",mWifiConnectStatus);
+    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",s_wifi_connect_status);
 
-    if (mWifiConnectStatus == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
+    if (s_wifi_connect_status == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
     {
         wifi_ap_record_t wifi_data;
         ESP_ERROR_CHECK(esp_wifi_sta_get_ap_info(&wifi_data));
@@ -956,15 +970,15 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
     char hwInfoJSON[200];
     memset(hwInfoJSON, 0, sizeof(hwInfoJSON));
 
-    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",mWifiConnectStatus);
+    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",s_wifi_connect_status);
 
-    if (mWifiConnectStatus == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
+    if (s_wifi_connect_status == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
     {
         root = cJSON_CreateObject();
         cJSON_AddItemToObject(root, "tc", cJSON_CreateNumber(CtrlMngrGetNumberCellsPaired()));
         cJSON_AddItemToObject(root, "ci", cJSON_CreateString(CtrlMngrGetDeviceSrn()));
-        cJSON_AddItemToObject(root, "est", cJSON_CreateString(getSerialType()));
-        cJSON_AddItemToObject(root, "pst", cJSON_CreateString(getPowerSupplyType()));
+        cJSON_AddItemToObject(root, "est", cJSON_CreateString(get_serial_type()));
+        cJSON_AddItemToObject(root, "pst", cJSON_CreateString(get_power_supply_type()));
         cJSON_AddItemToObject(root, "cst", cJSON_CreateNumber(CtrlMngrControlInfo()->currentSensorType));
         cJSON_AddItemToObject(root, "csm", cJSON_CreateNumber(CtrlMngrControlInfo()->csMultiplier));
         cJSON_AddItemToObject(root, "dps", cJSON_CreateString(IS_DOWN_PORT_DETECTED()?ENABLE:DISABLE));
@@ -1078,7 +1092,7 @@ static esp_err_t http_server_restart_controller_json_handler(httpd_req_t *req)
     free(currentSensorType_str);
     free(csm_str);
 
-    mRestartUpdateStatus = UPDATE_SUCCESSFUL;
+    s_restart_update_status = UPDATE_SUCCESSFUL;
     vTaskDelay(1000/portTICK_PERIOD_MS);
     http_server_update_reset_timer();
 
@@ -1096,7 +1110,7 @@ esp_err_t http_server_restart_status_handler(httpd_req_t *req)
 
     ESP_LOGW(HTTP_TAG, "restart status updated requested");
 
-    sprintf(restartJSON, "{\"restart_update_status\":%d}", mRestartUpdateStatus);
+    sprintf(restartJSON, "{\"restart_update_status\":%d}", s_restart_update_status);
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, restartJSON, strlen(restartJSON));
@@ -1170,6 +1184,41 @@ static esp_err_t http_server_calibrate_current_sensor_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+/*
+ * Update the cell data and displays it in the html
+ */
+static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
+{
+    ESP_LOGI(HTTP_TAG,"/updateCellData");
+    cJSON *root, *cell;
+    char *out;
+    cell_data_t *cell_data;
+
+    root = cJSON_CreateArray();
+    for (int x =1; x <= CtrlMngrGetNumberCellsPaired(); x++){
+        cell_data = CtrlMngrGetCellData2(x);
+        cJSON_AddItemToArray(root, cell = cJSON_CreateObject());
+        cJSON_AddItemToObject(cell, "cell_id", cJSON_CreateNumber(cell_data->cellid));
+        cJSON_AddItemToObject(cell, "cell", cJSON_CreateNumber(cell_data->volt));
+        cJSON_AddItemToObject(cell, "resistance", cJSON_CreateNumber(cell_data->resistance));
+        cJSON_AddItemToObject(cell, "temperature", cJSON_CreateNumber(round(calcTemp(cell_data->ntc_res_external))));
+        cJSON_AddItemToObject(cell, "shunt_status", cJSON_CreateString(cell_data->cell_shunt_status ? ACTIVE : INACTIVE));
+        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(cell_data->cell_alarm_status ? ALARM_DETECTED : NO_ALARM));
+    }
+
+    out = cJSON_PrintUnformatted(root);
+//    ESP_LOGW(HTTP_TAG,"%s",out);
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, out, strlen(out));
+
+
+    cJSON_free(out);
+//    cJSON_Delete(cell);
+    cJSON_Delete(root);
+    return ESP_OK;
+}
+
 
 
 static void httpd_register_basic_auth(httpd_handle_t server)
@@ -1205,10 +1254,10 @@ static httpd_handle_t start_webserver(void)
     ESP_LOGI(HTTP_TAG, "MAC address: %s",CtrlMngrGetDeviceSrn() );
 
     // Create HTTP server monitor task
-    xTaskCreatePinnedToCore(&http_server_monitor, "http_server_monitor", HTTP_SERVER_MONITOR_STACK_SIZE, NULL, HTTP_SERVER_MONITOR_PRIORITY, &mTaskHttpServerMonitor, HTTP_SERVER_MONITOR_CORE_ID);
+    xTaskCreatePinnedToCore(&http_server_monitor, "http_server_monitor", HTTP_SERVER_MONITOR_STACK_SIZE, NULL, HTTP_SERVER_MONITOR_PRIORITY, &s_task_http_server_monitor, HTTP_SERVER_MONITOR_CORE_ID);
 
     // Create the message queue
-    mHttpServerMonitorQueueHandle = xQueueCreate(3, sizeof(http_server_queue_message_t));
+    s_http_server_monitor_queue_handle = xQueueCreate(3, sizeof(http_server_queue_message_t));
 
     config.core_id = HTTP_SERVER_TASK_CORE_ID;
 
@@ -1395,6 +1444,15 @@ static httpd_handle_t start_webserver(void)
         };
         httpd_register_uri_handler(http_server_handle, &calibrate_current_sensor);
 
+        // register currentReadings
+        httpd_uri_t update_cell_data = {
+               .uri = "/updateCellData",
+               .method = HTTP_GET,
+               .handler = http_server_update_cell_data_handler,
+               .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &update_cell_data);
+
         httpd_register_basic_auth(http_server_handle);
 
         return http_server_handle;
@@ -1420,7 +1478,7 @@ BaseType_t http_server_monitor_send_message(http_server_message_e msgID)
 {
     http_server_queue_message_t msg;
     msg.msgID = msgID;
-    return xQueueSend(mHttpServerMonitorQueueHandle, &msg, portMAX_DELAY);
+    return xQueueSend(s_http_server_monitor_queue_handle, &msg, portMAX_DELAY);
 }
 
 void http_server_update_reset_callback(void *arg)

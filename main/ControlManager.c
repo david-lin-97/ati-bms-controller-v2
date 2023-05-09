@@ -353,6 +353,9 @@ void CtrlMngrInit(){
     controllerVer = esp_ota_get_app_description();
     ESP_LOGI(CONTROL_MANAGER_TAG, "Firmware version: %s, Compile Date: %s, Time: %s",controllerVer->version, controllerVer->date, controllerVer->time);
 
+    m_device.controller_fw_version = controllerVer->version;
+
+
     char *radioVer = "ver";
     UartTransmitMessage((uint8_t*)radioVer, strlen(radioVer),  UART_NUM_RADIO_CHIP);
 

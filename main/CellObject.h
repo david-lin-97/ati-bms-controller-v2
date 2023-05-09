@@ -47,7 +47,7 @@ typedef struct{
         int16_t tempOffSet;
         int16_t resOffSet;
 
-        //firmware version
+        //firmware version for individual cell modules.
         char *fwVer;
 
 }cell_data_t;
