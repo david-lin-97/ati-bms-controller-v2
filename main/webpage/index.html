@@ -130,20 +130,26 @@
 	</div>
 	<hr>
 	
-	<div id="CurrentMeasurment">
-	    <h2>Current Sensor Readings</h2>
-		<label for="measured_current_label">Current sensor readings: </label><div id="measured_current_reading"></div>
-		<section>
-		<label for="curren_baseline_low_label">Current sensor baseline low: </label><div id="curren_baseline_low"></div>
-		<label for="curren_baseline_high_label">Current sensor baseline high: </label><div id="curren_baseline_high"></div>
-		</section>		
-		
-		<br>		
-		<h4 id="calibrate_update_status"></h4>
-		<div class="buttons"><input type="button" value="Calibrate Current Sensor" onclick="calibrateCurrentSensor(event)" /></div>		
-		<p>Note: Check current sensor is connected to the controller board before calibrating.</p>				
-		<br>			
-	</div>	
-	<hr>
+	 <div id="updateCellData">
+
+      <h2>Cell Data</h2>
+
+      <table id="myTable" border="1">
+        <thead>
+          <tr>
+            <th>Cell Id</th>
+            <th>Voltage(milli volts)</th>
+            <th>Resistance(milli ohm)</th>            
+            <th>Temperature(Celcius)</th>
+            <th>Shunt Status</th>
+            <th>Alarm Status</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>      
+    </div>    
+    
+    <br>
+
 	</body>
 </html>

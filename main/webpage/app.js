@@ -11,8 +11,8 @@ $(document).ready(function(){
 	getUpdateStatus();	
 	hideStaticIpLabelDefault();
 	getConnectInfo();
-	getHardwareSettingsInfo();
-	startCurrentReadingInterval();
+	getHardwareSettingsInfo();	
+	startCellDataReadingInterval();
 	$("#connect_wifi").on("click", function(){
 		checkCredentials();
 	}); 
@@ -440,55 +440,70 @@ function restartTimer()
     }
 }
 
-/**
- * Gets the measured current readings from the current sensor.
- */
-function getCurrentReadings()
+
+function startCellDataReadingInterval()
 {
-	$.getJSON('/currentReading',function(data) {
-		$("#measured_current_reading").text(data["current_reading"]);
-		$("#curren_baseline_low").text(data["baseline_low"]);
-		$("#curren_baseline_high").text(data["baseline_high"]);		
-	});	
+	getCellData();
+	setInterval(getCellData, 60000);
 }
 
-function startCurrentReadingInterval()
-{
-	setInterval(getCurrentReadings, 5000);
-}
 
-/**
- * Retrieves the selected data options and restarts the controller module
- */
-function calibrateCurrentSensor(event)
-{
-	if(!confirm('Continue calibrating current sensor?')){
-		e.preventDefault();
+
+function clearTable(){
+	while (tableBody.firstChild){
+		tableBody.removeChild(tableBody.firstChild);
 	}
-	
-	calibration_status = "";
-	
-    var xhr = new XMLHttpRequest();
-    var requestURL = "/calibrateCurrentSensor";
-    xhr.open('GET', requestURL, false);
-    xhr.send('current_sensor_calibration_status');	
+}
 
-    if (xhr.readyState == 4 && xhr.status == 200) 
-	{		
-        var response = JSON.parse(xhr.responseText);							 
+
+function getCellData()
+{
+	clearTable();
+	// Use $.getJSON() to retrieve the JSON data
+	$.getJSON('/updateCellData', function(data) {
 		
-        if (response.current_sensor_calibration_status == 1) 
-		{
-			
-    		document.getElementById("calibrate_update_status").innerHTML = "!!! Current sensor calibration successful !!!";
-			
-        } 
-        else
-		{			
-			document.getElementById("calibrate_update_status").style.color = '#FF0000';
-            document.getElementById("calibrate_update_status").innerHTML = "!!! Failed to calibrate current sensor !!!";
-        }
-    }
+	  console.log(data);
+		
+	  // Get a reference to the table body element
+	  const tableBody = document.getElementById('tableBody');
+	  	
+	  // Loop through the data and create a row for each item
+      data.forEach(item => {
+      // Create a new table row element
+      const row = document.createElement('tr');
+
+      // Create a new table data element for each column
+      const colId = document.createElement('td');
+      colId.textContent = item.cell_id;
+      row.appendChild(colId);
+
+      const colCell = document.createElement('td');
+      colCell.textContent = item.cell;
+      row.appendChild(colCell);
+
+      const colRes = document.createElement('td');
+      colRes.textContent = item.resistance;
+      row.appendChild(colRes);
+
+	  const colTemp = document.createElement('td');
+      colTemp.textContent = item.temperature;
+      row.appendChild(colTemp);
+
+	const colShuntStatus = document.createElement('td');
+      colShuntStatus.textContent = item.shunt_status;
+      row.appendChild(colShuntStatus);
+
+	const colCellLoop = document.createElement('td');
+      colCellLoop.textContent = item.cell_loop;
+      row.appendChild(colCellLoop);
+
+      // Add the row to the table body
+      tableBody.appendChild(row);
+  });
+})
+.fail(function(error) {
+  console.error(error);
+});
 }
 
 
