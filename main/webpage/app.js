@@ -444,66 +444,112 @@ function restartTimer()
 function startCellDataReadingInterval()
 {
 	getCellData();
-	setInterval(getCellData, 60000);
+	setInterval(getCellData, 30000);
 }
 
 
-
+/*
 function clearTable(){
 	while (tableBody.firstChild){
 		tableBody.removeChild(tableBody.firstChild);
 	}
 }
+*/
 
+function getCellData() {
+  // Use $.getJSON() to retrieve the JSON data
+  $.getJSON('/updateCellData', function (data) {
+    //console.log(data);
+    // Get a reference to the table body element
+    const tableBody = document.getElementById('tableBody');
 
-function getCellData()
-{
-	clearTable();
-	// Use $.getJSON() to retrieve the JSON data
-	$.getJSON('/updateCellData', function(data) {
+    // Loop through the data and create a row for each item
+    data.forEach(item => {
+    // Create a new table row element
+    const row = document.getElementById('row-' + item.cell_id);
+
+    // Check if the row exists
+      if (row) {
+      	// Get the table data elements for the cell, resistance, temperature, shunt status, and cell loop columns
+        const colCell = row.cells[1];
+        const colResistance = row.cells[2];
+        const colTemperature = row.cells[3];
+        const colShuntStatus = row.cells[4];
+        const colCellLoop = row.cells[5];
+
+        // Check if the cell, resistance, temperature, shunt status, or cell loop has changed
+        if (colCell.textContent !== item.cell) {
+            colCell.textContent = item.cell;          
+        } 
 		
-	  console.log(data);
+        if (colResistance.textContent !== item.resistance) {
+            colResistance.textContent = item.resistance;          
+	    }
 		
-	  // Get a reference to the table body element
-	  const tableBody = document.getElementById('tableBody');
-	  	
-	  // Loop through the data and create a row for each item
-      data.forEach(item => {
-      // Create a new table row element
-      const row = document.createElement('tr');
+        if (colTemperature.textContent !== item.temperature) {
+            colTemperature.textContent = item.temperature;         
+	    }
+		
+        if (colShuntStatus.textContent !== item.shunt_status) {   
+            colShuntStatus.textContent = item.shunt_status;
+	    
+            if (colShuntStatus.textContent !== "INACTIVE") {
+		 	    colShuntStatus.style.color = '#FF0000';			
+		    } else {
+			    colShuntStatus.style.color = '#1d3560';
+		    }
+        }
 
-      // Create a new table data element for each column
-      const colId = document.createElement('td');
-      colId.textContent = item.cell_id;
-      row.appendChild(colId);
+        if (colCellLoop.textContent !== item.cell_loop) {
+            colCellLoop.textContent = item.cell_loop;
 
-      const colCell = document.createElement('td');
-      colCell.textContent = item.cell;
-      row.appendChild(colCell);
+		    if (colCellLoop.textContent !== "NO ALARM") {
+		  	    colCellLoop.style.color = '#FF0000';			
+		    } else {
+			    colCellLoop.style.color = '#1d3560';
+		    }			
+        }
+      // If the row does not exist yet.
+      } else {
+        // Create a new row for the item and append it to the table
+        const newRow = tableBody.insertRow();
+        newRow.id = 'row-' + item.cell_id;
 
-      const colRes = document.createElement('td');
-      colRes.textContent = item.resistance;
-      row.appendChild(colRes);
+        // Create the table data elements for the cell ID, cell, resistance, temperature, shunt status, and cell loop columns
+        const colCellId = newRow.insertCell();
+        colCellId.textContent = item.cell_id;
 
-	  const colTemp = document.createElement('td');
-      colTemp.textContent = item.temperature;
-      row.appendChild(colTemp);
+        const colCell = newRow.insertCell();
+        colCell.textContent = item.cell;
 
-	const colShuntStatus = document.createElement('td');
-      colShuntStatus.textContent = item.shunt_status;
-      row.appendChild(colShuntStatus);
+        const colResistance = newRow.insertCell();
+        colResistance.textContent = item.resistance;
 
-	const colCellLoop = document.createElement('td');
-      colCellLoop.textContent = item.cell_loop;
-      row.appendChild(colCellLoop);
+        const colTemperature = newRow.insertCell();
+        colTemperature.textContent = item.temperature;
 
-      // Add the row to the table body
-      tableBody.appendChild(row);
-  });
-})
-.fail(function(error) {
-  console.error(error);
-});
+        const colShuntStatus = newRow.insertCell();
+        colShuntStatus.textContent = item.shunt_status;
+        if (colShuntStatus.textContent !== "INACTIVE") {
+		  	colShuntStatus.style.color = '#FF0000';			
+		} else {
+			colShuntStatus.style.color = '#1d3560';
+		}
+
+        const colCellLoop = newRow.insertCell();
+        colCellLoop.textContent = item.cell_loop;
+        if (colCellLoop.textContent !== "NO ALARM") {
+		  	colCellLoop.style.color = '#FF0000';			
+		  } else {
+			colCellLoop.style.color = '#1d3560';
+		}			
+      }
+    });
+  })
+    .fail(function (error) {
+      console.error(error);
+    });
 }
+
 
 

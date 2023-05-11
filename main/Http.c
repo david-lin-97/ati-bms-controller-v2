@@ -1189,7 +1189,7 @@ static esp_err_t http_server_calibrate_current_sensor_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
 {
-    ESP_LOGI(HTTP_TAG,"/updateCellData");
+    ESP_LOGW(HTTP_TAG,"/updateCellData");
     cJSON *root, *cell;
     char *out;
     cell_data_t *cell_data;
