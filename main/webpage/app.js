@@ -3,6 +3,7 @@
  */
 var seconds 	= null;
 var wifiConnectInterval = null;
+var controllerId = null;
 
 /**
  * Initialize functions here.
@@ -347,6 +348,7 @@ function getHardwareSettingsInfo()
 		
 		$("#controller_id_label").html("Controller Id: ");
 		$("#controller_id").text(data["ci"]);
+		controllerId = data["ci"];
 			
 		$("#external_serial_type_label").html("External Serial comm type: ");
 		$("#external_serial_type_id").text(data["est"]);
@@ -542,13 +544,25 @@ function getCellData() {
 		  	colCellLoop.style.color = '#FF0000';			
 		  } else {
 			colCellLoop.style.color = '#1d3560';
-		}			
+		}
+								
       }
     });
   })
     .fail(function (error) {
       console.error(error);
     });
+}
+
+function restart()
+{		
+	$.ajax({
+		url: '/api?command=rst&param1='+controllerId+'&param2=0',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});	
 }
 
 
