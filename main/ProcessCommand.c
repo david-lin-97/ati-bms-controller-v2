@@ -613,7 +613,7 @@ static void CommandReset(void)
 
     // Suspend the control module from retrieving data from the cell modules.
     suspend_get_cell_data_task();
-    vTaskDelay(1000/portTICK_PERIOD_MS);
+    vTaskDelay(3000/portTICK_PERIOD_MS);
 
     if ( !GetIntArg(&(param[0]) )){
 
@@ -648,7 +648,7 @@ static void CommandReset(void)
         }
     }
 
-//    vTaskDelay(5000/portTICK_PERIOD_MS);
+    vTaskDelay(6000/portTICK_PERIOD_MS);
     resume_get_cell_data_task();
 }
 
@@ -1100,6 +1100,9 @@ static void CommandIdentifyFlash(void)
         snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "idt %d %d", param[0], param[1]);
         UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
         g_http_command_result = convert_to_json_format(true,msg);
+        if (process_type == PROCESSTYPE_EXTERNAL_DEVICE){
+            UartTransmitMessage((uint8_t*)g_http_command_result, strlen(g_http_command_result),  UART_NUM_EXTERNAL_DEVICE);
+        }
 
     } else {
         g_status_led_idt_cntr = param[1];

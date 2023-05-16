@@ -22,6 +22,7 @@
 #define SAMPLING_SIZE             16
 
 #define LOW_CURRENT_CRITERIA      50  // Tested with David to come up with the low current criteria.
+#define UNCALIBRATED_VOLTAGE      50
 
 
 typedef struct{ __attribute__((__packed__))
@@ -41,7 +42,6 @@ static esp_adc_cal_characteristics_t m_adc2_chars;
 static bool s_calibration_enable;
 static MovingAvedef_t s_current_low;
 static MovingAvedef_t s_current_high;
-static char s_current_reading[10];
 
 //static int16_t s_voltage_factor = 388;
 static int16_t s_voltage_factor = 336;
@@ -141,6 +141,10 @@ void adc_measure_current_low(void)
         currentSamples += scale_current(adc_raw, ADC2_CHANNEL_LOW);
     }
 
+    if (adc_voltage < UNCALIBRATED_VOLTAGE){
+        currentSamples = 0;
+    }
+
     scaledCurrentAve= currentSamples / SAMPLING_SIZE;
     scaledCurrentAve /= 11;
 
@@ -172,6 +176,10 @@ void adc_measure_current_high(void)
         currentSamples += scale_current(adc_raw, ADC2_CHANNEL_HIGH);
     }
 
+    if (adc_voltage < UNCALIBRATED_VOLTAGE){
+        currentSamples = 0;
+    }
+
     scaledCurrentAve= currentSamples / SAMPLING_SIZE;
 
     s_current_moving_ave_data_high = moving_avg(s_current_high.averageBuffer, &s_current_high.sum, s_current_high.bufferPos, len, scaledCurrentAve);
@@ -195,18 +203,13 @@ int16_t adc_get_current(void)
     ControllerDeviceInfo_t *deviceInfo;
     deviceInfo = CtrlMngrControlInfo();
 
-    memset(s_current_reading,' ', sizeof(s_current_reading));
-
     ESP_LOGI(ADC_TAG, "s_Adc_raw:  %d", s_Adc_raw);
     ESP_LOGI(ADC_TAG, "s_adc_voltage: %d", s_adc_voltage);
 
     movingAve = abs(s_current_moving_ave_data_low) < LOW_CURRENT_CRITERIA ? s_current_moving_ave_data_low : s_current_moving_ave_data_high;
 
-//    sprintf(s_current_reading,"%d",(movingAve * deviceInfo->csMultiplier));
-
-    ESP_LOGI(ADC_TAG, "s_current_moving_ave_data_low: %d", s_current_moving_ave_data_low);
-    ESP_LOGI(ADC_TAG, "s_current_moving_ave_data_high: %d", s_current_moving_ave_data_high);
-    ESP_LOGI(ADC_TAG, "Current reading: %s", s_current_reading);
+    ESP_LOGD(ADC_TAG, "s_current_moving_ave_data_low: %d", s_current_moving_ave_data_low);
+    ESP_LOGD(ADC_TAG, "s_current_moving_ave_data_high: %d", s_current_moving_ave_data_high);
 
     return (movingAve * deviceInfo->csMultiplier);
 }
