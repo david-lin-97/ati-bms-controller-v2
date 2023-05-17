@@ -91,6 +91,7 @@ static void resetCellId(uint8_t cellId){
     ESP_LOGW(CONTROL_MANAGER_TAG, "CellId %d not responding. Cell will be automatically reset", cellId);
     snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d", cellId);
     UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
+
 }
 
 static void setRadioConfigAddress()
@@ -163,10 +164,10 @@ void CtrlMngrAnalysedCellMod()
 
         // Cell not responding for the upd commands. try to reset the cell id.
         if ( m_CellData[x].cell_active_failure_cntr > MAX_CELLFAILURE_COUNT_RESET ){
-//            resetCellId(x);
-            // Reset the failure counter to MAX_FAILURE_COUNT. This will tag that no cell data will be
-            //transmitted to bpu
+            resetCellId(x);
+            // Reset the failure counter to MAX_FAILURE_COUNT. This will tag that no cell data will be transmitted to bpu.
             m_CellData[x].cell_active_failure_cntr = MAX_FAILURE_COUNT;
+            vTaskDelay(5000/portTICK_PERIOD_MS);
         }
     }
 
@@ -185,14 +186,16 @@ void CtrlMngrAnalysedCellMod()
     }
 
     // To clear out the ERR_CELL_LOOP and RED LED
-    if ( cellAlarmCtr == 0 && ( IS_ERR_CELL_LOOP_ENABLE() || !IS_LED_ALARM_OFF()) )
-    {
+    if ( cellAlarmCtr == 0 && ( IS_ERR_CELL_LOOP_ENABLE() || !IS_LED_ALARM_OFF()) ){
         ERR_CELL_LOOP_DISABLE();
         LED_ALARM_OFF();
     }
     //Note: Enabling the error cell loop will be done instantly when control module receives an alarm
     // status in the process command rpd.
 
+    if ( cellAlarmCtr > 0 && IS_LED_ALARM_OFF()){
+        LED_ALARM_ON();
+    }
 }
 
 
@@ -798,9 +801,6 @@ updateStatusConfig_t *get_config_status_update(){
 void CtrlMngrLoop()
 {
     ProcessCommandConfigure();
-//    CellDataProcessLoop();
-//    PairingProcessOp();
-//    ExtDevPairingProcessOp();
     BpuPairingProcessOp();
 }
 

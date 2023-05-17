@@ -545,7 +545,24 @@ function getCellData() {
 		  } else {
 			colCellLoop.style.color = '#1d3560';
 		}
-								
+		
+		const colReset = newRow.insertCell();
+		
+		//var cellInstruction = colReset.insertCell();
+		var button = document.createElement('button');
+		var span = document.createElement('span');
+		button.setAttribute('class', 'btn btn-primary btn-xs my-xs-btn');
+		button.setAttribute('type', 'button');
+		//button.onclick = changeRec(item.cell_id);
+		//span.setAttribute('class', 'glyphicon glyphicon-pencil');
+		button.innerHTML = "Reset";
+		button.onclick = changeRec(item.cell_id);
+		//span.innerHTML = "Reset";
+		//span.onclick = changeRec(item.cell_id);		
+		//button.appendChild(span);
+		colReset.appendChild(button);				
+		//colReset.innerHTML = '<button class="btn btn-primary btn-xs my-xs-btn" type="button" onClick="changeRec(".$id.")" >'+ '<span class="glyphicon glyphicon-pencil"></span> Reset</button>';					
+
       }
     });
   })
@@ -563,6 +580,11 @@ function restart()
 		cache: false,		
 		data: {'timestamp': Date.now()}
 	});	
+}
+
+function changeRec(id)
+{
+	console.log("changeRec "+id);
 }
 
 

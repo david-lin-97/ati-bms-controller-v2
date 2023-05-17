@@ -33,7 +33,9 @@ const esp_timer_create_args_t cellData_req_time_out_args = {
 
 
 
-
+/*
+ * To store erroneous data to inform bpu that this cell id has been failing and set the alarm status to true.
+ */
 static void updateCellData(int cellid){
     cell_data_t *cellData;
     cellData = CtrlMngrGetCellData2(cellid);
@@ -223,7 +225,10 @@ void resume_get_cell_data_task(){
         ESP_LOGW(CELLDATA_TAG, "Resume get cell data.");
         g_celldata_id_Cntr = 1;
         celldata_app_send_message(GETCELLDATA_UPD);
+    }else{
+        ESP_LOGE(CELLDATA_TAG, "Resume get cell data failed.");
     }
+
 }
 
 void suspend_get_cell_data_task(){
