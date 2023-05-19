@@ -31,12 +31,80 @@ const esp_timer_create_args_t cellData_req_time_out_args = {
 };
 
 
+static void resetCellId(uint8_t cellId){
+
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    ESP_LOGW(CELLDATA_TAG, "CellId %d not responding. Cell will be automatically reset", cellId);
+    snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d", cellId);
+    UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
+
+}
+
+/*
+ * Function     : analysed_cell_data
+ * Description  : Checks for how many cell modules are awake. If more than half is still sleeping,
+ *              : put the control module back to sleep, otherwise control module proceed as normal.
+ * Parameters   :
+ * Returns      :
+ */
+static void cell_data_analysis(){
+
+        int cellFailCntr=0;
+        int cellAlarmCtr=0;
+        cell_data_t *cell_data;
 
 
+        for ( int x =1; x <= CtrlMngrGetNumberCellsPaired(); x++ )
+        {
+            cell_data = CtrlMngrGetCellData2(x);
+            // Check if cell is still in sleeping mode by counting the failure response from the upd command.
+            if ( cell_data->cell_active_failure_cntr > 0 ){
+                cellFailCntr++;
+            }
+
+            if ( cell_data->cell_alarm_status == true ){
+                cellAlarmCtr++;
+            }
+
+            // Cell not responding for the upd commands. try to reset the cell id.
+            if ( cell_data->cell_active_failure_cntr > MAX_CELLFAILURE_COUNT_RESET ){
+                resetCellId(x);
+                // Reset the failure counter to MAX_FAILURE_COUNT. This will tag that no cell data will be transmitted to bpu.
+                cell_data->cell_active_failure_cntr = MAX_FAILURE_COUNT;
+                vTaskDelay(5000/portTICK_PERIOD_MS);
+            }
+        }
+
+//        if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY) && (m_ControlStatus.control_sleep_status == true) )
+//        {
+//            // If the number of cells that are not responding is greater than half the number of total paired cells, then
+//            // put the control module to sleep.
+//            if ( cellFailCntr > ( m_totalCellsPaired / 2 ) ){
+//                ESP_LOGW(CONTROL_MANAGER_TAG,"Wake up cells not enough. Control module back to sleep. cellFailCntr: %d", cellFailCntr);
+//                sendControlModToSleep();
+//            }else{
+//                ESP_LOGW(CONTROL_MANAGER_TAG,"Control module should be awake from now on....");
+//                m_ControlStatus.control_sleep_status= false;
+//                FlashWrite(m_NVM_KeyString[NVM_CONTROL_MOD_SLEEP_STATUS], 0);
+//            }
+//        }
+
+        // To clear out the ERR_CELL_LOOP and RED LED
+        if ( cellAlarmCtr == 0 && ( IS_ERR_CELL_LOOP_ENABLE() || !IS_LED_ALARM_OFF()) ){
+            ERR_CELL_LOOP_DISABLE();
+            LED_ALARM_OFF();
+        }
+        //Note: Enabling the error cell loop will be done instantly when control module receives an alarm
+        // status in the process command rpd.
+
+        if ( cellAlarmCtr > 0 && IS_LED_ALARM_OFF()){
+            LED_ALARM_ON();
+        }
+}
 /*
  * To store erroneous data to inform bpu that this cell id has been failing and set the alarm status to true.
  */
-static void updateCellData(int cellid){
+static void cell_data_error_update(int cellid){
     cell_data_t *cellData;
     cellData = CtrlMngrGetCellData2(cellid);
     cellData->status = false;
@@ -95,7 +163,7 @@ static void celldata_app_task()
 
     ESP_ERROR_CHECK(esp_timer_create(&cellData_req_time_out_args, &m_celldata_timer_hanlder));
     g_celldata_id_Cntr = 1;
-    celldata_app_send_message(GETCELLDATA_UPD);
+    cell_data_app_send_message(GETCELLDATA_UPD);
     vTaskDelay(5000/portTICK_PERIOD_MS);
 
     for (;;){
@@ -112,7 +180,7 @@ static void celldata_app_task()
 
                     } else {
                         get_celldata_update(g_celldata_id_Cntr);
-                        celldata_app_send_message(GETCELLDATA_WAITING_REQUEST);
+                        cell_data_app_send_message(GETCELLDATA_WAITING_REQUEST);
                     }
                     break;
 
@@ -142,10 +210,10 @@ static void celldata_app_task()
                         // Set to continue requesting cell data
                         g_celldata_id_Cntr++;
                         ESP_LOGD(CELLDATA_TAG, "Incrementing s_celldata_id_Cntr: %d ",g_celldata_id_Cntr);
-                        celldata_app_send_message(GETCELLDATA_UPD);
+                        cell_data_app_send_message(GETCELLDATA_UPD);
                     } else {
                         // Received the last cell data. State transition to analyse the cell data.
-                        celldata_app_send_message(GETCELLDATA_ANALYSED_ALL);
+                        cell_data_app_send_message(GETCELLDATA_ANALYSED_ALL);
                     }
 
                     break;
@@ -159,16 +227,16 @@ static void celldata_app_task()
                         m_one_cell_module_put_to_sleep= false;
                     }
                     // Check cell data
-                    CtrlMngrAnalysedCellMod();
+                    cell_data_analysis();
                     g_celldata_id_Cntr = 1; // reset back to cell id 1
-                    celldata_app_send_message(GETCELLDATA_UPD);
+                    cell_data_app_send_message(GETCELLDATA_UPD);
 
                     break;
                 }
                 default:
                     ESP_LOGE(CELLDATA_TAG, "Invalid GETCELLDATA STATES. Try retrieving from cell id 1 again.");
                     g_celldata_id_Cntr = 1; // reset back to cell id 1
-                    celldata_app_send_message(GETCELLDATA_UPD);
+                    cell_data_app_send_message(GETCELLDATA_UPD);
                     break;
             }
         }
@@ -184,7 +252,7 @@ void celldata_req_time_out_callback(void *arg)
             CtrlMngrGetCellData2(g_celldata_id_Cntr)->cell_active_failure_cntr);
 
    if (CtrlMngrGetCellData2(g_celldata_id_Cntr)->cell_active_failure_cntr > MAX_FAILURE_COUNT){
-       updateCellData(g_celldata_id_Cntr);
+       cell_data_error_update(g_celldata_id_Cntr);
    }
 
    // rpd command not received. just proceed to the next cell module.
@@ -192,14 +260,14 @@ void celldata_req_time_out_callback(void *arg)
        // Set to continue requesting cell data
        g_celldata_id_Cntr++;
        vTaskDelay(1000/portTICK_PERIOD_MS);
-       celldata_app_send_message(GETCELLDATA_UPD);
+       cell_data_app_send_message(GETCELLDATA_UPD);
    }else{
        // Received the last cell data. State transition to analyse the cell data.
-       celldata_app_send_message(GETCELLDATA_ANALYSED_ALL);
+       cell_data_app_send_message(GETCELLDATA_ANALYSED_ALL);
    }
 }
 
-cellData_app_message_e get_cellData_status()
+cellData_app_message_e cell_data_get_status()
 {
     return m_celldata_status;
 }
@@ -210,7 +278,7 @@ void set_one_cell_module_to_sleep(bool value)
     m_one_cell_module_put_to_sleep = value;
 }
 
-BaseType_t celldata_app_send_message(cellData_app_message_e msgID)
+BaseType_t cell_data_app_send_message(cellData_app_message_e msgID)
 {
     cellData_app_queue_message_t msg;
     msg.msgID = msgID;
@@ -218,20 +286,20 @@ BaseType_t celldata_app_send_message(cellData_app_message_e msgID)
     return xQueueSend(m_celldata_app_queue_handle, &msg, portMAX_DELAY);
 }
 
-void resume_get_cell_data_task(){
+void cell_data_resume_task(){
 
     if (eTaskGetState(m_celldata_task_handler) == eSuspended ){
         vTaskResume(m_celldata_task_handler);
         ESP_LOGW(CELLDATA_TAG, "Resume get cell data.");
         g_celldata_id_Cntr = 1;
-        celldata_app_send_message(GETCELLDATA_UPD);
+        cell_data_app_send_message(GETCELLDATA_UPD);
     }else{
         ESP_LOGE(CELLDATA_TAG, "Resume get cell data failed.");
     }
 
 }
 
-void suspend_get_cell_data_task(){
+void cell_data_suspend_task(){
 
     if (eTaskGetState(m_celldata_task_handler) != eSuspended ){
         ESP_LOGW(CELLDATA_TAG, "Suspending get cell data.");
@@ -251,7 +319,7 @@ void suspend_get_cell_data_task(){
  * Parameters   :
  * Returns      :
  */
-void celldata_init()
+void cell_data_init()
 {
     esp_log_level_set(CELLDATA_TAG, ESP_LOG_INFO);
     ESP_LOGI(CELLDATA_TAG, "CellDataProcess Initialise");

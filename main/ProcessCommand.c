@@ -612,7 +612,7 @@ static void CommandReset(void)
     }
 
     // Suspend the control module from retrieving data from the cell modules.
-    suspend_get_cell_data_task();
+    cell_data_suspend_task();
     vTaskDelay(3000/portTICK_PERIOD_MS);
 
     if ( !GetIntArg(&(param[0]) )){
@@ -649,7 +649,7 @@ static void CommandReset(void)
     }
 
     vTaskDelay(6000/portTICK_PERIOD_MS);
-    resume_get_cell_data_task();
+    cell_data_resume_task();
 }
 
 /*
@@ -1328,8 +1328,8 @@ static void CommandUpdResponse(void){
 
     // State transition that we have received data from the cell module.
     // But if state is suspended, don't set back to GETCELLDATA_RECEIVED
-    if (get_cellData_status() == GETCELLDATA_WAITING_REQUEST){
-        celldata_app_send_message(GETCELLDATA_RECEIVED);
+    if (cell_data_get_status() == GETCELLDATA_WAITING_REQUEST){
+        cell_data_app_send_message(GETCELLDATA_RECEIVED);
         ESP_LOGD(PROCESS_COMMAND_TAG, "cellData_app_send_message, GETCELLDATA_RECEIVED");
 
     } else {
@@ -1372,7 +1372,7 @@ static void CommandRequestParameter(void)
     }
 
     // Suspend retrieving data from the cell module when updating config param
-    suspend_get_cell_data_task();
+    cell_data_suspend_task();
 
     // Update the configuration parameter
     if ( !CtrlMngrUpdateConfigParam(configtype, param) )
@@ -1448,7 +1448,7 @@ static void CommandRequestParameter(void)
     }
 
     // Resume retrieving data after setting the config param
-    resume_get_cell_data_task();
+    cell_data_resume_task();
 }
 
 /*
@@ -1538,12 +1538,12 @@ static void CommandUpdateConfig(void)
 
         }else{
 
-            suspend_get_cell_data_task();
+            cell_data_suspend_task();
             snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", cellId, configtype, param[0], param[1] );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(200/portTICK_PERIOD_MS);
-            resume_get_cell_data_task();
+            cell_data_resume_task();
         }
     } else {
         //do nothing
@@ -1581,7 +1581,7 @@ static void CommandStartPair(void)
     }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
-    suspend_get_cell_data_task();
+    cell_data_suspend_task();
     ResumePairingTask();
     vTaskDelay(500/portTICK_PERIOD_MS);
 
@@ -2158,18 +2158,18 @@ static void CommandSuspendResumeCellData(void)
         case 0:
             msg = "Resume retrieval of data from control module to cell modules.";
             ESP_LOGW(PROCESS_COMMAND_TAG, "%s",msg);
-            resume_get_cell_data_task();
+            cell_data_resume_task();
             g_http_command_result = convert_to_json_format(true, msg);
             break;
         case 1:
             msg = "Suspend retrieval of data from control module to cell modules.";
             ESP_LOGW(PROCESS_COMMAND_TAG, "%s",msg);
-            suspend_get_cell_data_task();
+            cell_data_suspend_task();
             g_http_command_result = convert_to_json_format(true, msg);
             break;
         case 2:
         default:
-            asprintf(&msg,"cell data status: %d",get_cellData_status());
+            asprintf(&msg,"cell data status: %d",cell_data_get_status());
             ESP_LOGW(PROCESS_COMMAND_TAG, "%s",msg);
             g_http_command_result = convert_to_json_format(true, msg);
             free(msg);
@@ -2271,7 +2271,7 @@ static void CommandCalibrateAdc(void)
     }
 
     // Stops retrieving of cell data from cell modules
-    suspend_get_cell_data_task();
+    cell_data_suspend_task();
 //    vTaskDelay(500/portTICK_PERIOD_MS);
 
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
@@ -2291,7 +2291,7 @@ static void CommandCalibrateAdc(void)
         g_http_command_result = convert_to_json_format(true, "Calibrating all cell modules");
     }
 
-    resume_get_cell_data_task();
+    cell_data_resume_task();
 }
 
 /*
@@ -2337,7 +2337,7 @@ static void CommandCalibrateResp(void)
     }
 
     //Resumes the retrieving of cell data after receiving response from the calibration.
-    resume_get_cell_data_task();
+    cell_data_resume_task();
 }
 
 /*
@@ -2373,7 +2373,7 @@ static void CommandResetOffset(void)
     }
 
     // Stops retrieving of cell data from cell modules
-    suspend_get_cell_data_task();
+    cell_data_suspend_task();
     vTaskDelay(500/portTICK_PERIOD_MS);
 
     if (cellId!=0){
@@ -2394,7 +2394,7 @@ static void CommandResetOffset(void)
         g_http_command_result = convert_to_json_format(true, "Clearing all offset");
     }
     //Resumes the retrieval of cell data
-    resume_get_cell_data_task();
+    cell_data_resume_task();
 }
 
 /*
@@ -2649,7 +2649,7 @@ void ProcessCommandConfigure(){
 
         if ((mConfigurationFlag & CONFIG_CELL_UPDATES) == CONFIG_CELL_UPDATES){
             ESP_LOGW(PROCESS_COMMAND_TAG,"Start configuring cell modules.");
-            suspend_get_cell_data_task();
+            cell_data_suspend_task();
             configParam = CtrlMngrGetConfigParam();
             vTaskDelay(100/portTICK_PERIOD_MS);
 
@@ -2716,7 +2716,7 @@ void ProcessCommandConfigure(){
 
             ESP_LOGW(PROCESS_COMMAND_TAG,"Configuring cell modules completed.");
             vTaskDelay(1000/portTICK_PERIOD_MS);
-            resume_get_cell_data_task();
+            cell_data_resume_task();
         }
 
         if ((mConfigurationFlag & CONFIG_HW_UPDATES) == CONFIG_HW_UPDATES){

@@ -85,15 +85,6 @@ static bool sendRadioChipToSleep()
     return true;
 }
 
-static void resetCellId(uint8_t cellId){
-
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
-    ESP_LOGW(CONTROL_MANAGER_TAG, "CellId %d not responding. Cell will be automatically reset", cellId);
-    snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d", cellId);
-    UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
-
-}
-
 static void setRadioConfigAddress()
 {
     int conveyor = 0;
@@ -143,60 +134,60 @@ void SetCellModulesToSleep()
  * Parameters   :
  * Returns      :
  */
-void CtrlMngrAnalysedCellMod()
-{
-    ESP_LOGD(CONTROL_MANAGER_TAG,"m_ControlStatus.control_sleep_status: %d",m_ControlStatus.control_sleep_status);
-
-    int cellFailCntr=0;
-    int cellAlarmCtr=0;
-
-
-    for ( int x =1; x <= m_totalCellsPaired; x++ )
-    {
-        // Check if cell is still in sleeping mode by counting the failure response from the upd command.
-        if ( m_CellData[x].cell_active_failure_cntr > 0 ){
-            cellFailCntr++;
-        }
-
-        if ( m_CellData[x].cell_alarm_status == true ){
-            cellAlarmCtr++;
-        }
-
-        // Cell not responding for the upd commands. try to reset the cell id.
-        if ( m_CellData[x].cell_active_failure_cntr > MAX_CELLFAILURE_COUNT_RESET ){
-            resetCellId(x);
-            // Reset the failure counter to MAX_FAILURE_COUNT. This will tag that no cell data will be transmitted to bpu.
-            m_CellData[x].cell_active_failure_cntr = MAX_FAILURE_COUNT;
-            vTaskDelay(5000/portTICK_PERIOD_MS);
-        }
-    }
-
-    if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY) && (m_ControlStatus.control_sleep_status == true) )
-    {
-        // If the number of cells that are not responding is greater than half the number of total paired cells, then
-        // put the control module to sleep.
-        if ( cellFailCntr > ( m_totalCellsPaired / 2 ) ){
-            ESP_LOGW(CONTROL_MANAGER_TAG,"Wake up cells not enough. Control module back to sleep. cellFailCntr: %d", cellFailCntr);
-            sendControlModToSleep();
-        }else{
-            ESP_LOGW(CONTROL_MANAGER_TAG,"Control module should be awake from now on....");
-            m_ControlStatus.control_sleep_status= false;
-            FlashWrite(m_NVM_KeyString[NVM_CONTROL_MOD_SLEEP_STATUS], 0);
-        }
-    }
-
-    // To clear out the ERR_CELL_LOOP and RED LED
-    if ( cellAlarmCtr == 0 && ( IS_ERR_CELL_LOOP_ENABLE() || !IS_LED_ALARM_OFF()) ){
-        ERR_CELL_LOOP_DISABLE();
-        LED_ALARM_OFF();
-    }
-    //Note: Enabling the error cell loop will be done instantly when control module receives an alarm
-    // status in the process command rpd.
-
-    if ( cellAlarmCtr > 0 && IS_LED_ALARM_OFF()){
-        LED_ALARM_ON();
-    }
-}
+//void CtrlMngrAnalysedCellMod()
+//{
+//    ESP_LOGD(CONTROL_MANAGER_TAG,"m_ControlStatus.control_sleep_status: %d",m_ControlStatus.control_sleep_status);
+//
+//    int cellFailCntr=0;
+//    int cellAlarmCtr=0;
+//
+//
+//    for ( int x =1; x <= m_totalCellsPaired; x++ )
+//    {
+//        // Check if cell is still in sleeping mode by counting the failure response from the upd command.
+//        if ( m_CellData[x].cell_active_failure_cntr > 0 ){
+//            cellFailCntr++;
+//        }
+//
+//        if ( m_CellData[x].cell_alarm_status == true ){
+//            cellAlarmCtr++;
+//        }
+//
+//        // Cell not responding for the upd commands. try to reset the cell id.
+//        if ( m_CellData[x].cell_active_failure_cntr > MAX_CELLFAILURE_COUNT_RESET ){
+//            resetCellId(x);
+//            // Reset the failure counter to MAX_FAILURE_COUNT. This will tag that no cell data will be transmitted to bpu.
+//            m_CellData[x].cell_active_failure_cntr = MAX_FAILURE_COUNT;
+//            vTaskDelay(5000/portTICK_PERIOD_MS);
+//        }
+//    }
+//
+//    if ( (m_device.powerSupply == POWER_SUPPLY_BATTERY) && (m_ControlStatus.control_sleep_status == true) )
+//    {
+//        // If the number of cells that are not responding is greater than half the number of total paired cells, then
+//        // put the control module to sleep.
+//        if ( cellFailCntr > ( m_totalCellsPaired / 2 ) ){
+//            ESP_LOGW(CONTROL_MANAGER_TAG,"Wake up cells not enough. Control module back to sleep. cellFailCntr: %d", cellFailCntr);
+//            sendControlModToSleep();
+//        }else{
+//            ESP_LOGW(CONTROL_MANAGER_TAG,"Control module should be awake from now on....");
+//            m_ControlStatus.control_sleep_status= false;
+//            FlashWrite(m_NVM_KeyString[NVM_CONTROL_MOD_SLEEP_STATUS], 0);
+//        }
+//    }
+//
+//    // To clear out the ERR_CELL_LOOP and RED LED
+//    if ( cellAlarmCtr == 0 && ( IS_ERR_CELL_LOOP_ENABLE() || !IS_LED_ALARM_OFF()) ){
+//        ERR_CELL_LOOP_DISABLE();
+//        LED_ALARM_OFF();
+//    }
+//    //Note: Enabling the error cell loop will be done instantly when control module receives an alarm
+//    // status in the process command rpd.
+//
+//    if ( cellAlarmCtr > 0 && IS_LED_ALARM_OFF()){
+//        LED_ALARM_ON();
+//    }
+//}
 
 
 
@@ -367,7 +358,7 @@ void CtrlMngrInit(){
     snprintf(cellVer, CELLBUFFERTRANSMITSIZE,"ver 1");
     UartTransmitMessage((uint8_t *)&cellVer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
 
-    celldata_init();
+    cell_data_init();
     PairingInit();
     external_pairing_init();
     BpuPairingProcessInit();
