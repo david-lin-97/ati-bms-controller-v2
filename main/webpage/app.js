@@ -4,6 +4,7 @@
 var seconds 	= null;
 var wifiConnectInterval = null;
 var controllerId = null;
+var totalCells = null;
 
 /**
  * Initialize functions here.
@@ -345,6 +346,7 @@ function getHardwareSettingsInfo()
 	{
 		$("#total_cells_id_label").html("Total cells: ");
 		$("#total_cells_id").text(data["tc"]);
+		totalCells = data["tc"];
 		
 		$("#controller_id_label").html("Controller Id: ");
 		$("#controller_id").text(data["ci"]);
@@ -571,7 +573,7 @@ function getCellData() {
     });
 }
 
-function restart()
+function resetCells()
 {		
 	$.ajax({
 		url: '/api?command=rst&param1='+controllerId+'&param2=0',
@@ -585,6 +587,24 @@ function restart()
 function changeRec(id)
 {
 	console.log("changeRec "+id);
+}
+
+function resetCell()
+{
+	cellId = $("#reset_cell_id").val();
+	if (cellId > totalCells)
+	{
+		return;
+	}
+	
+	$.ajax({
+		url: '/api?command=rst&param1='+controllerId+'&param2='+cellId,
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});	
+	
 }
 
 

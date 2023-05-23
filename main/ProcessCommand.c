@@ -613,7 +613,7 @@ static void CommandReset(void)
 
     // Suspend the control module from retrieving data from the cell modules.
     cell_data_suspend_task();
-    vTaskDelay(3000/portTICK_PERIOD_MS);
+    vTaskDelay(2000/portTICK_PERIOD_MS);
 
     if ( !GetIntArg(&(param[0]) )){
 

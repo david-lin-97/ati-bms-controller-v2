@@ -68,10 +68,10 @@ static void cell_data_analysis(){
 
             // Cell not responding for the upd commands. try to reset the cell id.
             if ( cell_data->cell_active_failure_cntr > MAX_CELLFAILURE_COUNT_RESET ){
-                resetCellId(x);
+//                resetCellId(x);
                 // Reset the failure counter to MAX_FAILURE_COUNT. This will tag that no cell data will be transmitted to bpu.
                 cell_data->cell_active_failure_cntr = MAX_FAILURE_COUNT;
-                vTaskDelay(5000/portTICK_PERIOD_MS);
+//                vTaskDelay(5000/portTICK_PERIOD_MS);
             }
         }
 
