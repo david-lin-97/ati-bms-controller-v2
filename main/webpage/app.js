@@ -4,6 +4,7 @@
 var seconds 	= null;
 var wifiConnectInterval = null;
 var controllerId = null;
+var totalCells = null;
 
 /**
  * Initialize functions here.
@@ -345,6 +346,7 @@ function getHardwareSettingsInfo()
 	{
 		$("#total_cells_id_label").html("Total cells: ");
 		$("#total_cells_id").text(data["tc"]);
+		totalCells = data["tc"];
 		
 		$("#controller_id_label").html("Controller Id: ");
 		$("#controller_id").text(data["ci"]);
@@ -545,7 +547,24 @@ function getCellData() {
 		  } else {
 			colCellLoop.style.color = '#1d3560';
 		}
-								
+		
+		const colReset = newRow.insertCell();
+		
+		//var cellInstruction = colReset.insertCell();
+		var button = document.createElement('button');
+		var span = document.createElement('span');
+		button.setAttribute('class', 'btn btn-primary btn-xs my-xs-btn');
+		button.setAttribute('type', 'button');
+		//button.onclick = changeRec(item.cell_id);
+		//span.setAttribute('class', 'glyphicon glyphicon-pencil');
+		button.innerHTML = "Reset";
+		button.onclick = changeRec(item.cell_id);
+		//span.innerHTML = "Reset";
+		//span.onclick = changeRec(item.cell_id);		
+		//button.appendChild(span);
+		colReset.appendChild(button);				
+		//colReset.innerHTML = '<button class="btn btn-primary btn-xs my-xs-btn" type="button" onClick="changeRec(".$id.")" >'+ '<span class="glyphicon glyphicon-pencil"></span> Reset</button>';					
+
       }
     });
   })
@@ -554,7 +573,7 @@ function getCellData() {
     });
 }
 
-function restart()
+function resetCells()
 {		
 	$.ajax({
 		url: '/api?command=rst&param1='+controllerId+'&param2=0',
@@ -563,6 +582,29 @@ function restart()
 		cache: false,		
 		data: {'timestamp': Date.now()}
 	});	
+}
+
+function changeRec(id)
+{
+	console.log("changeRec "+id);
+}
+
+function resetCell()
+{
+	cellId = $("#reset_cell_id").val();
+	if (cellId > totalCells)
+	{
+		return;
+	}
+	
+	$.ajax({
+		url: '/api?command=rst&param1='+controllerId+'&param2='+cellId,
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});	
+	
 }
 
 

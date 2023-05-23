@@ -134,28 +134,35 @@
 
       <h2>Cell Data</h2>
 
-      <table id="myTable" border="1">
+      <table id="myTable">
         <thead>
           <tr>
             <th>Cell Id</th>
-            <th>Voltage(milli volts)</th>
+            <th>Voltage(mV)</th>
             <th>Resistance(milli ohm)</th>            
             <th>Temperature(Celcius)</th>
             <th>Shunt Status</th>
             <th>Alarm Status</th>
+            <th>Reset Cell</th>
           </tr>
         </thead>
         <tbody id="tableBody"></tbody>
       </table>      
     </div>    
     
-   <div class="buttons">		
-			<input type="button" value="Restart cells" onclick="restart()" />
-   </div>							
-   <p>Click the "Restart cells" button to restart all cells.</p>
-	
+    <div class="buttons">		
+			<input type="button" value="Reset cell id:" onclick="resetCell()" />
+			<input id="reset_cell_id" type="text" maxlength="2" value="" size = 3>
+   </div>	
+     
     
+   <div class="buttons">		
+			<input type="button" value="Reset cells" onclick="resetCells()" />
+   </div>							
+   <p>Click the "Reset cells" button to restart all cells.</p>	
     <br>
+    
+    
 
 	</body>
 </html>

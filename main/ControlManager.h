@@ -131,7 +131,6 @@ bool CtrlMngrUpdateConfigParam (int type, int *value);
 //int32_t *CtrlMangrGetNvmData();
 
 void SetCellModulesToSleep();
-void CtrlMngrAnalysedCellMod();
 
 ControllerDeviceInfo_t *CtrlMngrControlInfo();
 void CtrlMngrRestartController();
