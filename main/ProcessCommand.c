@@ -1526,7 +1526,7 @@ static void CommandUpdateConfig(void)
 
     // Cell calibration process.
     } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
-            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
+            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT || configtype == BMS_CELL_CFG_CALIB_RESET){
 
         if (!GetIntArg(&(cellId))){
             ESP_LOGW(PROCESS_COMMAND_TAG,"Missing cell Id in the parameter");
