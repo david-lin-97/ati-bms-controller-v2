@@ -549,21 +549,35 @@ function getCellData() {
 		}
 		
 		const colReset = newRow.insertCell();
-		
-		//var cellInstruction = colReset.insertCell();
 		var button = document.createElement('button');
-		var span = document.createElement('span');
-		button.setAttribute('class', 'btn btn-primary btn-xs my-xs-btn');
 		button.setAttribute('type', 'button');
-		//button.onclick = changeRec(item.cell_id);
-		//span.setAttribute('class', 'glyphicon glyphicon-pencil');
 		button.innerHTML = "Reset";
-		button.onclick = changeRec(item.cell_id);
-		//span.innerHTML = "Reset";
-		//span.onclick = changeRec(item.cell_id);		
-		//button.appendChild(span);
-		colReset.appendChild(button);				
-		//colReset.innerHTML = '<button class="btn btn-primary btn-xs my-xs-btn" type="button" onClick="changeRec(".$id.")" >'+ '<span class="glyphicon glyphicon-pencil"></span> Reset</button>';					
+		colReset.appendChild(button);
+				
+		var createClickHandler = function(){
+			return function(){
+				resetCell(item.cell_id);				
+			};
+		};
+		
+		//colReset.onclick = createClickHandler();
+		button.onclick = createClickHandler();	
+		
+		
+		const colIdentify = newRow.insertCell();
+		var buttonIdt = document.createElement('button');
+		buttonIdt.setAttribute('type', 'button');
+		buttonIdt.innerHTML = "Identify";
+		colIdentify.appendChild(buttonIdt);
+				
+		var createClickHandlerIdt = function(){
+			return function(){
+				identifyCell(item.cell_id);				
+			};
+		};
+		
+		//colReset.onclick = createClickHandler();
+		buttonIdt.onclick = createClickHandlerIdt();										
 
       }
     });
@@ -574,7 +588,10 @@ function getCellData() {
 }
 
 function resetCells()
-{		
+{
+	if(!confirm('Resetting all cells?')){
+		e.preventDefault();
+	}		
 	$.ajax({
 		url: '/api?command=rst&param1='+controllerId+'&param2=0',
 		dataType: 'json',
@@ -584,17 +601,38 @@ function resetCells()
 	});	
 }
 
-function changeRec(id)
-{
-	console.log("changeRec "+id);
+function resetCell(id)
+{	
+	if(!confirm('Resetting cell id:'+id+' ?')){
+		e.preventDefault();
+	}
+	$.ajax({
+	url: '/api?command=rst&param1='+controllerId+'&param2='+id,
+	dataType: 'json',
+	method: 'POST',
+	cache: false,		
+	data: {'timestamp': Date.now()}
+	});	
 }
 
+function identifyCell(id)
+{		
+	$.ajax({
+	url: '/api?command=idt&param1='+controllerId+'&param2='+id+'&param3='+60,
+	dataType: 'json',
+	method: 'POST',
+	cache: false,		
+	data: {'timestamp': Date.now()}
+	});	
+}
+
+/*
 function resetCell()
 {
 	cellId = $("#reset_cell_id").val();
 	if (cellId > totalCells)
 	{
-		return;
+		alert("Invalid cell id!");
 	}
 	
 	$.ajax({
@@ -606,6 +644,7 @@ function resetCell()
 	});	
 	
 }
+*/
 
 
 
