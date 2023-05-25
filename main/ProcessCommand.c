@@ -1449,8 +1449,13 @@ static void CommandRequestParameter(void)
         if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
             CommandAdcGetCurrentBaseline();
 
+        } else if (configtype == BMS_CELL_CFG_CALIB_RESET) {
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"ccl %d %d", cellId, param[0] );
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(200/portTICK_PERIOD_MS);
         } else {
-            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", cellId, configtype, param[0], param[1] );
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"cal %d %d %d", cellId, configtype, param[0]);
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(200/portTICK_PERIOD_MS);
@@ -1542,19 +1547,23 @@ static void CommandUpdateConfig(void)
             ESP_LOGW(PROCESS_COMMAND_TAG,"Missing cell Id in the parameter");
             return;
         }
+        cell_data_suspend_task();
 
         if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
             CommandAdcGetCurrentBaseline();
 
-        }else{
-
-            cell_data_suspend_task();
-            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", cellId, configtype, param[0], param[1] );
+        } else if (configtype == BMS_CELL_CFG_CALIB_RESET) {
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"ccl %d %d", cellId, param[0] );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(200/portTICK_PERIOD_MS);
-            cell_data_resume_task();
+        } else {
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"cal %d %d %d", cellId, configtype, param[0] );
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(200/portTICK_PERIOD_MS);
         }
+        cell_data_resume_task();
     } else {
         //do nothing
         ESP_LOGW(PROCESS_COMMAND_TAG, "Config type: %d", configtype);
@@ -2370,15 +2379,18 @@ static void CommandResetOffset(void)
 
     if ( !GetArg(&reqControllerId)){
         ESP_LOGW(PROCESS_COMMAND_TAG, "%s",MISSING_CONTROLLER_ID);
+        g_http_command_result = convert_to_json_format(false, "reset calibration");
         return;
     }
 
     if (!checkControllerId(reqControllerId)){
+       g_http_command_result = convert_to_json_format(false, "reset calibration");
        return;
     }
 
     if ( !GetIntArg(&cellId) || !GetIntArg(&configType)){
         ESP_LOGW(PROCESS_COMMAND_TAG, "%s",MISSING_PARAMETER);
+        g_http_command_result = convert_to_json_format(false, "reset calibration");
         return;
     }
 
@@ -2390,7 +2402,7 @@ static void CommandResetOffset(void)
         memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
         snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "ccl %d %d", cellId, configType);
         UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-        g_http_command_result = convert_to_json_format(true, xbuffer);
+        g_http_command_result = convert_to_json_format(true, "reset calibration");
     }else{
         for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
         {
@@ -2402,6 +2414,10 @@ static void CommandResetOffset(void)
             vTaskDelay(CAL_DELAY/portTICK_PERIOD_MS);
         }
         g_http_command_result = convert_to_json_format(true, "Clearing all offset");
+    }
+
+    if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+      UartTransmitMessage((uint8_t*)g_http_command_result, strlen(g_http_command_result), UART_NUM_EXTERNAL_DEVICE);
     }
     //Resumes the retrieval of cell data
     cell_data_resume_task();
