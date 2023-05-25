@@ -1,8 +1,8 @@
 /**
  * Add gobals here
  */
-var seconds 	= null;
-var wifiConnectInterval = null;
+var controllerId = null;
+var totalCells = null;
 
 /**
  * Initialize functions here.
@@ -10,8 +10,23 @@ var wifiConnectInterval = null;
 $(document).ready(function(){
 		
 	startCurrentReadingInterval();
+	getHardwareSettingsInfo();	
+	startCellDataReadingInterval();
  	
 });   
+
+/**
+ * Gets the hardware settings for displaying on the web page.
+ */
+function getHardwareSettingsInfo()
+{
+	$.getJSON('/hardwareSettingsInfo', function(data)
+	{
+		totalCells = data["tc"];		
+		controllerId = data["ci"];	
+	});
+		
+}
 
 /**
  * Gets the measured current readings from the current sensor.
@@ -60,6 +75,231 @@ function calibrateCurrentSensor(event)
             document.getElementById("calibrate_update_status").innerHTML = "!!! Failed to calibrate current sensor !!!";
         }
     }
+}
+
+function startCellDataReadingInterval()
+{
+	getCellData();
+	setInterval(getCellData, 30000);
+}
+
+function getCellData() {
+  // Use $.getJSON() to retrieve the JSON data
+  $.getJSON('/updateCellData', function (data) {
+    //console.log(data);
+    // Get a reference to the table body element
+    const tableBody = document.getElementById('tableBody');
+
+    // Loop through the data and create a row for each item
+    data.forEach(item => {
+    // Create a new table row element
+    const row = document.getElementById('row-' + item.cell_id);
+
+    // Check if the row exists
+      if (row) {
+      	// Get the table data elements for the cell, resistance, temperature, shunt status, and cell loop columns
+        const colCell = row.cells[1];
+        const colResistance = row.cells[2];
+        const colTemperature = row.cells[3];
+        const colShuntStatus = row.cells[4];
+        const colCellLoop = row.cells[5];
+
+        // Check if the cell, resistance, temperature, shunt status, or cell loop has changed
+        if (colCell.textContent !== item.cell) {
+            colCell.textContent = item.cell;          
+        } 
+		
+        if (colResistance.textContent !== item.resistance) {
+            colResistance.textContent = item.resistance;          
+	    }
+		
+        if (colTemperature.textContent !== item.temperature) {
+            colTemperature.textContent = item.temperature;         
+	    }
+		
+        if (colShuntStatus.textContent !== item.shunt_status) {   
+            colShuntStatus.textContent = item.shunt_status;
+	    
+            if (colShuntStatus.textContent !== "INACTIVE") {
+		 	    colShuntStatus.style.color = '#FF0000';			
+		    } else {
+			    colShuntStatus.style.color = '#1d3560';
+		    }
+        }
+
+        if (colCellLoop.textContent !== item.cell_loop) {
+            colCellLoop.textContent = item.cell_loop;
+
+		    if (colCellLoop.textContent !== "NO ALARM") {
+		  	    colCellLoop.style.color = '#FF0000';			
+		    } else {
+			    colCellLoop.style.color = '#1d3560';
+		    }			
+        }
+      // If the row does not exist yet.
+      } else {
+        // Create a new row for the item and append it to the table
+        const newRow = tableBody.insertRow();
+        newRow.id = 'row-' + item.cell_id;
+
+        // Create the table data elements for the cell ID, cell, resistance, temperature, shunt status, and cell loop columns
+        const colCellId = newRow.insertCell();
+        colCellId.textContent = item.cell_id;
+
+        const colCell = newRow.insertCell();
+        colCell.textContent = item.cell;
+
+        const colResistance = newRow.insertCell();
+        colResistance.textContent = item.resistance;
+
+        const colTemperature = newRow.insertCell();
+        colTemperature.textContent = item.temperature;
+
+        const colShuntStatus = newRow.insertCell();
+        colShuntStatus.textContent = item.shunt_status;
+        if (colShuntStatus.textContent !== "INACTIVE") {
+		  	colShuntStatus.style.color = '#FF0000';			
+		} else {
+			colShuntStatus.style.color = '#1d3560';
+		}
+
+        const colCellLoop = newRow.insertCell();
+        colCellLoop.textContent = item.cell_loop;
+        if (colCellLoop.textContent !== "NO ALARM") {
+		  	colCellLoop.style.color = '#FF0000';			
+		  } else {
+			colCellLoop.style.color = '#1d3560';
+		}
+		
+		const colReset = newRow.insertCell();
+		var button = document.createElement('button');
+		button.setAttribute('type', 'button');
+		button.innerHTML = "Reset";
+		colReset.appendChild(button);
+				
+		var createClickHandler = function(){
+			return function(){
+				resetCell(item.cell_id);				
+			};
+		};
+		
+		//colReset.onclick = createClickHandler();
+		button.onclick = createClickHandler();	
+		
+		
+		const colIdentify = newRow.insertCell();
+		var buttonIdt = document.createElement('button');
+		buttonIdt.setAttribute('type', 'button');
+		buttonIdt.innerHTML = "Identify";
+		colIdentify.appendChild(buttonIdt);
+				
+		var createClickHandlerIdt = function(){
+			return function(){
+				identifyCell(item.cell_id);				
+			};
+		};
+				
+		buttonIdt.onclick = createClickHandlerIdt();	
+		
+		const colVoltCalibReset = newRow.insertCell();
+		var buttonVcr = document.createElement('button');
+		buttonVcr.setAttribute('type', 'button');
+		buttonVcr.innerHTML = "clear offset";
+		colVoltCalibReset.appendChild(buttonVcr);
+				
+		var createClickHandlerVcr = function(){
+			return function(){
+				resetCalibOffset(38,item.cell_id);				
+			};
+		};
+				
+		buttonVcr.onclick = createClickHandlerVcr();
+		
+		const colTempCalibReset = newRow.insertCell();
+		var buttonTcr = document.createElement('button');
+		buttonTcr.setAttribute('type', 'button');
+		buttonTcr.innerHTML = "clear offset";
+		colTempCalibReset.appendChild(buttonTcr);
+				
+		var createClickHandlerTcr = function(){
+			return function(){
+				resetCalibOffset(39,item.cell_id);				
+			};
+		};
+				
+		buttonTcr.onclick = createClickHandlerTcr();
+		
+		const colResCalibReset = newRow.insertCell();
+		var buttonRcr = document.createElement('button');
+		buttonRcr.setAttribute('type', 'button');
+		buttonRcr.innerHTML = "clear offset";
+		colResCalibReset.appendChild(buttonRcr);
+				
+		var createClickHandlerRcr = function(){
+			return function(){
+				resetCalibOffset(40,item.cell_id);		
+			};
+		};
+				
+		buttonRcr.onclick = createClickHandlerRcr();									
+
+      }
+    });
+  })
+    .fail(function (error) {
+      console.error(error);
+    });
+}
+
+
+function resetCell(id)
+{	
+	if(!confirm('Resetting cell id:'+id+' ?')){
+		e.preventDefault();
+	}
+	$.ajax({
+	url: '/api?command=rst&param1='+controllerId+'&param2='+id,
+	dataType: 'json',
+	method: 'POST',
+	cache: false,		
+	data: {'timestamp': Date.now()}
+	});	
+}
+
+function identifyCell(id)
+{		
+	$.ajax({
+	url: '/api?command=idt&param1='+controllerId+'&param2='+id+'&param3='+60,
+	dataType: 'json',
+	method: 'POST',
+	cache: false,		
+	data: {'timestamp': Date.now()}
+	});	
+}
+
+function resetCalibOffset(config, id)
+{		
+	$.ajax({
+	url: '/api?command=ccl&param1='+controllerId+'&param2='+id+'&param3='+config,
+	dataType: 'json',
+	method: 'POST',
+	cache: false,		
+	data: {'timestamp': Date.now()}
+	});	
+}
+
+function resetCells()
+{
+	if(!confirm('Resetting all cells?')){
+		e.preventDefault();
+	}		
+	$.ajax({
+		url: '/api?command=rst&param1='+controllerId+'&param2=0',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});	
 }
 
 
