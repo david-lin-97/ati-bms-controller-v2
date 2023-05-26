@@ -43,9 +43,9 @@ typedef struct{
         bool bpu_paired;
 
         // Offset reference.
-        int16_t voltageOffset;
-        int16_t tempOffSet;
-        int16_t resOffSet;
+        int16_t voltage_offset;
+        int16_t temperature_offSet;
+        int16_t resistance_offSet;
 
         //firmware version for individual cell modules.
         char *fwVer;

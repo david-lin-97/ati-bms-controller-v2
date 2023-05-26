@@ -11,8 +11,8 @@ $(document).ready(function(){
 		
 	startCurrentReadingInterval();
 	getHardwareSettingsInfo();	
-	startCellDataReadingInterval();
- 	
+	startCellDataReadingInterval();	 	
+	
 });   
 
 /**
@@ -25,6 +25,9 @@ function getHardwareSettingsInfo()
 		totalCells = data["tc"];		
 		controllerId = data["ci"];	
 	});
+	
+	setTimeout(function() {
+		getInitialCalibrationOffset()},10000);
 		
 }
 
@@ -338,13 +341,7 @@ function getCellData() {
 		};
 				
 		buttonIdt.onclick = createClickHandlerIdt();	
-		
-		
-		
-
-		
 											
-
       }
     });
   })
@@ -418,6 +415,21 @@ function calibrateOffset(config, id, value)
 	data: {'timestamp': Date.now()}
 	});	
 	
+}
+
+function getInitialCalibrationOffset()
+{
+	console.log('Retrieve the initial calibration offset value. Total cells: '+totalCells);		
+    for (let i = 1; i <= totalCells; i++) {
+ 		
+		$.ajax({
+			url: '/api?command=cal&param1='+controllerId+'&param2='+i+'&param3=0&param4=0',
+			dataType: 'json',
+			method: 'POST',
+			cache: false,		
+			data: {'timestamp': Date.now()}
+		});
+	}	
 }
 
 

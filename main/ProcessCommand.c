@@ -110,6 +110,7 @@ static void CommandGetCellResRef(void);
 static void CommandSleepRadioChip(void);
 static void CommandCalibrateAdc(void);
 static void CommandCalibrateResp(void);
+static void CommandGetCalibrateDataResp(void);
 static void CommandResetOffset(void);
 static void CommandAcknowledge(void);
 static void CommandUnknown(void);
@@ -398,9 +399,9 @@ static char* displayOffSetValues()
       cJSON_AddItemToArray(data, cell = cJSON_CreateObject());
 
       cJSON_AddItemToObject(cell, "cell_id", cJSON_CreateNumber(cellData->cellid));
-      cJSON_AddItemToObject(cell, "voltage_offset", cJSON_CreateNumber(cellData->voltageOffset));
-      cJSON_AddItemToObject(cell, "temperature_offset", cJSON_CreateNumber(cellData->tempOffSet));
-      cJSON_AddItemToObject(cell, "resistance_offset", cJSON_CreateNumber(cellData->resOffSet));
+      cJSON_AddItemToObject(cell, "voltage_offset", cJSON_CreateNumber(cellData->voltage_offset));
+      cJSON_AddItemToObject(cell, "temperature_offset", cJSON_CreateNumber(cellData->temperature_offSet));
+      cJSON_AddItemToObject(cell, "resistance_offset", cJSON_CreateNumber(cellData->resistance_offSet));
   }
 
   if (s_command_result_buffer != NULL){
@@ -496,6 +497,7 @@ static const TCommand commandTable[] = {
 	// End Engineering commands
     { "cal",    CommandCalibrateAdc,"<target cell id> <type> <value>"},
     { "car",    CommandCalibrateResp,"<cell Id <configType>> <ReferenceOffset"},
+    { "caa",    CommandGetCalibrateDataResp,"<cell Id> <volt offset> <resistance offset> <temperature offset>"},
     { "ccl",    CommandResetOffset,"<target cell id> <type>"},
 	{ "ack",    CommandAcknowledge,"none"},
 	{ "unk",    CommandUnknown,"none"},
@@ -2275,6 +2277,16 @@ static void CommandCalibrateAdc(void)
     vTaskDelay(2000/portTICK_PERIOD_MS);
 
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+
+    if(configType == 0){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Requesting offset values from cell.");
+        snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "cal %d 0 0", cellId );
+        UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+        g_http_command_result = convert_to_json_format(true, xbuffer);
+        cell_data_resume_task();
+        return;
+    }
+
     if (cellId != CELLID_ZERO){
         snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "cal %d %d %d", cellId, configType, value);
         UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
@@ -2324,13 +2336,13 @@ static void CommandCalibrateResp(void)
     switch (configType)
     {
         case BMS_CELL_CFG_CALIB_CELL_VOLT:
-            cellData->voltageOffset = calibOffSet;
+            cellData->voltage_offset = calibOffSet;
             break;
         case BMS_CELL_CFG_CALIB_CELL_TEMP:
-            cellData->tempOffSet = calibOffSet;
+            cellData->temperature_offSet = calibOffSet;
             break;
         case BMS_CELL_CFG_CALIB_CELL_RESISTANCE:
-            cellData->resOffSet = calibOffSet;
+            cellData->resistance_offSet = calibOffSet;
             break;
         default:
             ESP_LOGE(PROCESS_COMMAND_TAG,"%s. configType: %d",INVALID_PARAMETER,configType);
@@ -2340,6 +2352,41 @@ static void CommandCalibrateResp(void)
     //Resumes the retrieving of cell data after receiving response from the calibration.
 //    cell_data_resume_task();
 }
+
+/*
+ * Function     : CommandGetCalibrateDataResp
+ * Description  : Command that receives the calibration offset from the cell modules.
+ * Parameters   : CellId
+ *                volt Offset
+ *                Resistance Offset
+ *                Temperature Offset
+ *
+ * Returns      :
+ */
+static void CommandGetCalibrateDataResp(void)
+{
+    int cell_id;
+    int voltage_offset;
+    int resistance_offset;
+    int temperature_offset;
+    cell_data_t *cell_data;
+
+
+    if (!GetIntArg(&(cell_id)) || !GetIntArg(&(voltage_offset)) || !GetIntArg(&(resistance_offset)) || !GetIntArg(&(temperature_offset)))
+    {
+        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandGetCalibrateDataResp, %s",MISSING_PARAMETER);
+        return;
+    }
+
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandGetCalibrateDataResp");
+    cell_data = CtrlMngrGetCellData2(cell_id);
+    cell_data->voltage_offset = voltage_offset;
+    cell_data->resistance_offSet = resistance_offset;
+    cell_data->temperature_offSet = temperature_offset;
+
+}
+
+
 
 /*
  * Function     : commandResetOffset
