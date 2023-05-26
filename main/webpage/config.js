@@ -225,7 +225,7 @@ function getCellData() {
 		const colResCalibrate = newRow.insertCell();
 		var buttonRcal = document.createElement('button');
 		buttonRcal.setAttribute('type', 'button');
-		buttonRcal.innerHTML = "clear offset";
+		buttonRcal.innerHTML = "calibrate";
 		colResCalibrate.appendChild(buttonRcal);
 				
 		var createClickHandlerRcal = function(){
@@ -267,7 +267,7 @@ function getCellData() {
 		const colTempCalibrate = newRow.insertCell();
 		var buttonTcal = document.createElement('button');
 		buttonTcal.setAttribute('type', 'button');
-		buttonTcal.innerHTML = "clear offset";
+		buttonTcal.innerHTML = "calibrate";
 		colTempCalibrate.appendChild(buttonTcal);
 				
 		var createClickHandlerTcal = function(){
