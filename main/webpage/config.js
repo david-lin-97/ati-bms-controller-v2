@@ -80,7 +80,7 @@ function calibrateCurrentSensor(event)
 function startCellDataReadingInterval()
 {
 	getCellData();
-	setInterval(getCellData, 30000);
+	setInterval(getCellData, 5000);
 }
 
 function getCellData() {
@@ -88,7 +88,7 @@ function getCellData() {
   $.getJSON('/updateCellData', function (data) {
     //console.log(data);
     // Get a reference to the table body element
-    const tableBody = document.getElementById('tableBody');
+    const tableBodyCalib = document.getElementById('tableBodyCalib');
 
     // Loop through the data and create a row for each item
     data.forEach(item => {
@@ -99,22 +99,40 @@ function getCellData() {
       if (row) {
       	// Get the table data elements for the cell, resistance, temperature, shunt status, and cell loop columns
         const colCell = row.cells[1];
-        const colResistance = row.cells[2];
-        const colTemperature = row.cells[3];
-        const colShuntStatus = row.cells[4];
-        const colCellLoop = row.cells[5];
+        //const colCellTarget = row.cells[2];
+		const colCellOffset = row.cells[3];
+        const colResistance = row.cells[6];
+        //const colResistanceTarget = row.cells[7];
+		const colResistanceOffset = row.cells[8];
+        const colTemperature = row.cells[11];
+		//const colTemperatureTarget = row.cells[12];
+		const colTemperatureOffset = row.cells[13];
+        const colShuntStatus = row.cells[16];
+        const colCellLoop = row.cells[17];
 
         // Check if the cell, resistance, temperature, shunt status, or cell loop has changed
         if (colCell.textContent !== item.cell) {
             colCell.textContent = item.cell;          
+        }         
+
+		if (colCellOffset.textContent !== item.cell_offset) {
+            colCellOffset.textContent = item.cell_offset;          
         } 
 		
         if (colResistance.textContent !== item.resistance) {
             colResistance.textContent = item.resistance;          
 	    }
+
+		if (colResistanceOffset.textContent !== item.resistance_offset) {
+            colResistanceOffset.textContent = item.resistance_offset;          
+	    }
 		
         if (colTemperature.textContent !== item.temperature) {
             colTemperature.textContent = item.temperature;         
+	    }
+
+        if (colTemperatureOffset.textContent !== item.temperature_offset) {
+            colTemperatureOffset.textContent = item.temperature_offset;         
 	    }
 		
         if (colShuntStatus.textContent !== item.shunt_status) {   
@@ -139,21 +157,141 @@ function getCellData() {
       // If the row does not exist yet.
       } else {
         // Create a new row for the item and append it to the table
-        const newRow = tableBody.insertRow();
+        const newRow = tableBodyCalib.insertRow();
         newRow.id = 'row-' + item.cell_id;
 
         // Create the table data elements for the cell ID, cell, resistance, temperature, shunt status, and cell loop columns
         const colCellId = newRow.insertCell();
         colCellId.textContent = item.cell_id;
 
+
+
         const colCell = newRow.insertCell();
         colCell.textContent = item.cell;
+
+        const colCellTarget = newRow.insertCell();
+		var inputVct = document.createElement('input');
+		colCellTarget.appendChild(inputVct);
+
+		const colCellOffset = newRow.insertCell();
+        colCellOffset.textContent = item.cell_offset;
+
+		const colVoltCalibrate = newRow.insertCell();
+		var buttonVcal = document.createElement('button');
+		buttonVcal.setAttribute('type', 'button');
+		buttonVcal.innerHTML = "calibrate";
+		colVoltCalibrate.appendChild(buttonVcal);
+				
+		var createClickHandlerVcal = function(){
+			return function(){
+				//calibrateOffset(38,item.cell_id,inputVct.innerText);
+				calibrateOffset(38,item.cell_id,inputVct.value);				
+			};
+		};
+				
+		buttonVcal.onclick = createClickHandlerVcal();
+
+
+		const colVoltCalibReset = newRow.insertCell();
+		var buttonVcr = document.createElement('button');
+		buttonVcr.setAttribute('type', 'button');
+		buttonVcr.innerHTML = "clear offset";
+		colVoltCalibReset.appendChild(buttonVcr);
+				
+		var createClickHandlerVcr = function(){
+			return function(){
+				resetCalibOffset(38,item.cell_id);				
+			};
+		};
+				
+		buttonVcr.onclick = createClickHandlerVcr();
+
+        
+//------------------------------------------------------------------//
 
         const colResistance = newRow.insertCell();
         colResistance.textContent = item.resistance;
 
+		const colResistanceTarget = newRow.insertCell();
+		var inputRct = document.createElement('input');
+		colResistanceTarget.appendChild(inputRct);	
+
+        const colResistanceOffset = newRow.insertCell();
+        colResistanceOffset.textContent = item.resistance_offset;
+
+		const colResCalibrate = newRow.insertCell();
+		var buttonRcal = document.createElement('button');
+		buttonRcal.setAttribute('type', 'button');
+		buttonRcal.innerHTML = "clear offset";
+		colResCalibrate.appendChild(buttonRcal);
+				
+		var createClickHandlerRcal = function(){
+			return function(){
+				calibrateOffset(40,item.cell_id, inputRct.value);		
+			};
+		};
+				
+		buttonRcal.onclick = createClickHandlerRcal();
+
+
+        const colResCalibReset = newRow.insertCell();
+		var buttonRcr = document.createElement('button');
+		buttonRcr.setAttribute('type', 'button');
+		buttonRcr.innerHTML = "clear offset";
+		colResCalibReset.appendChild(buttonRcr);
+				
+		var createClickHandlerRcr = function(){
+			return function(){
+				resetCalibOffset(40,item.cell_id);		
+			};
+		};
+				
+		buttonRcr.onclick = createClickHandlerRcr();
+
+
+//------------------------------------------------------------------//
+
         const colTemperature = newRow.insertCell();
         colTemperature.textContent = item.temperature;
+
+		const colTemperatureTarget = newRow.insertCell();
+		var inputTct = document.createElement('input');
+		colTemperatureTarget.appendChild(inputTct);	
+
+        const colTemperatureOffset = newRow.insertCell();
+        colTemperatureOffset.textContent = item.temperature_offset;
+
+		const colTempCalibrate = newRow.insertCell();
+		var buttonTcal = document.createElement('button');
+		buttonTcal.setAttribute('type', 'button');
+		buttonTcal.innerHTML = "clear offset";
+		colTempCalibrate.appendChild(buttonTcal);
+				
+		var createClickHandlerTcal = function(){
+			return function(){
+				calibrateOffset(39,item.cell_id, inputTct.value);				
+			};
+		};
+				
+		buttonTcal.onclick = createClickHandlerTcal();
+
+
+		const colTempCalibReset = newRow.insertCell();
+		var buttonTcr = document.createElement('button');
+		buttonTcr.setAttribute('type', 'button');
+		buttonTcr.innerHTML = "clear offset";
+		colTempCalibReset.appendChild(buttonTcr);
+				
+		var createClickHandlerTcr = function(){
+			return function(){
+				resetCalibOffset(39,item.cell_id);				
+			};
+		};
+				
+		buttonTcr.onclick = createClickHandlerTcr();
+
+
+//------------------------------------------------------------------//
 
         const colShuntStatus = newRow.insertCell();
         colShuntStatus.textContent = item.shunt_status;
@@ -201,47 +339,11 @@ function getCellData() {
 				
 		buttonIdt.onclick = createClickHandlerIdt();	
 		
-		const colVoltCalibReset = newRow.insertCell();
-		var buttonVcr = document.createElement('button');
-		buttonVcr.setAttribute('type', 'button');
-		buttonVcr.innerHTML = "clear offset";
-		colVoltCalibReset.appendChild(buttonVcr);
-				
-		var createClickHandlerVcr = function(){
-			return function(){
-				resetCalibOffset(38,item.cell_id);				
-			};
-		};
-				
-		buttonVcr.onclick = createClickHandlerVcr();
 		
-		const colTempCalibReset = newRow.insertCell();
-		var buttonTcr = document.createElement('button');
-		buttonTcr.setAttribute('type', 'button');
-		buttonTcr.innerHTML = "clear offset";
-		colTempCalibReset.appendChild(buttonTcr);
-				
-		var createClickHandlerTcr = function(){
-			return function(){
-				resetCalibOffset(39,item.cell_id);				
-			};
-		};
-				
-		buttonTcr.onclick = createClickHandlerTcr();
 		
-		const colResCalibReset = newRow.insertCell();
-		var buttonRcr = document.createElement('button');
-		buttonRcr.setAttribute('type', 'button');
-		buttonRcr.innerHTML = "clear offset";
-		colResCalibReset.appendChild(buttonRcr);
-				
-		var createClickHandlerRcr = function(){
-			return function(){
-				resetCalibOffset(40,item.cell_id);		
-			};
-		};
-				
-		buttonRcr.onclick = createClickHandlerRcr();									
+
+		
+											
 
       }
     });
@@ -257,6 +359,7 @@ function resetCell(id)
 	if(!confirm('Resetting cell id:'+id+' ?')){
 		e.preventDefault();
 	}
+	console.log('Resetting cell id:'+id);
 	$.ajax({
 	url: '/api?command=rst&param1='+controllerId+'&param2='+id,
 	dataType: 'json',
@@ -278,7 +381,8 @@ function identifyCell(id)
 }
 
 function resetCalibOffset(config, id)
-{		
+{	
+	console.log('reset calibration offset of config '+config+' with cell id: '+id);	
 	$.ajax({
 	url: '/api?command=ccl&param1='+controllerId+'&param2='+id+'&param3='+config,
 	dataType: 'json',
@@ -300,6 +404,20 @@ function resetCells()
 		cache: false,		
 		data: {'timestamp': Date.now()}
 	});	
+}
+
+function calibrateOffset(config, id, value)
+{
+	console.log('Calibration offset of config '+config+' with cell id: '+id+' value: '+value);	
+	
+	$.ajax({
+	url: '/api?command=cal&param1='+controllerId+'&param2='+id+'&param3='+config+'&param4='+value,
+	dataType: 'json',
+	method: 'POST',
+	cache: false,		
+	data: {'timestamp': Date.now()}
+	});	
+	
 }
 
 

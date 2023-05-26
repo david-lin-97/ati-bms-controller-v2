@@ -2272,7 +2272,7 @@ static void CommandCalibrateAdc(void)
 
     // Stops retrieving of cell data from cell modules
     cell_data_suspend_task();
-//    vTaskDelay(500/portTICK_PERIOD_MS);
+    vTaskDelay(2000/portTICK_PERIOD_MS);
 
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
     if (cellId != CELLID_ZERO){
@@ -2291,6 +2291,7 @@ static void CommandCalibrateAdc(void)
         g_http_command_result = convert_to_json_format(true, "Calibrating all cell modules");
     }
 
+    vTaskDelay(3000/portTICK_PERIOD_MS);
     cell_data_resume_task();
 }
 
@@ -2337,7 +2338,7 @@ static void CommandCalibrateResp(void)
     }
 
     //Resumes the retrieving of cell data after receiving response from the calibration.
-    cell_data_resume_task();
+//    cell_data_resume_task();
 }
 
 /*
@@ -2374,7 +2375,7 @@ static void CommandResetOffset(void)
 
     // Stops retrieving of cell data from cell modules
     cell_data_suspend_task();
-    vTaskDelay(500/portTICK_PERIOD_MS);
+    vTaskDelay(2000/portTICK_PERIOD_MS);
 
     if (cellId!=0){
         memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
@@ -2394,6 +2395,7 @@ static void CommandResetOffset(void)
         g_http_command_result = convert_to_json_format(true, "Clearing all offset");
     }
     //Resumes the retrieval of cell data
+    vTaskDelay(3000/portTICK_PERIOD_MS);
     cell_data_resume_task();
 }
 

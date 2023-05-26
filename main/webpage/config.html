@@ -33,27 +33,36 @@
 	</div>	
 	<hr>
 	
-	<div id="updateCellData">
+	<div id="updateCellCalibData">
 
-      <h2>Cell Data</h2>
+      <h2>Cell Calibration</h2>
 
       <table id="myTable">
         <thead>
           <tr>
             <th>Cell Id</th>
-            <th>Voltage(mV)</th>
-            <th>Resistance(mOhm)</th>            
-            <th>Temp(Celcius)</th>
+            <th>Volt(mV)</th>
+            <th>V-Target(mV)</th>
+            <th>V-offset(mV)</th>
+            <th>V-calibrate</th>            
+            <th>V-clear</th>
+            <th>Resistance(mOhm)</th>
+            <th>R-Target(mOhm)</th>            
+            <th>R-offset(mOhm)</th>
+            <th>R-calibrate</th>            
+            <th>R-clear</th>
+            <th>Temp(C)</th>
+            <th>T-Target(C)</th>            
+            <th>T-offset(C)</th>
+            <th>T-calibrate</th>            
+            <th>T clear</th>
             <th>Shunt Status</th>
             <th>Alarm Status</th>
             <th>Reset</th>
-            <th>Identify</th>
-             <th>Volt Offset</th>
-            <th>Resistance Offset</th>
-            <th>Temp Offset</th>
+            <th>Identify</th>                                    
           </tr>
         </thead>
-        <tbody id="tableBody"></tbody>
+        <tbody id="tableBodyCalib"></tbody>
       </table>      
     </div>        
          
