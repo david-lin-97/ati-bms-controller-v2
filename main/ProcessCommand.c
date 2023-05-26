@@ -110,6 +110,7 @@ static void CommandGetCellResRef(void);
 static void CommandSleepRadioChip(void);
 static void CommandCalibrateAdc(void);
 static void CommandCalibrateResp(void);
+static void CommandOffsetResp(void);
 static void CommandResetOffset(void);
 static void CommandAcknowledge(void);
 static void CommandUnknown(void);
@@ -496,6 +497,7 @@ static const TCommand commandTable[] = {
 	// End Engineering commands
     { "cal",    CommandCalibrateAdc,"<target cell id> <type> <value>"},
     { "car",    CommandCalibrateResp,"<cell Id <configType>> <ReferenceOffset"},
+    { "caa",    CommandOffsetResp,"<cell Id <voltOffset> <ResOffset> <tempOffset>"},
     { "ccl",    CommandResetOffset,"<target cell id> <type>"},
 	{ "ack",    CommandAcknowledge,"none"},
 	{ "unk",    CommandUnknown,"none"},
@@ -2294,6 +2296,15 @@ static void CommandCalibrateAdc(void)
 //    vTaskDelay(500/portTICK_PERIOD_MS);
 
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+    if (configType == 0) {
+
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Requesting offset values from cell.");
+        snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "cal %d 0 0", cellId );
+        UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+        g_http_command_result = convert_to_json_format(true, xbuffer);
+        cell_data_resume_task();
+        return;
+    }
     if (cellId != CELLID_ZERO){
         snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "cal %d %d %d", cellId, configType, value);
         UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
@@ -2421,6 +2432,33 @@ static void CommandResetOffset(void)
     }
     //Resumes the retrieval of cell data
     cell_data_resume_task();
+}
+/*
+ * Function     : CommandOffsetResp
+ * Description  : Command to receive offset from cell module.
+ * Parameters   : cellId:
+ *                voltage:
+ *                resistance:
+ *                temperature (resistance)
+ * Returns      :
+ */
+static void CommandOffsetResp(void)
+{
+    int cellId;
+    int param[3];
+
+    if ( !GetIntArg(&cellId) ){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "%s",MISSING_PARAMETER);
+        return;
+    }
+
+    if (!GetIntArg(&(param[0])) || !GetIntArg(&(param[1])) || !GetIntArg(&(param[2])))
+    {
+        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandOffsetResp, %s",MISSING_PARAMETER);
+        return;
+    }
+
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Retrieved offset values from cell id: %d - Volt: %d, Res: %d, Temp: %d", cellId, param[0], param[1], param[2]);
 }
 
 /*
