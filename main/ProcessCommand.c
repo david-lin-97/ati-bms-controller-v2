@@ -2251,7 +2251,7 @@ static void CommandSleepRadioChip(void)
 
 /*
  * Function     : commandCalibrateAdc
- * Description  : Command to perform calibration.
+ * Description  : Command to perform calibration and retrieval of calibration offset values.
  * Parameters   : controller id
  *                cellId: Cell Id Note: if 0, then send the command to all cell modules connected to this controller.
  *                                      if NULL, reads the offset value.
@@ -2259,6 +2259,7 @@ static void CommandSleepRadioChip(void)
  *                      39 - temperature
  *                      40 - resistance
  *                      41 - current
+ *                      0  - request a calibration offset values.
  *                value: reference value for calibration(if there's any)
  * Returns      :
  */
@@ -2298,9 +2299,16 @@ static void CommandCalibrateAdc(void)
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
     if(configType == 0){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Requesting offset values from cell.");
-        snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "cal %d 0 0", cellId );
-        UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Requesting offset values from cells.");
+        for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
+        {
+            ESP_LOGW(PROCESS_COMMAND_TAG, "Request calibration offset from cell id: %d",y);
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"cal %d 0 0", y );
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(CAL_DELAY/portTICK_PERIOD_MS);
+        }
+
         g_http_command_result = convert_to_json_format(true, xbuffer);
         cell_data_resume_task();
         return;

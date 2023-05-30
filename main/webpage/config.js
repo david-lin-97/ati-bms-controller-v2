@@ -174,6 +174,7 @@ function getCellData() {
 
         const colCellTarget = newRow.insertCell();
 		var inputVct = document.createElement('input');
+		inputVct.size = 10;
 		colCellTarget.appendChild(inputVct);
 
 		const colCellOffset = newRow.insertCell();
@@ -217,6 +218,7 @@ function getCellData() {
 
 		const colResistanceTarget = newRow.insertCell();
 		var inputRct = document.createElement('input');
+		inputRct.size = 10;
 		colResistanceTarget.appendChild(inputRct);	
 
         const colResistanceOffset = newRow.insertCell();
@@ -259,6 +261,7 @@ function getCellData() {
 
 		const colTemperatureTarget = newRow.insertCell();
 		var inputTct = document.createElement('input');
+		inputTct.size = 10;
 		colTemperatureTarget.appendChild(inputTct);	
 
         const colTemperatureOffset = newRow.insertCell();
@@ -325,22 +328,7 @@ function getCellData() {
 		};
 		
 		//colReset.onclick = createClickHandler();
-		button.onclick = createClickHandler();	
-		
-		
-		const colIdentify = newRow.insertCell();
-		var buttonIdt = document.createElement('button');
-		buttonIdt.setAttribute('type', 'button');
-		buttonIdt.innerHTML = "Identify";
-		colIdentify.appendChild(buttonIdt);
-				
-		var createClickHandlerIdt = function(){
-			return function(){
-				identifyCell(item.cell_id);				
-			};
-		};
-				
-		buttonIdt.onclick = createClickHandlerIdt();	
+		button.onclick = createClickHandler();			
 											
       }
     });
@@ -359,17 +347,6 @@ function resetCell(id)
 	console.log('Resetting cell id:'+id);
 	$.ajax({
 	url: '/api?command=rst&param1='+controllerId+'&param2='+id,
-	dataType: 'json',
-	method: 'POST',
-	cache: false,		
-	data: {'timestamp': Date.now()}
-	});	
-}
-
-function identifyCell(id)
-{		
-	$.ajax({
-	url: '/api?command=idt&param1='+controllerId+'&param2='+id+'&param3='+60,
 	dataType: 'json',
 	method: 'POST',
 	cache: false,		
@@ -418,18 +395,15 @@ function calibrateOffset(config, id, value)
 }
 
 function getInitialCalibrationOffset()
-{
-	console.log('Retrieve the initial calibration offset value. Total cells: '+totalCells);		
-    for (let i = 1; i <= totalCells; i++) {
- 		
-		$.ajax({
-			url: '/api?command=cal&param1='+controllerId+'&param2='+i+'&param3=0&param4=0',
-			dataType: 'json',
-			method: 'POST',
-			cache: false,		
-			data: {'timestamp': Date.now()}
-		});
-	}	
+{ 		
+	$.ajax({
+		url: '/api?command=cal&param1='+controllerId+'&param2=0&param3=0&param4=0',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});
+		
 }
 
 
