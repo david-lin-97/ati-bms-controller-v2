@@ -110,6 +110,7 @@ static void CommandGetCellResRef(void);
 static void CommandSleepRadioChip(void);
 static void CommandCalibrateAdc(void);
 static void CommandCalibrateResp(void);
+static void CommandGetCalibrateDataResp(void);
 static void CommandResetOffset(void);
 static void CommandAcknowledge(void);
 static void CommandUnknown(void);
@@ -398,9 +399,9 @@ static char* displayOffSetValues()
       cJSON_AddItemToArray(data, cell = cJSON_CreateObject());
 
       cJSON_AddItemToObject(cell, "cell_id", cJSON_CreateNumber(cellData->cellid));
-      cJSON_AddItemToObject(cell, "voltage_offset", cJSON_CreateNumber(cellData->voltageOffset));
-      cJSON_AddItemToObject(cell, "temperature_offset", cJSON_CreateNumber(cellData->tempOffSet));
-      cJSON_AddItemToObject(cell, "resistance_offset", cJSON_CreateNumber(cellData->resOffSet));
+      cJSON_AddItemToObject(cell, "voltage_offset", cJSON_CreateNumber(cellData->voltage_offset));
+      cJSON_AddItemToObject(cell, "temperature_offset", cJSON_CreateNumber(cellData->temperature_offSet));
+      cJSON_AddItemToObject(cell, "resistance_offset", cJSON_CreateNumber(cellData->resistance_offSet));
   }
 
   if (s_command_result_buffer != NULL){
@@ -496,6 +497,7 @@ static const TCommand commandTable[] = {
 	// End Engineering commands
     { "cal",    CommandCalibrateAdc,"<target cell id> <type> <value>"},
     { "car",    CommandCalibrateResp,"<cell Id <configType>> <ReferenceOffset"},
+    { "caa",    CommandGetCalibrateDataResp,"<cell Id> <volt offset> <resistance offset> <temperature offset>"},
     { "ccl",    CommandResetOffset,"<target cell id> <type>"},
 	{ "ack",    CommandAcknowledge,"none"},
 	{ "unk",    CommandUnknown,"none"},
@@ -1360,14 +1362,9 @@ static void CommandRequestParameter(void)
         return;
     }
 
-    if ((configtype > BMS_CELL_CFG_LINK_IDLE) || (configtype < BMS_CELL_CFG_SHUNTING_VOLT) )
+    if ((configtype > BMS_CELL_CFG_CALIB_RESET) || (configtype < BMS_CELL_CFG_SHUNTING_VOLT) )
     {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid configtype, %d",configtype);
-        return;
-    }
-
-    if (cellId != 1){
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Ignoring command");
         return;
     }
 
@@ -1375,11 +1372,13 @@ static void CommandRequestParameter(void)
     cell_data_suspend_task();
 
     // Update the configuration parameter
-    if ( !CtrlMngrUpdateConfigParam(configtype, param) )
-    {
-        ESP_LOGE(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory for cell id: %d ",configtype, cellId);
-        ESP_LOGE(PROCESS_COMMAND_TAG, "Will still proceed to update the cell modules");
-        return;
+    if (cellId == 1) {
+        if ( !CtrlMngrUpdateConfigParam(configtype, param) )
+        {
+            ESP_LOGE(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory for cell id: %d ",configtype, cellId);
+            ESP_LOGE(PROCESS_COMMAND_TAG, "Will still proceed to update the cell modules");
+            return;
+        }
     }
 
     if (cellId == 1 && configtype == BMS_CELL_CFG_LINK_IDLE)
@@ -1444,6 +1443,24 @@ static void CommandRequestParameter(void)
                 ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
                 vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
             }
+        }
+    // Cell calibration process.
+    } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
+            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT || configtype == BMS_CELL_CFG_CALIB_RESET){
+
+        if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
+            CommandAdcGetCurrentBaseline();
+
+        } else if (configtype == BMS_CELL_CFG_CALIB_RESET) {
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"ccl %d %d", cellId, param[0] );
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(200/portTICK_PERIOD_MS);
+        } else {
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"cal %d %d %d", cellId, configtype, param[0]);
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(200/portTICK_PERIOD_MS);
         }
     }
 
@@ -1526,25 +1543,29 @@ static void CommandUpdateConfig(void)
 
     // Cell calibration process.
     } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
-            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
+            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT || configtype == BMS_CELL_CFG_CALIB_RESET){
 
         if (!GetIntArg(&(cellId))){
             ESP_LOGW(PROCESS_COMMAND_TAG,"Missing cell Id in the parameter");
             return;
         }
+        cell_data_suspend_task();
 
         if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
             CommandAdcGetCurrentBaseline();
 
-        }else{
-
-            cell_data_suspend_task();
-            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", cellId, configtype, param[0], param[1] );
+        } else if (configtype == BMS_CELL_CFG_CALIB_RESET) {
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"ccl %d %d", cellId, param[0] );
             UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
             ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(200/portTICK_PERIOD_MS);
-            cell_data_resume_task();
+        } else {
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"cal %d %d %d", cellId, configtype, param[0] );
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(200/portTICK_PERIOD_MS);
         }
+        cell_data_resume_task();
     } else {
         //do nothing
         ESP_LOGW(PROCESS_COMMAND_TAG, "Config type: %d", configtype);
@@ -2230,7 +2251,7 @@ static void CommandSleepRadioChip(void)
 
 /*
  * Function     : commandCalibrateAdc
- * Description  : Command to perform calibration.
+ * Description  : Command to perform calibration and retrieval of calibration offset values.
  * Parameters   : controller id
  *                cellId: Cell Id Note: if 0, then send the command to all cell modules connected to this controller.
  *                                      if NULL, reads the offset value.
@@ -2238,6 +2259,7 @@ static void CommandSleepRadioChip(void)
  *                      39 - temperature
  *                      40 - resistance
  *                      41 - current
+ *                      0  - request a calibration offset values.
  *                value: reference value for calibration(if there's any)
  * Returns      :
  */
@@ -2272,9 +2294,26 @@ static void CommandCalibrateAdc(void)
 
     // Stops retrieving of cell data from cell modules
     cell_data_suspend_task();
-//    vTaskDelay(500/portTICK_PERIOD_MS);
+    vTaskDelay(2000/portTICK_PERIOD_MS);
 
     memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+
+    if(configType == 0){
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Requesting offset values from cells.");
+        for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
+        {
+            ESP_LOGW(PROCESS_COMMAND_TAG, "Request calibration offset from cell id: %d",y);
+            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"cal %d 0 0", y );
+            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
+            vTaskDelay(CAL_DELAY/portTICK_PERIOD_MS);
+        }
+
+        g_http_command_result = convert_to_json_format(true, xbuffer);
+        cell_data_resume_task();
+        return;
+    }
+
     if (cellId != CELLID_ZERO){
         snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "cal %d %d %d", cellId, configType, value);
         UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
@@ -2291,6 +2330,7 @@ static void CommandCalibrateAdc(void)
         g_http_command_result = convert_to_json_format(true, "Calibrating all cell modules");
     }
 
+    vTaskDelay(3000/portTICK_PERIOD_MS);
     cell_data_resume_task();
 }
 
@@ -2323,13 +2363,13 @@ static void CommandCalibrateResp(void)
     switch (configType)
     {
         case BMS_CELL_CFG_CALIB_CELL_VOLT:
-            cellData->voltageOffset = calibOffSet;
+            cellData->voltage_offset = calibOffSet;
             break;
         case BMS_CELL_CFG_CALIB_CELL_TEMP:
-            cellData->tempOffSet = calibOffSet;
+            cellData->temperature_offSet = calibOffSet;
             break;
         case BMS_CELL_CFG_CALIB_CELL_RESISTANCE:
-            cellData->resOffSet = calibOffSet;
+            cellData->resistance_offSet = calibOffSet;
             break;
         default:
             ESP_LOGE(PROCESS_COMMAND_TAG,"%s. configType: %d",INVALID_PARAMETER,configType);
@@ -2337,8 +2377,43 @@ static void CommandCalibrateResp(void)
     }
 
     //Resumes the retrieving of cell data after receiving response from the calibration.
-    cell_data_resume_task();
+//    cell_data_resume_task();
 }
+
+/*
+ * Function     : CommandGetCalibrateDataResp
+ * Description  : Command that receives the calibration offset from the cell modules.
+ * Parameters   : CellId
+ *                volt Offset
+ *                Resistance Offset
+ *                Temperature Offset
+ *
+ * Returns      :
+ */
+static void CommandGetCalibrateDataResp(void)
+{
+    int cell_id;
+    int voltage_offset;
+    int resistance_offset;
+    int temperature_offset;
+    cell_data_t *cell_data;
+
+
+    if (!GetIntArg(&(cell_id)) || !GetIntArg(&(voltage_offset)) || !GetIntArg(&(resistance_offset)) || !GetIntArg(&(temperature_offset)))
+    {
+        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandGetCalibrateDataResp, %s",MISSING_PARAMETER);
+        return;
+    }
+
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandGetCalibrateDataResp");
+    cell_data = CtrlMngrGetCellData2(cell_id);
+    cell_data->voltage_offset = voltage_offset;
+    cell_data->resistance_offSet = resistance_offset;
+    cell_data->temperature_offSet = temperature_offset;
+
+}
+
+
 
 /*
  * Function     : commandResetOffset
@@ -2360,27 +2435,30 @@ static void CommandResetOffset(void)
 
     if ( !GetArg(&reqControllerId)){
         ESP_LOGW(PROCESS_COMMAND_TAG, "%s",MISSING_CONTROLLER_ID);
+        g_http_command_result = convert_to_json_format(false, "reset calibration");
         return;
     }
 
     if (!checkControllerId(reqControllerId)){
+       g_http_command_result = convert_to_json_format(false, "reset calibration");
        return;
     }
 
     if ( !GetIntArg(&cellId) || !GetIntArg(&configType)){
         ESP_LOGW(PROCESS_COMMAND_TAG, "%s",MISSING_PARAMETER);
+        g_http_command_result = convert_to_json_format(false, "reset calibration");
         return;
     }
 
     // Stops retrieving of cell data from cell modules
     cell_data_suspend_task();
-    vTaskDelay(500/portTICK_PERIOD_MS);
+    vTaskDelay(2000/portTICK_PERIOD_MS);
 
     if (cellId!=0){
         memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
         snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "ccl %d %d", cellId, configType);
         UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-        g_http_command_result = convert_to_json_format(true, xbuffer);
+        g_http_command_result = convert_to_json_format(true, "reset calibration");
     }else{
         for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
         {
@@ -2393,7 +2471,12 @@ static void CommandResetOffset(void)
         }
         g_http_command_result = convert_to_json_format(true, "Clearing all offset");
     }
+
+    if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+      UartTransmitMessage((uint8_t*)g_http_command_result, strlen(g_http_command_result), UART_NUM_EXTERNAL_DEVICE);
+    }
     //Resumes the retrieval of cell data
+    vTaskDelay(3000/portTICK_PERIOD_MS);
     cell_data_resume_task();
 }
 

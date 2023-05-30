@@ -14,7 +14,7 @@ $(document).ready(function(){
 	hideStaticIpLabelDefault();
 	getConnectInfo();
 	getHardwareSettingsInfo();	
-	startCellDataReadingInterval();
+	startCellDataReadingInterval();	
 	$("#connect_wifi").on("click", function(){
 		checkCredentials();
 	}); 
@@ -444,21 +444,11 @@ function restartTimer()
     }
 }
 
-
 function startCellDataReadingInterval()
 {
 	getCellData();
 	setInterval(getCellData, 30000);
 }
-
-
-/*
-function clearTable(){
-	while (tableBody.firstChild){
-		tableBody.removeChild(tableBody.firstChild);
-	}
-}
-*/
 
 function getCellData() {
   // Use $.getJSON() to retrieve the JSON data
@@ -575,9 +565,8 @@ function getCellData() {
 				identifyCell(item.cell_id);				
 			};
 		};
-		
-		//colReset.onclick = createClickHandler();
-		buttonIdt.onclick = createClickHandlerIdt();										
+				
+		buttonIdt.onclick = createClickHandlerIdt();											
 
       }
     });
@@ -587,19 +576,6 @@ function getCellData() {
     });
 }
 
-function resetCells()
-{
-	if(!confirm('Resetting all cells?')){
-		e.preventDefault();
-	}		
-	$.ajax({
-		url: '/api?command=rst&param1='+controllerId+'&param2=0',
-		dataType: 'json',
-		method: 'POST',
-		cache: false,		
-		data: {'timestamp': Date.now()}
-	});	
-}
 
 function resetCell(id)
 {	
@@ -625,6 +601,29 @@ function identifyCell(id)
 	data: {'timestamp': Date.now()}
 	});	
 }
+
+function resetCells()
+{
+	if(!confirm('Resetting all cells?')){
+		e.preventDefault();
+	}		
+	$.ajax({
+		url: '/api?command=rst&param1='+controllerId+'&param2=0',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});	
+}
+
+/*
+function clearTable(){
+	while (tableBody.firstChild){
+		tableBody.removeChild(tableBody.firstChild);
+	}
+}
+*/
+
 
 /*
 function resetCell()

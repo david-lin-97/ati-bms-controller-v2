@@ -1200,8 +1200,11 @@ static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
         cJSON_AddItemToArray(root, cell = cJSON_CreateObject());
         cJSON_AddItemToObject(cell, "cell_id", cJSON_CreateNumber(cell_data->cellid));
         cJSON_AddItemToObject(cell, "cell", cJSON_CreateNumber(cell_data->volt));
+        cJSON_AddItemToObject(cell, "cell_offset", cJSON_CreateNumber(cell_data->voltage_offset));
         cJSON_AddItemToObject(cell, "resistance", cJSON_CreateNumber(cell_data->resistance));
+        cJSON_AddItemToObject(cell, "resistance_offset", cJSON_CreateNumber(cell_data->resistance_offSet));
         cJSON_AddItemToObject(cell, "temperature", cJSON_CreateNumber(round(calcTemp(cell_data->ntc_res_external))));
+        cJSON_AddItemToObject(cell, "temperature_offset", cJSON_CreateNumber(round(calcTemp(cell_data->temperature_offSet))));
         cJSON_AddItemToObject(cell, "shunt_status", cJSON_CreateString(cell_data->cell_shunt_status ? ACTIVE : INACTIVE));
         cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(cell_data->cell_alarm_status ? ALARM_DETECTED : NO_ALARM));
     }

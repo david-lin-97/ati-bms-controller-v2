@@ -602,6 +602,7 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     case BMS_CELL_CFG_CALIB_CELL_TEMP:
     case BMS_CELL_CFG_CALIB_CELL_RESISTANCE:
     case BMS_CELL_CFG_CALIB_CELL_CURRENT:
+    case BMS_CELL_CFG_CALIB_RESET:
         // nothing to do.... this is specific to a cell module reference offset.
         break;
 

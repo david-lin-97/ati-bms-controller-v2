@@ -43,9 +43,9 @@ typedef struct{
         bool bpu_paired;
 
         // Offset reference.
-        int16_t voltageOffset;
-        int16_t tempOffSet;
-        int16_t resOffSet;
+        int16_t voltage_offset;
+        int16_t temperature_offSet;
+        int16_t resistance_offSet;
 
         //firmware version for individual cell modules.
         char *fwVer;
@@ -67,6 +67,7 @@ typedef enum
     BMS_CELL_CFG_CALIB_CELL_TEMP,
     BMS_CELL_CFG_CALIB_CELL_RESISTANCE,
     BMS_CELL_CFG_CALIB_CELL_CURRENT,
+    BMS_CELL_CFG_CALIB_RESET  = 0x32,
 
     BMS_CONTROL_CFG_POWERSUPPLY = 0x50,
     BMS_CONTROL_CFG_SENSORTYPE,
