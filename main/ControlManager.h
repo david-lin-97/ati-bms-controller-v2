@@ -79,7 +79,7 @@ typedef struct{
         IO_InputConfType_e in1Config;
         uint8_t csMultiplier;
 
-        char *controller_fw_version;
+        const char *controller_fw_version;
 
 }ControllerDeviceInfo_t;
 

@@ -1278,7 +1278,6 @@ static void CommandUpdResponse(void){
     // Check that the received data is from the correct requested cell id.
     if ( param[0] != g_celldata_id_Cntr ){
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse. Incorrect cell id. Expected cell id: %d, Actual cell id: %d",g_celldata_id_Cntr, param[0]);
-//        vTaskDelay(500/portTICK_PERIOD_MS);
         return;
     }
 

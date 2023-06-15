@@ -164,7 +164,7 @@ static void celldata_app_task()
     ESP_ERROR_CHECK(esp_timer_create(&cellData_req_time_out_args, &m_celldata_timer_hanlder));
     g_celldata_id_Cntr = 1;
     cell_data_app_send_message(GETCELLDATA_UPD);
-    vTaskDelay(5000/portTICK_PERIOD_MS);
+    vTaskDelay(1000/portTICK_PERIOD_MS);
 
     for (;;){
 
@@ -229,6 +229,8 @@ static void celldata_app_task()
                     // Check cell data
                     cell_data_analysis();
                     g_celldata_id_Cntr = 1; // reset back to cell id 1
+
+                    vTaskDelay(300/portTICK_PERIOD_MS);
                     cell_data_app_send_message(GETCELLDATA_UPD);
 
                     break;
