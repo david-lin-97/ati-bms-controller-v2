@@ -33,11 +33,10 @@ const esp_timer_create_args_t cellData_req_time_out_args = {
 
 static void resetCellId(uint8_t cellId){
 
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    uint16_t data_value[1];
+    data_value[0] = (uint16_t)cellId;
     ESP_LOGW(CELLDATA_TAG, "CellId %d not responding. Cell will be automatically reset", cellId);
-    snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rst %d", cellId);
-    UartTransmitMessage((uint8_t *)&xbuffer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
-
+    uart_transmit_message("rst", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
 }
 
 /*
@@ -125,24 +124,20 @@ static void cell_data_error_update(int cellid){
  */
 static bool get_celldata_update(uint8_t cellId)
 {
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
 
+    uint16_t param[3];
     cell_data_t cell_data = CtrlMngrGetCellData(cellId);
-    memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
 
-    snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "upd %d %d %d",
-            cell_data.cellid,
-//            s_celldata_id_Cntr,
-            cell_data.bpu_status,
-            cell_data.control_shunt
-            );
+    param[0] = cell_data.cellid;
+    param[1] = cell_data.bpu_status;
+    param[2] = cell_data.control_shunt;
 
     ESP_LOGI(CELLDATA_TAG, "Send upd to cell module: upd %d %d %d",
             cell_data.cellid,
             cell_data.bpu_status,
             cell_data.control_shunt);
 
-    if ( !UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES) ){
+    if ( !uart_transmit_message("upd", param, sizeof(param)/sizeof(param[0]), UART_NUM_CELL_MODULES) ){
         ESP_LOGE(CELLDATA_TAG, "Failed to send command to cell id %d", cellId);
     }
 
@@ -164,7 +159,7 @@ static void celldata_app_task()
     ESP_ERROR_CHECK(esp_timer_create(&cellData_req_time_out_args, &m_celldata_timer_hanlder));
     g_celldata_id_Cntr = 1;
     cell_data_app_send_message(GETCELLDATA_UPD);
-    vTaskDelay(1000/portTICK_PERIOD_MS);
+    vTaskDelay(5000/portTICK_PERIOD_MS);
 
     for (;;){
 
@@ -230,7 +225,7 @@ static void celldata_app_task()
                     cell_data_analysis();
                     g_celldata_id_Cntr = 1; // reset back to cell id 1
 
-                    vTaskDelay(300/portTICK_PERIOD_MS);
+                    vTaskDelay(200/portTICK_PERIOD_MS);
                     cell_data_app_send_message(GETCELLDATA_UPD);
 
                     break;
