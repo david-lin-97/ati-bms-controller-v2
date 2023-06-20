@@ -315,7 +315,7 @@ void CtrlMngrInit(){
     adc_init();
 
     getMacAddress();
-    uartDeviceInit();
+    uart_device_init();
     ProcessCommandInit();
 
 
@@ -359,7 +359,7 @@ void CtrlMngrInit(){
 //    UartTransmitMessage((uint8_t *)&cellVer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
 
     cell_data_init();
-    PairingInit();
+    pairing_init();
     external_pairing_init();
     BpuPairingProcessInit();
 

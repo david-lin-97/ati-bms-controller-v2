@@ -97,7 +97,7 @@ uint16_t checksum_receive(int *data, uint8_t size)
 
 
 
-void uartDeviceInit(void) {
+void uart_device_init(void) {
 
     static ControllerDeviceInfo_t *deviceInfo;
 
@@ -348,7 +348,7 @@ bool uart_transmit_message(char *cmd, uint16_t *p_data_value, uint8_t size, Uart
  * Parameters   : None
  * Returns      : None
  */
-void UartRadioEventTask(){
+void uart_radio_event_task(){
 
     ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_RADIO_CHIP);
 
@@ -438,7 +438,7 @@ void UartRadioEventTask(){
  * Parameters   : None
  * Returns      : None
  */
-void UartCellEventTask(){
+void uart_cell_event_task(){
 
     ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
 
@@ -530,7 +530,7 @@ void UartCellEventTask(){
  * Parameters   : None
  * Returns      : None
  */
-void UartExternalEventTask(){
+void uart_external_event_task(){
 
     ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
 

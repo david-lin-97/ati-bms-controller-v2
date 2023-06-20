@@ -46,21 +46,20 @@ static unsigned mCommandLineIndex;
 static char mCommandLineCell[COMMAND_LENGTH+1];
 static unsigned mCommandLineCellIndex;
 static char *mParsePointer;
-//static uint8_t mCommandTableIndex;
-static char *mRadioFirmware;
-extern uint8_t g_celldata_id_Cntr;
-//static char m_CommandTempStr[4] = { 0, 0, 0, 0 };
+static uint8_t mConfigurationFlag;
+static char* s_command_result_buffer;
 
 bool g_HwConfigChangeFromPrevious;
+esp_timer_handle_t s_external_device_command_time_out_hanlder=NULL;
 
-//static bool mStartConfigureCellsFlag;
-static uint8_t mConfigurationFlag;
-
+extern uint8_t g_celldata_id_Cntr;
 extern uint16_t g_status_led_idt_cntr;
 extern uint8_t g_status_led;
-esp_timer_handle_t s_external_device_command_time_out_hanlder=NULL;
 char *g_http_command_result;
-static char* s_command_result_buffer;
+char *g_radio_firmware;
+
+
+
 
 /**
  * ESP32 timer configuration passed to esp_timer_create.
@@ -293,7 +292,7 @@ static bool parseDeviceIdSet(uint64_t *deviceId)
 static bool isPairingDisabled()
 {
     pairing_app_message_e pairState;
-    pairState = GetPairingStatus();
+    pairState = get_pairing_status();
     if ( pairState == PAIRING_DISABLE || pairState == PAIRING_COMPLETED  )
     {
         ESP_LOGD(PROCESS_COMMAND_TAG, "PAIRING state is: %d", pairState);
@@ -849,6 +848,7 @@ static void CommandVersionInfoResp(void){
     int year=0;
     int param[6];
     cell_data_t *cell_data;
+    ControllerDeviceInfo_t *device_info;
 
     if (requestingProcess() == PROCESSTYPE_CELL_MODULES){
         if (!GetIntArg(&param[0]) || !GetIntArg(&param[1]) || !GetIntArg(&param[2]) || !GetIntArg(&param[3]) || !GetIntArg(&param[4]) || !GetIntArg(&param[5])){
@@ -872,8 +872,13 @@ static void CommandVersionInfoResp(void){
         if (!GetArg(&verInfo) || !GetArg(&month) || (!GetIntArg(&(day))) || (!GetIntArg(&(year)))){
             ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfoResp, %s.",INVALID_PARAMETER);
         }
-        asprintf(&mRadioFirmware, "%s, %s %d %d",verInfo, month, day, year);
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Radio fw: %s",mRadioFirmware);
+
+        device_info = CtrlMngrControlInfo();
+
+//        asprintf(&g_radio_firmware, "%s, %s %d %d",verInfo, month, day, year);
+            snprintf(device_info->radio_fw_version,20, "%s, %s %d %d",verInfo, month, day, year);
+            ESP_LOGW(PROCESS_COMMAND_TAG,"Radio fw: %s",device_info->radio_fw_version);
+//        }
     }else{
         ESP_LOGE(PROCESS_COMMAND_TAG,"Process type invalid!");
     }
@@ -1591,7 +1596,7 @@ static void CommandStartPair(void)
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
     cell_data_suspend_task();
-    ResumePairingTask();
+    resume_pairing_task();
     vTaskDelay(500/portTICK_PERIOD_MS);
 
     char *msg = "Pairing Started";
@@ -1615,7 +1620,7 @@ static void CommandStartPair(void)
  */
 static void CommandPairingRequest(void)
 {
-    pairing_app_message_e pairState = GetPairingStatus();
+    pairing_app_message_e pairState = get_pairing_status();
 
     if ( pairState == PAIRING_WAITING_REQUEST ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "Pairing request received from cell module");
@@ -1753,7 +1758,7 @@ static void CommandExternalDevReqData(void)
     cJSON *root, *data, *cell;
     int fromCellId, toCellId;
 
-    if (GetPairingStatus()!=PAIRING_DISABLE){
+    if (get_pairing_status()!=PAIRING_DISABLE){
         ESP_LOGW(PROCESS_COMMAND_TAG, "Controller is currently in pairing state. Retrieval of cell data not permitted." );
         return;
     }

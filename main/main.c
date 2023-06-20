@@ -19,7 +19,7 @@
 
 static void uart_cell_task(void *arg)
 {
-    UartCellEventTask();
+    uart_cell_event_task();
 //    while (1)
 //    {
 //        UartPeripheralCell();
@@ -29,7 +29,7 @@ static void uart_cell_task(void *arg)
 
 static void uart_radio_task(void *arg)
 {
-    UartRadioEventTask();
+    uart_radio_event_task();
 
 //    while (1)
 //    {
@@ -40,7 +40,7 @@ static void uart_radio_task(void *arg)
 
 static void uart_external_task(void *arg)
 {
-    UartExternalEventTask();
+    uart_external_event_task();
 }
 
 static void control_task(void *arg)

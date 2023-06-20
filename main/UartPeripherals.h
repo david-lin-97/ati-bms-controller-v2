@@ -36,20 +36,18 @@ typedef enum {
 }e_checksum_result;
 
 
-void uartDeviceInit();
+void uart_device_init();
 
 void UartPeripheralRadio();
 void UartPeripheralCell();
 //void UartPeripheralBpu(uint8_t *uartDataBpu, size_t size  );
-void UartExternalEventTask();
-void UartCellEventTask();
-void UartRadioEventTask();
+void uart_external_event_task();
+void uart_cell_event_task();
+void uart_radio_event_task();
 
 
 bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum);
 bool uart_transmit_message(char *cmd, uint16_t *param, uint8_t size, Uart_NumType_t uartNum);
-
 uint16_t checksum_receive(int *data, uint8_t size);
-//uint16_t checksum_send(uint16_t *data, uint8_t size);
 
 #endif /* MAIN_UARTPERIPHERALS_H_ */
