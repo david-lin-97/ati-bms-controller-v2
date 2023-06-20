@@ -35,6 +35,16 @@ esp_timer_handle_t mPairingReqResetHanlder;
 
 
 
+static bool send_pairing_response(uint8_t cellid)
+{
+    uint16_t data_value[1];
+
+    data_value[0] = (uint16_t)cellid;
+    ESP_LOGI(PAIRING_PROCESS_TAG, "SendPairingResp: %d", cellid);
+    uart_transmit_message("prp", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
+    return true;
+}
+
 /*
  * Function     : pairing_app_task
  * Description  : pairing_app_task
@@ -100,7 +110,7 @@ static void pairing_app_task(void *pvParameters){
                 cellDataInfo->bpu_paired = false; // force this to false and it will be set in the bpu pairing process
 
                 // Send pairing response with cell id to the requesting cell module
-                SendPairingResp(mCellPairingReqCntr);
+                send_pairing_response(mCellPairingReqCntr);
 
                 // Set back the pairing state to pairing request for another module.
                 pairing_app_send_message(PAIRING_WAITING_REQUEST);

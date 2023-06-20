@@ -291,13 +291,13 @@ bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum){
 
 /*
  * Function     : uart_transmit_message
- * Description  : Transimitting data through a serial line.
+ * Description  : Transimitting data through a serial line from controller module to cell module.
+ *                Appends the checksum number to be sent out to the cell modules.
  * Parameters   :
  * Returns      :
  */
 bool uart_transmit_message(char *cmd, uint16_t *p_data_value, uint8_t size, Uart_NumType_t uartNum)
 {
-
     bool ret;
     char *p_xbuffer = "";
     char *p_ybuffer = "";
@@ -325,26 +325,20 @@ bool uart_transmit_message(char *cmd, uint16_t *p_data_value, uint8_t size, Uart
         free(p_ybuffer);
 
     }else{
-        outString=asprintf(&p_xbuffer,"%s%s","test",LINE_TERMINATOR);
+        ESP_LOGE(UART_TAG, "Invalid UART number.");
+        return false;
     }
 
-    if (uartNum == UART_NUM_EXTERNAL_DEVICE){
-        vTaskDelay(25/portTICK_PERIOD_MS);
-    }
-
-    if ( uart_write_bytes(uartNum, (uint8_t*)p_xbuffer, outString) != outString ){
+    if ( uart_write_bytes(UART_NUM_CELL_MODULES, (uint8_t*)p_xbuffer, outString) != outString ){
         ret = false;
         ESP_LOGE(UART_TAG, "Failed to send the command in the UART line. Command message: %s", p_xbuffer);
     }else{
         ret = true;
     }
 
-    if (uartNum == UART_NUM_EXTERNAL_DEVICE){
-        ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_EXTERNAL_DEVICE, portMAX_DELAY));
-        ESP_ERROR_CHECK(uart_flush_input(UART_NUM_EXTERNAL_DEVICE));
-    }
-    free(p_xbuffer);
+    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_CELL_MODULES, portMAX_DELAY));
 
+    free(p_xbuffer);
     return ret;
 }
 

@@ -501,20 +501,6 @@ static const TCommand commandTable[] = {
 	{ 0,      CommandNull,  ""  } // Must be last
 };
 
-
-bool SendPairingResp(uint8_t cellid)
-{
-    uint16_t data_value[1];
-
-    data_value[0] = (uint16_t)cellid;
-    ESP_LOGI(PROCESS_COMMAND_TAG, "SendPairingResp: %d", cellid);
-    uart_transmit_message("prp", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
-//    UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-
-    return true;
-
-}
-
 /*
  * Function     : SendBroadCastPairResp
  * Description  : Sends the brp response back to the msp430 radio chip
