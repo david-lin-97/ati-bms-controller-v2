@@ -336,7 +336,7 @@ bool uart_transmit_message(char *cmd, uint16_t *p_data_value, uint8_t size, Uart
         ret = true;
     }
 
-    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_CELL_MODULES, portMAX_DELAY));
+//    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_CELL_MODULES, portMAX_DELAY));
 
     free(p_xbuffer);
     return ret;

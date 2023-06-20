@@ -83,6 +83,7 @@ static void CommandRequestData(void);
 //static void CommandRequestCellData(void);
 static void CommandUpdResponse(void);
 static void CommandRequestParameter(void);
+static void CommandRequestParameterResp(void);
 static void CommandUpdateConfig(void);
 static void CommandStartPair(void);
 static void CommandRadioRfidAdrResp(void);
@@ -289,19 +290,19 @@ static bool parseDeviceIdSet(uint64_t *deviceId)
 }
 
 
-static bool isPairingDisabled()
-{
-    pairing_app_message_e pairState;
-    pairState = get_pairing_status();
-    if ( pairState == PAIRING_DISABLE || pairState == PAIRING_COMPLETED  )
-    {
-        ESP_LOGD(PROCESS_COMMAND_TAG, "PAIRING state is: %d", pairState);
-        return true;
-    }else{
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Control module is currently in pairing state.");
-        return false;
-    }
-}
+//static bool isPairingDisabled()
+//{
+//    pairing_app_message_e pairState;
+//    pairState = get_pairing_status();
+//    if ( pairState == PAIRING_DISABLE || pairState == PAIRING_COMPLETED  )
+//    {
+//        ESP_LOGD(PROCESS_COMMAND_TAG, "PAIRING state is: %d", pairState);
+//        return true;
+//    }else{
+//        ESP_LOGW(PROCESS_COMMAND_TAG, "Control module is currently in pairing state.");
+//        return false;
+//    }
+//}
 
 /*
  * Function     : convertToJsonFormat
@@ -458,6 +459,7 @@ static const TCommand commandTable[] = {
 	{ "rpd",    CommandUpdResponse, "cellid, volt, temp, temp_ext current, resistance, shunt." },
 //    { "rcd",    CommandRequestCellData, "<id>" },
 	{ "rsp",    CommandRequestParameter, "<id> <flag> <hi> <lo> Set remote params" },
+	{ "rrp",    CommandRequestParameterResp, "<id> <status>" },
 	{ "pst",    CommandStartPair,  "Start Pair" },
     { "srn",    CommandRadioSetRfidAdr,  "<id>" },
     { "rrn",    CommandRadioRfidAdrResp,  "1 or 0" },
@@ -577,7 +579,6 @@ static void CommandHelp(void)
 static void CommandReset(void)
 {
     int param[1];
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
     char *reqControllerId;
     char *reset_msg;
     uint16_t data_value[1];
@@ -629,7 +630,7 @@ static void CommandReset(void)
         }
     }
 
-    vTaskDelay(3000/portTICK_PERIOD_MS);
+    vTaskDelay(5000/portTICK_PERIOD_MS);
     cell_data_resume_task();
 }
 
@@ -871,14 +872,13 @@ static void CommandVersionInfoResp(void){
     }else if (requestingProcess() == PROCESSTYPE_RADIO_CHIP){
         if (!GetArg(&verInfo) || !GetArg(&month) || (!GetIntArg(&(day))) || (!GetIntArg(&(year)))){
             ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfoResp, %s.",INVALID_PARAMETER);
+            return;
         }
 
         device_info = CtrlMngrControlInfo();
+        snprintf(device_info->radio_fw_version,20, "%s, %s %d, %d",verInfo, month, day, year);
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Radio fw: %s",device_info->radio_fw_version);
 
-//        asprintf(&g_radio_firmware, "%s, %s %d %d",verInfo, month, day, year);
-            snprintf(device_info->radio_fw_version,20, "%s, %s %d %d",verInfo, month, day, year);
-            ESP_LOGW(PROCESS_COMMAND_TAG,"Radio fw: %s",device_info->radio_fw_version);
-//        }
     }else{
         ESP_LOGE(PROCESS_COMMAND_TAG,"Process type invalid!");
     }
@@ -1244,12 +1244,6 @@ static void CommandUpdResponse(void){
     int param[num];
     cell_data_t *cellData;
 
-    // return true if pairing status is disabled or complete
-    if (!isPairingDisabled()){
-        //Ignore this response since the system is in pairing mode.
-        return;
-    }
-
     for (int x =0; x < num; x++){
         if ( !GetIntArg(&(param[x]) ) ){
             ESP_LOGW(PROCESS_COMMAND_TAG, "CommandUpdResponse param[%d] is invalid.", x);
@@ -1454,6 +1448,33 @@ static void CommandRequestParameter(void)
 
     // Resume retrieving data after setting the config param
     cell_data_resume_task();
+}
+
+
+/*
+ * Function     : CommandRequestParameterResp
+ * Description  : This function handles the response from the cell module returning a rrp command.
+ * Parameters   :
+ * Returns      :
+ */
+static void CommandRequestParameterResp(void)
+{
+    int param[3];
+
+    if (!GetIntArg(&param[0]) || !GetIntArg(&param[1]) || !GetIntArg(&param[2])){
+        ESP_LOGE(PROCESS_COMMAND_TAG,"CommandRequestParameterResp: %s",INVALID_PARAMETER);
+        return;
+    }
+
+    if (checksum_receive(param, sizeof(param)/sizeof(param[0])) == CHECKSUM_ERROR){
+        return;
+    }
+
+    if (param[1] == 1){
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Configuration of cell id: %d successful.",param[0]);
+    }else{
+        ESP_LOGE(PROCESS_COMMAND_TAG,"Configuration of cell id: %d not successful.",param[0]);
+    }
 }
 
 /*
