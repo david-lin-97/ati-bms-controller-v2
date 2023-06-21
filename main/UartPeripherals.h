@@ -25,17 +25,29 @@ typedef enum{
     PROCESSTYPE_INVALID
 }ProcessNumType_t;
 
+typedef enum {
+  CHECKSUM_GENERATOR    = 0x00,
+  CHECKSUM_CHECKER      = 0x01
+}e_checksum;
 
-void uartDeviceInit();
+typedef enum {
+  CHECKSUM_ERROR    = 0x00,
+  CHECKSUM_OK       = 0x01
+}e_checksum_result;
+
+
+void uart_device_init();
 
 void UartPeripheralRadio();
 void UartPeripheralCell();
 //void UartPeripheralBpu(uint8_t *uartDataBpu, size_t size  );
-void UartExternalEventTask();
-void UartCellEventTask();
-void UartRadioEventTask();
+void uart_external_event_task();
+void uart_cell_event_task();
+void uart_radio_event_task();
 
 
 bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum);
+bool uart_transmit_message(char *cmd, uint16_t *param, uint8_t size, Uart_NumType_t uartNum);
+uint16_t checksum_receive(int *data, uint8_t size);
 
 #endif /* MAIN_UARTPERIPHERALS_H_ */

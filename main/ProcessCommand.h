@@ -24,7 +24,6 @@ void CommandCharacter(uint8_t c);
 void CommandCharacterCell(uint8_t c);
 void ProcessCommandInit();
 bool SendBroadCastPairResp(uint8_t cellid);
-bool SendPairingResp(uint8_t cellid);
 bool SendBroadCastStartPair(void);
 
 //void ProcessCommandSetRfidAddress(char *rfidAddress);

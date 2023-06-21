@@ -13,6 +13,7 @@
 #include "driver/uart.h"
 #include "string.h"
 #include "driver/gpio.h"
+//#include <stdio.h>
 
 #include "ProcessCommand.h"
 #include "ControlManager.h"
@@ -51,7 +52,52 @@ static QueueHandle_t m_UartRadioQueue;
 static const char *UART_TAG = "UART_TAG";
 
 
-void uartDeviceInit(void) {
+
+static uint16_t checksum_send(uint16_t *data, uint8_t size)
+{
+    uint16_t abs_value;
+    uint8_t value_8bit;
+    uint16_t check_sum_value=0;
+
+    for (int i = 0; i < size; i++){
+        abs_value = abs(*data);
+        //get the 8 bit of each data.
+        value_8bit = abs_value & 0xFF;
+        check_sum_value += value_8bit;
+        data++;
+    }
+    return check_sum_value;
+}
+
+uint16_t checksum_receive(int *data, uint8_t size)
+{
+    uint16_t abs_value;
+    uint8_t value_8bit;
+    uint16_t checksum_value = 0;
+
+    for (int i = 0; i < (size-1); i++){
+        ESP_LOGD(UART_TAG,"data: %d",*data);
+        abs_value = abs(*data);
+        //get the 8 bit of each data.
+        value_8bit = abs_value & 0xFF;
+        checksum_value += value_8bit;
+        data++;
+    }
+
+    if (checksum_value == *data){
+        return CHECKSUM_OK;
+    }else{
+        ESP_LOGE(UART_TAG,"Checksum error. check_sum_value : %d and receieved checksum: %d", checksum_value, *data);
+        ESP_LOGE(UART_TAG,"Checksum erro: Suspending cell data for testing only.");
+        cell_data_suspend_task();
+        return CHECKSUM_ERROR;
+    }
+}
+
+
+
+
+void uart_device_init(void) {
 
     static ControllerDeviceInfo_t *deviceInfo;
 
@@ -244,12 +290,65 @@ bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum){
 }
 
 /*
+ * Function     : uart_transmit_message
+ * Description  : Transimitting data through a serial line from controller module to cell module.
+ *                Appends the checksum number to be sent out to the cell modules.
+ * Parameters   :
+ * Returns      :
+ */
+bool uart_transmit_message(char *cmd, uint16_t *p_data_value, uint8_t size, Uart_NumType_t uartNum)
+{
+    bool ret;
+    char *p_xbuffer = "";
+    char *p_ybuffer = "";
+    int outString;
+    uint16_t *p_data = p_data_value;
+
+    if (uartNum==UART_NUM_CELL_MODULES){
+        p_xbuffer = calloc(CELLBUFFERTRANSMITSIZE,sizeof(char));
+        strcpy(p_xbuffer, cmd);
+
+        for (int i = 0; i < size; i++){
+            asprintf(&p_ybuffer," %d",*p_data);
+            ESP_LOGD(UART_TAG,"temp:%s",p_ybuffer);
+            strcat(p_xbuffer, p_ybuffer);
+            ESP_LOGD(UART_TAG,"string: %s",p_xbuffer);
+            p_data++;
+            free(p_ybuffer);
+        }
+
+        asprintf(&p_ybuffer," %d",checksum_send(p_data_value, size));
+        strcat(p_xbuffer, p_ybuffer);
+        ESP_LOGD(UART_TAG,"message to transmit: %s",p_xbuffer);
+        strcat(p_xbuffer,LINE_TERMINATOR);
+        outString = CELLBUFFERTRANSMITSIZE;
+        free(p_ybuffer);
+
+    }else{
+        ESP_LOGE(UART_TAG, "Invalid UART number.");
+        return false;
+    }
+
+    if ( uart_write_bytes(UART_NUM_CELL_MODULES, (uint8_t*)p_xbuffer, outString) != outString ){
+        ret = false;
+        ESP_LOGE(UART_TAG, "Failed to send the command in the UART line. Command message: %s", p_xbuffer);
+    }else{
+        ret = true;
+    }
+
+//    ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_CELL_MODULES, portMAX_DELAY));
+
+    free(p_xbuffer);
+    return ret;
+}
+
+/*
  * Function     : UartRadioEventTask
  * Description  : Receiving data through a serial line from the radio.
  * Parameters   : None
  * Returns      : None
  */
-void UartRadioEventTask(){
+void uart_radio_event_task(){
 
     ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_RADIO_CHIP);
 
@@ -339,7 +438,7 @@ void UartRadioEventTask(){
  * Parameters   : None
  * Returns      : None
  */
-void UartCellEventTask(){
+void uart_cell_event_task(){
 
     ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
 
@@ -431,7 +530,7 @@ void UartCellEventTask(){
  * Parameters   : None
  * Returns      : None
  */
-void UartExternalEventTask(){
+void uart_external_event_task(){
 
     ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_EXTERNAL_DEVICE);
 

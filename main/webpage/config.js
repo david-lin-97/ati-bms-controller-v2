@@ -382,6 +382,9 @@ function resetCells()
 
 function calibrateOffset(config, id, value)
 {
+	if (value == ""){
+		alert("Target value should not be empty!");
+	}
 	console.log('Calibration offset of config '+config+' with cell id: '+id+' value: '+value);	
 	
 	$.ajax({

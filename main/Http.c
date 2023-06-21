@@ -144,6 +144,7 @@ static void http_server_update_reset_timer(void)
     {
         ESP_LOGW(HTTP_TAG, "http_server_update_reset_timer: FW updated successful starting FW update reset timer");
 
+        cell_data_suspend_task();
         // Give the web page a chance to receive an acknowledge back and initialize the timer
         ESP_ERROR_CHECK(esp_timer_create(&update_reset_timer_args, &s_update_reset));
         ESP_ERROR_CHECK(esp_timer_start_once(s_update_reset, 4000000));

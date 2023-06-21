@@ -48,7 +48,7 @@ typedef struct{
         int16_t resistance_offSet;
 
         //firmware version for individual cell modules.
-        char *fwVer;
+        char fwVer[16];
 
 }cell_data_t;
 
