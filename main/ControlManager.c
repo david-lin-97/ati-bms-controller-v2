@@ -31,17 +31,9 @@ static uint32_t m_totalCellsPaired;              // The total number or paired c
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
 
 static updateStatusConfig_t m_config_status;
+static control_system_alarm_t m_control_system_alarm;
 
-//m_config_status = {
-//  .is_cell_voltage_update = false,
-//  .is_cell_balance_threshold_update = false,
-//  .is_cell_resistance_update = false,
-//  .is_cell_voltage_hysteresis_update = false,
-//  .is_ntc_resistance_update = false,
-//  .is_ntc_resistance_hysteresis_update = false,
-//  .is_shunt_ntc_update = false,
-//  .is_sleep_voltage_threshold_update = false
-//};
+
 
 uint8_t g_GreenLedStatus;
 
@@ -773,6 +765,10 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
  */
 ControllerDeviceInfo_t *CtrlMngrControlInfo(){
     return &m_device;
+}
+
+control_system_alarm_t *control_system_alarm(){
+    return &m_control_system_alarm;
 }
 
 void CtrlMngrRestartController()

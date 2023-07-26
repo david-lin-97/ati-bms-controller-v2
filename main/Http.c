@@ -773,7 +773,7 @@ esp_err_t http_server_OTA_status_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_wifi_connect_json_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "/wifiConnect.json requested");
+    ESP_LOGI(HTTP_TAG, "/wifiConnect.json requested");
 
     size_t len_ssid = 0, len_pass = 0, len_staticIp = 0, len_netMask=0, len_gateway=0;
     char *ssid_str = NULL, *pass_str = NULL;
@@ -873,12 +873,12 @@ static esp_err_t http_server_wifi_connect_json_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_wifi_connect_status_json_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "/wifiConnectStatus requested");
+    ESP_LOGI(HTTP_TAG, "/wifiConnectStatus requested");
 
     char statusJSON[100];
 
     sprintf(statusJSON, "{\"wifi_connect_status\":%d}", s_wifi_connect_status);
-    ESP_LOGW(HTTP_TAG,"%s",statusJSON);
+    ESP_LOGI(HTTP_TAG,"%s",statusJSON);
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, statusJSON, strlen(statusJSON));
@@ -893,7 +893,7 @@ static esp_err_t http_server_wifi_connect_status_json_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "/wifiConnectInfo.json requested");
+    ESP_LOGI(HTTP_TAG, "/wifiConnectInfo.json requested");
 
     cJSON *root;
     char *out;
@@ -903,7 +903,7 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
     char netmask[IP4ADDR_STRLEN_MAX];
     char gw[IP4ADDR_STRLEN_MAX];
 
-    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",s_wifi_connect_status);
+    ESP_LOGI(HTTP_TAG, "g_wifi_connect_status: %d ",s_wifi_connect_status);
 
     if (s_wifi_connect_status == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
     {
@@ -931,8 +931,8 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
 
 //        sprintf(ipInfoJSON, "{\"ip\":\"%s\",\"netmask\":\"%s\",\"gw\":\"%s\",\"ap\":\"%s\",\"rssi\":\"%d\"}",
 //                                ip, netmask, gw, ssid, wifi_data.rssi );
-        ESP_LOGW(HTTP_TAG, "%s",ipInfoJSON);
-        ESP_LOGW(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");
+        ESP_LOGI(HTTP_TAG, "%s",ipInfoJSON);
+        ESP_LOGI(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");
         wifi_app_send_message(WIFI_APP_MSG_CHECK_WIFI_MODE);
 
     }
@@ -950,7 +950,7 @@ static esp_err_t http_server_get_wifi_connect_info_json_handler(httpd_req_t *req
  */
 static esp_err_t http_server_wifi_disconnect_json_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "wifiDisconect.json requested");
+    ESP_LOGI(HTTP_TAG, "wifiDisconect.json requested");
 
     wifi_app_send_message(WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT);
 
@@ -966,12 +966,12 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
 {
     cJSON *root;
     char *out;
-    ESP_LOGW(HTTP_TAG, "/hardwareSettingsInfo.json requested");
+    ESP_LOGI(HTTP_TAG, "/hardwareSettingsInfo.json requested");
 
     char hwInfoJSON[200];
     memset(hwInfoJSON, 0, sizeof(hwInfoJSON));
 
-    ESP_LOGW(HTTP_TAG, "g_wifi_connect_status: %d ",s_wifi_connect_status);
+    ESP_LOGI(HTTP_TAG, "g_wifi_connect_status: %d ",s_wifi_connect_status);
 
     if (s_wifi_connect_status == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
     {
@@ -987,7 +987,7 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
 
         out = cJSON_PrintUnformatted(root);
         strcpy(hwInfoJSON, out);
-        ESP_LOGW(HTTP_TAG, "%s",out);
+//        ESP_LOGI(HTTP_TAG, "%s",out);
         cJSON_free(out);
         cJSON_Delete(root);
     }
@@ -1007,7 +1007,7 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
  */
 static esp_err_t http_server_restart_controller_json_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "/restartController requested");
+    ESP_LOGI(HTTP_TAG, "/restartController requested");
 
     size_t len_serialType = 0, len_powerType = 0, len_current_sensorType =0, len_csm = 0;
     char *serialType_str = NULL, *powerType_str = NULL, *currentSensorType_str = NULL, *csm_str = NULL;
@@ -1135,7 +1135,7 @@ static esp_err_t http_server_get_current_readings_handler(httpd_req_t *req)
     cJSON_AddItemToObject(root, "baseline_high", cJSON_CreateNumber(CtrlMngrControlInfo()->current_baseline_high));
     out = cJSON_PrintUnformatted(root);
 
-//    ESP_LOGW(HTTP_TAG, "%s",out);
+    ESP_LOGD(HTTP_TAG, "%s",out);
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, out, strlen(out));
 
@@ -1173,7 +1173,7 @@ static esp_err_t http_server_calibrate_current_sensor_handler(httpd_req_t *req)
     cJSON_AddItemToObject(root, "current_sensor_calibration_status", cJSON_CreateNumber(status));
     out = cJSON_PrintUnformatted(root);
 
-    ESP_LOGW(HTTP_TAG, "%s",out);
+//    ESP_LOGW(HTTP_TAG, "%s",out);
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, out, strlen(out));
@@ -1190,7 +1190,7 @@ static esp_err_t http_server_calibrate_current_sensor_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG,"/updateCellData");
+    ESP_LOGI(HTTP_TAG,"/updateCellData");
     cJSON *root, *cell;
     char *out;
     cell_data_t *cell_data;
@@ -1207,7 +1207,7 @@ static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
         cJSON_AddItemToObject(cell, "temperature", cJSON_CreateNumber(round(calcTemp(cell_data->ntc_res_external))));
         cJSON_AddItemToObject(cell, "temperature_offset", cJSON_CreateNumber(round(calcTemp(cell_data->temperature_offSet))));
         cJSON_AddItemToObject(cell, "shunt_status", cJSON_CreateString(cell_data->cell_shunt_status ? ACTIVE : INACTIVE));
-        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(cell_data->cell_alarm_status ? ALARM_DETECTED : NO_ALARM));
+        cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(cell_data->cell_alarm_status ? ACTIVE : INACTIVE));
     }
 
     out = cJSON_PrintUnformatted(root);
@@ -1222,6 +1222,31 @@ static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
     cJSON_Delete(root);
     return ESP_OK;
 }
+
+static esp_err_t http_server_get_system_fault_handler(httpd_req_t *req)
+{
+    ESP_LOGI(HTTP_TAG,"/getSystemFault");
+    cJSON *root;
+    char *out;
+    control_system_alarm_t *info;
+    info = control_system_alarm();
+
+    root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, "check_sum_satus", cJSON_CreateString(info->cell_checksum_monitor.is_check_sum_error_over_limit ? ACTIVE : INACTIVE));
+    cJSON_AddItemToObject(root, "check_sum_counter", cJSON_CreateNumber(info->cell_checksum_monitor.counter));
+
+    out = cJSON_PrintUnformatted(root);
+//    ESP_LOGW(HTTP_TAG,"%s",out);
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, out, strlen(out));
+
+    cJSON_free(out);
+    cJSON_Delete(root);
+
+    return ESP_OK;
+}
+
 
 
 
@@ -1272,7 +1297,7 @@ static httpd_handle_t start_webserver(void)
     config.stack_size = HTTP_SERVER_TASK_STACK_SIZE;
 
     // Increase uri handlers
-    config.max_uri_handlers = 20;
+    config.max_uri_handlers = 30;
 
     // Increase the timeout limits
     config.recv_wait_timeout = 10;
@@ -1456,6 +1481,14 @@ static httpd_handle_t start_webserver(void)
                .user_ctx = NULL
         };
         httpd_register_uri_handler(http_server_handle, &update_cell_data);
+
+        httpd_uri_t get_system_fault = {
+               .uri = "/getSystemFault",
+               .method = HTTP_GET,
+               .handler = http_server_get_system_fault_handler,
+               .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &get_system_fault);
 
         httpd_register_basic_auth(http_server_handle);
 

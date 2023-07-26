@@ -2647,7 +2647,7 @@ void ProcessCommandLine(char* commandLine)
   unsigned i;
   char str[4] = { 0, 0, 0, 0 };
 
-  ESP_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandLine: %s", commandLine);
+  ESP_LOGD(PROCESS_COMMAND_TAG, "ProcessCommandLine: %s", commandLine);
 
   for (i = 0; commandTable[i].commandCharacter != 0; i++)
   {

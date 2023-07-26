@@ -151,10 +151,10 @@ function getCellData() {
         if (colCellLoop.textContent !== item.cell_loop) {
             colCellLoop.textContent = item.cell_loop;
 
-		    if (colCellLoop.textContent !== "NO ALARM") {
+		    if (colCellLoop.textContent !== "INACTIVE") {
 		  	    colCellLoop.style.color = '#FF0000';			
 		    } else {
-			    colCellLoop.style.color = '#1d3560';
+			    colCellLoop.style.color = '#0272B7';
 		    }			
         }
       // If the row does not exist yet.
@@ -304,15 +304,15 @@ function getCellData() {
         if (colShuntStatus.textContent !== "INACTIVE") {
 		  	colShuntStatus.style.color = '#FF0000';			
 		} else {
-			colShuntStatus.style.color = '#1d3560';
+			colShuntStatus.style.color = '#0272B7';
 		}
 
         const colCellLoop = newRow.insertCell();
         colCellLoop.textContent = item.cell_loop;
-        if (colCellLoop.textContent !== "NO ALARM") {
+        if (colCellLoop.textContent !== "INACTIVE") {
 		  	colCellLoop.style.color = '#FF0000';			
 		  } else {
-			colCellLoop.style.color = '#1d3560';
+			colCellLoop.style.color = '#0272B7';
 		}
 		
 		const colReset = newRow.insertCell();

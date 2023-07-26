@@ -64,6 +64,8 @@ typedef enum
     IO_INPUT_CONFIG3
 }IO_InputConfType_e;
 
+
+
 typedef struct{
         char *controlSerialNumber;
         char *deviceName;
@@ -83,6 +85,15 @@ typedef struct{
         char radio_fw_version[30];
 
 }ControllerDeviceInfo_t;
+
+typedef struct{
+        uint16_t counter;
+        bool is_check_sum_error_over_limit;
+}checksum_error_t;
+
+typedef struct{
+        checksum_error_t cell_checksum_monitor;
+}control_system_alarm_t;
 
 typedef struct{
 //        uint8_t control_shunt_status;
@@ -137,5 +148,8 @@ ControllerDeviceInfo_t *CtrlMngrControlInfo();
 void CtrlMngrRestartController();
 
 updateStatusConfig_t *get_config_status_update();
+
+control_system_alarm_t *control_system_alarm();
+
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

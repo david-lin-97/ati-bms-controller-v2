@@ -13,7 +13,7 @@ $(document).ready(function(){
 	getUpdateStatus();	
 	hideStaticIpLabelDefault();
 	getConnectInfo();
-	getHardwareSettingsInfo();	
+	getHardwareSettingsInfo();		
 	startCellDataReadingInterval();	
 	$("#connect_wifi").on("click", function(){
 		checkCredentials();
@@ -21,7 +21,7 @@ $(document).ready(function(){
 	$("#disconnect_wifi").on("click", function(){
 		disconnectWifi();
 	}); 
-	
+	getSystemFault();	
 });   
 
 /**
@@ -446,8 +446,8 @@ function restartTimer()
 
 function startCellDataReadingInterval()
 {
-	getCellData();
-	setInterval(getCellData, 30000);
+	getCellData();		
+	setInterval(getCellData, 30000);	
 }
 
 function getCellData() {
@@ -490,17 +490,17 @@ function getCellData() {
             if (colShuntStatus.textContent !== "INACTIVE") {
 		 	    colShuntStatus.style.color = '#FF0000';			
 		    } else {
-			    colShuntStatus.style.color = '#1d3560';
+			    colShuntStatus.style.color = '#0272B7';
 		    }
         }
 
         if (colCellLoop.textContent !== item.cell_loop) {
             colCellLoop.textContent = item.cell_loop;
 
-		    if (colCellLoop.textContent !== "NO ALARM") {
+		    if (colCellLoop.textContent !== "INACTIVE") {
 		  	    colCellLoop.style.color = '#FF0000';			
 		    } else {
-			    colCellLoop.style.color = '#1d3560';
+			    colCellLoop.style.color = '#0272B7';
 		    }			
         }
       // If the row does not exist yet.
@@ -527,15 +527,15 @@ function getCellData() {
         if (colShuntStatus.textContent !== "INACTIVE") {
 		  	colShuntStatus.style.color = '#FF0000';			
 		} else {
-			colShuntStatus.style.color = '#1d3560';
+			colShuntStatus.style.color = '#0272B7';
 		}
 
         const colCellLoop = newRow.insertCell();
         colCellLoop.textContent = item.cell_loop;
-        if (colCellLoop.textContent !== "NO ALARM") {
+        if (colCellLoop.textContent !== "INACTIVE") {
 		  	colCellLoop.style.color = '#FF0000';			
 		  } else {
-			colCellLoop.style.color = '#1d3560';
+			colCellLoop.style.color = '#0272B7';
 		}
 		
 		const colReset = newRow.insertCell();
@@ -615,6 +615,39 @@ function resetCells()
 		data: {'timestamp': Date.now()}
 	});	
 }
+
+
+function getSystemFault() {
+  // Use $.getJSON() to retrieve the JSON data
+  $.getJSON('/getSystemFault', function (data) {
+    console.log(data);
+    // Get a reference to the table body element
+    const tableBody = document.getElementById('systemFaultTable');	
+
+	const newRow = tableBody.insertRow();
+    newRow.id = 'checksumError';
+
+	const colSystemFaultId = newRow.insertCell();
+    colSystemFaultId.textContent = "Checksum error";
+
+	const colSystemFaultStatus = newRow.insertCell();
+    colSystemFaultStatus.textContent = data.check_sum_satus;
+
+	if (colSystemFaultStatus.textContent !== "INACTIVE"){
+		colSystemFaultStatus.style.color = '#FF0000';
+	}else{
+		colSystemFaultStatus.style.color = '#0272B7';
+	}
+
+	const colSystemFaultDesc = newRow.insertCell();
+    colSystemFaultDesc.textContent = 'check sum counter:'+data.check_sum_counter;
+
+  })
+    .fail(function (error) {
+      console.error(error);
+    });
+}
+
 
 /*
 function clearTable(){
