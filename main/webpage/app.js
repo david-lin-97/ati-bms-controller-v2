@@ -380,6 +380,10 @@ function getHardwareSettingsInfo()
  */
 function restartController()
 {
+	
+	if(!confirm('Restarting controller module?')){
+		e.preventDefault();
+	}	
 	var serialTypeOption = document.getElementById("serialType_id").value;	
 	var powerTypeOption  = document.getElementById("powerType_id").value;
 	var currentSensorTypeOption  = document.getElementById("current_sensor_type_id").value;
@@ -396,6 +400,20 @@ function restartController()
 	
 	setTimeout(getRestartUpdateStatus, 2000);		
 	
+}
+
+function startPairing()
+{
+	if(!confirm('This will start radio and cell pairing.\n Proceed?')){
+		e.preventDefault();
+	}		
+	$.ajax({
+		url: '/api?command=pst&param1='+controllerId+'&param2=0',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});	
 }
 
 /**

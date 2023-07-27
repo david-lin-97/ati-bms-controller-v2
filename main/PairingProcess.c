@@ -193,7 +193,7 @@ void pairing_req_time_out_callback(void *arg)
 void resume_pairing_task(){
     if (eTaskGetState(m_pairing_task_handler) == eSuspended ){
         vTaskResume(m_pairing_task_handler);
-        ESP_LOGW(PAIRING_TAG, "Resume suspended mPairingTaskHandler.");
+        ESP_LOGW(PAIRING_TAG, "Resume mPairingTaskHandler.");
     }
 }
 
