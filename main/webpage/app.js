@@ -638,7 +638,7 @@ function resetCells()
 function getSystemFault() {
   // Use $.getJSON() to retrieve the JSON data
   $.getJSON('/getSystemFault', function (data) {
-    console.log(data);
+    //console.log(data);
     // Get a reference to the table body element
     const tableBody = document.getElementById('systemFaultTable');	
 

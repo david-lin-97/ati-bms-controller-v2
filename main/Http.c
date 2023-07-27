@@ -1208,6 +1208,7 @@ static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
         cJSON_AddItemToObject(cell, "temperature_offset", cJSON_CreateNumber(round(calcTemp(cell_data->temperature_offSet))));
         cJSON_AddItemToObject(cell, "shunt_status", cJSON_CreateString(cell_data->cell_shunt_status ? ACTIVE : INACTIVE));
         cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(cell_data->cell_alarm_status ? ACTIVE : INACTIVE));
+        cJSON_AddItemToObject(cell, "fw_ver", cJSON_CreateString(cell_data->fwVer));
     }
 
     out = cJSON_PrintUnformatted(root);

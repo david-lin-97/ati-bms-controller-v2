@@ -3,16 +3,20 @@
  */
 var controllerId = null;
 var totalCells = null;
+var isDataRetrieved = false;
+
 
 /**
  * Initialize functions here.
  */
 $(document).ready(function(){
-		
+	
+	if (sessionStorage.getItem("initDataSave")){
+		isDataRetrieved = sessionStorage.getItem("initDataSave"); 	
+	}	
 	startCurrentReadingInterval();
 	getHardwareSettingsInfo();	
-	startCellDataReadingInterval();	 	
-	
+	startCellDataReadingInterval();			
 });   
 
 /**
@@ -24,11 +28,17 @@ function getHardwareSettingsInfo()
 	{
 		totalCells = data["tc"];		
 		controllerId = data["ci"];	
-	});
+	});		
 	
-	setTimeout(function() {
-		getInitialCalibrationOffset()},10000);
+	if (isDataRetrieved === false){
+		setTimeout(function() {
+		getInitialCalibrationOffset()},(totalCells+10)*1000);		
 		
+		setTimeout(function() {
+			getCellsFwVersion() },(totalCells+1)*1000);
+			
+		sessionStorage.setItem("initDataSave",true);
+	}		
 }
 
 /**
@@ -112,6 +122,7 @@ function getCellData() {
 		const colTemperatureOffset = row.cells[13];
         const colShuntStatus = row.cells[16];
         const colCellLoop = row.cells[17];
+        const colFwVer = row.cells[19];
 
         // Check if the cell, resistance, temperature, shunt status, or cell loop has changed
         if (colCell.textContent !== item.cell) {
@@ -157,6 +168,11 @@ function getCellData() {
 			    colCellLoop.style.color = '#0272B7';
 		    }			
         }
+
+		if (colFwVer.textContent !== item.fw_ver) {
+            colFwVer.textContent = item.fw_ver;          
+        }        
+
       // If the row does not exist yet.
       } else {
         // Create a new row for the item and append it to the table
@@ -166,8 +182,6 @@ function getCellData() {
         // Create the table data elements for the cell ID, cell, resistance, temperature, shunt status, and cell loop columns
         const colCellId = newRow.insertCell();
         colCellId.textContent = item.cell_id;
-
-
 
         const colCell = newRow.insertCell();
         colCell.textContent = item.cell;
@@ -328,7 +342,11 @@ function getCellData() {
 		};
 		
 		//colReset.onclick = createClickHandler();
-		button.onclick = createClickHandler();			
+		button.onclick = createClickHandler();
+		
+		
+		const colFwVer = newRow.insertCell();
+        colFwVer.textContent = item.fw_ver;			
 											
       }
     });
@@ -398,7 +416,8 @@ function calibrateOffset(config, id, value)
 }
 
 function getInitialCalibrationOffset()
-{ 		
+{
+	 		
 	$.ajax({
 		url: '/api?command=cal&param1='+controllerId+'&param2=0&param3=0&param4=0',
 		dataType: 'json',
@@ -407,6 +426,21 @@ function getInitialCalibrationOffset()
 		data: {'timestamp': Date.now()}
 	});
 		
+}
+
+function getCellsFwVersion()
+{
+			
+	$.ajax({
+		url: '/api?command=ver&param1='+controllerId+'&param2=1',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});	
+	
+	//setTimeout(function() {
+		//window.location.reload()},(totalCells+1)*1000);	
 }
 
 
