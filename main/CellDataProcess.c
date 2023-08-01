@@ -132,7 +132,7 @@ static bool get_celldata_update(uint8_t cellId)
     param[1] = cell_data.bpu_status;
     param[2] = cell_data.control_shunt;
 
-    ESP_LOGI(CELLDATA_TAG, "Send upd to cell module: upd %d %d %d",
+    ESP_LOGD(CELLDATA_TAG, "Send upd to cell module: upd %d %d %d",
             cell_data.cellid,
             cell_data.bpu_status,
             cell_data.control_shunt);
@@ -215,7 +215,7 @@ static void celldata_app_task()
 
                 case GETCELLDATA_ANALYSED_ALL:
                 {
-                    ESP_LOGI(CELLDATA_TAG, "Analysing all cell data gathered....");
+                    ESP_LOGD(CELLDATA_TAG, "Analysing all cell data gathered....");
                     // if one cell module requested for a sleep, then pull all cell modules to sleep.
                     if (m_one_cell_module_put_to_sleep == true){
                         SetCellModulesToSleep();

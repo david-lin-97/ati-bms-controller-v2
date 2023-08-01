@@ -44,6 +44,8 @@
 #define RS485_PACKET_READ_TICS        (100 / portTICK_RATE_MS)
 #define RS232_PACKET_READ_TICS        (200 / portTICK_PERIOD_MS)
 
+#define CHECKSUM_ERROR_COUNTER_LIMIT  100
+
 static const int RX_BUF_SIZE = 1024;
 static const int TX_BUF_SIZE_BPU = 1024;
 static QueueHandle_t m_UartExternalQueue;
@@ -74,6 +76,8 @@ uint16_t checksum_receive(int *data, uint8_t size)
     uint16_t abs_value;
     uint8_t value_8bit;
     uint16_t checksum_value = 0;
+    control_system_alarm_t *info;
+    info = control_system_alarm();
 
     for (int i = 0; i < (size-1); i++){
         ESP_LOGD(UART_TAG,"data: %d",*data);
@@ -87,9 +91,13 @@ uint16_t checksum_receive(int *data, uint8_t size)
     if (checksum_value == *data){
         return CHECKSUM_OK;
     }else{
-        ESP_LOGE(UART_TAG,"Checksum error. check_sum_value : %d and receieved checksum: %d", checksum_value, *data);
-        ESP_LOGE(UART_TAG,"Checksum erro: Suspending cell data for testing only.");
-        cell_data_suspend_task();
+        ESP_LOGE(UART_TAG,"Checksum error. check_sum_value : %d and receieved checksum: %d. Checksum counter: %d", checksum_value, *data, info->cell_checksum_monitor.counter);
+        info->cell_checksum_monitor.counter++;
+        if (info->cell_checksum_monitor.counter > CHECKSUM_ERROR_COUNTER_LIMIT){
+            info->cell_checksum_monitor.is_check_sum_error_over_limit = true;
+            ESP_LOGE(UART_TAG,"checksum error counter exceeding the limit.");
+            LED_ALARM_ON();
+        }
         return CHECKSUM_ERROR;
     }
 }

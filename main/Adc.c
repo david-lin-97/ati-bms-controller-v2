@@ -203,8 +203,8 @@ int16_t adc_get_current(void)
     ControllerDeviceInfo_t *deviceInfo;
     deviceInfo = CtrlMngrControlInfo();
 
-    ESP_LOGI(ADC_TAG, "s_Adc_raw:  %d", s_Adc_raw);
-    ESP_LOGI(ADC_TAG, "s_adc_voltage: %d", s_adc_voltage);
+    ESP_LOGD(ADC_TAG, "s_Adc_raw:  %d", s_Adc_raw);
+    ESP_LOGD(ADC_TAG, "s_adc_voltage: %d", s_adc_voltage);
 
     movingAve = abs(s_current_moving_ave_data_low) < LOW_CURRENT_CRITERIA ? s_current_moving_ave_data_low : s_current_moving_ave_data_high;
 

@@ -1594,7 +1594,8 @@ static void CommandUpdateConfig(void)
  * Description  : Receive pst command from the radio chip from the uart
  *              : This will only be called once to initiate the pairing process.
  *              : The next pst command should be called by SendBroadCastStartPair()
- * Parameters   : None
+ * Parameters   : None: Pairing of controller module and cell modules
+ *                param[0] : Any parameter will start radio, controller and cell module pairing.
  * Returns      : None
  */
 static void CommandStartPair(void)
@@ -1620,16 +1621,15 @@ static void CommandStartPair(void)
     resume_pairing_task();
     vTaskDelay(500/portTICK_PERIOD_MS);
 
-    char *msg = "Pairing Started";
-    g_http_command_result = convert_to_json_format(true,msg);
+    g_http_command_result = convert_to_json_format(true,"Pairing Started");
 
     if ( GetIntArg(&(param[0]))){
         outstring = asprintf(&xbuffer,"%s",pst);
         UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
         free(xbuffer);
-    } else {
-        pairing_app_send_message( PAIRING_STARTED );
     }
+
+    pairing_app_send_message( PAIRING_STARTED );
     SetBpuPairingState(BPU_PAIRING_STARTED);
 }
 
@@ -2647,7 +2647,7 @@ void ProcessCommandLine(char* commandLine)
   unsigned i;
   char str[4] = { 0, 0, 0, 0 };
 
-  ESP_LOGI(PROCESS_COMMAND_TAG, "ProcessCommandLine: %s", commandLine);
+  ESP_LOGD(PROCESS_COMMAND_TAG, "ProcessCommandLine: %s", commandLine);
 
   for (i = 0; commandTable[i].commandCharacter != 0; i++)
   {
