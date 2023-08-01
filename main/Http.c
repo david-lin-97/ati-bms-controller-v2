@@ -333,50 +333,25 @@ static esp_err_t post_handler(httpd_req_t *req)
             {
                 ESP_LOGI(HTTP_TAG, "Found URL query => %s", querybuf);
                 char command[4];
-                char param1[16];
-                char param2[16];
-                char param3[16];
-                char param4[16];
-                char param5[16];
-                /* Get value of expected key from query string */
-                if (httpd_query_key_value(querybuf, "command", command, sizeof(command)) == ESP_OK)
-                {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter: command = %s", command);
-                }
-                if (httpd_query_key_value(querybuf, "param1", param1, sizeof(param1)) == ESP_OK)
-                {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 1 = %s", param1);
-                } else {
-                    param1[0] = NULL;
-                }
-                if (httpd_query_key_value(querybuf, "param2", param2, sizeof(param2)) == ESP_OK)
-                {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 2 = %s", param2);
-                } else {
-                    param2[0] = NULL;
-                }
-                if (httpd_query_key_value(querybuf, "param3", param3, sizeof(param3)) == ESP_OK)
-                {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 3 = %s", param3);
-                } else {
-                    param3[0] = NULL;
-                }
-                if (httpd_query_key_value(querybuf, "param4", param4, sizeof(param4)) == ESP_OK)
-                {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 4 = %s", param4);
-                } else {
-                    param4[0] = NULL;
-                }
-                if (httpd_query_key_value(querybuf, "param5", param5, sizeof(param5)) == ESP_OK)
-                {
-                    ESP_LOGI(HTTP_TAG, "Found URL query parameter 5 = %s", param5);
-                } else {
-                    param5[0] = NULL;
-                }
+                httpd_query_key_value(querybuf, "command", command, sizeof(command));
+                asprintf(&commandLine,"%s", command);
 
-                int count = asprintf(&commandLine,"%s %s %s %s %s %s \r\n", command, param1, param2, param3, param4, param5);
-                ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
-                ESP_LOGD(HTTP_TAG, "count = %d", count);
+                char *key;
+                char value[13];
+
+                int i = 1;
+                asprintf(&key,"param%d", i);
+                ESP_LOGI(HTTP_TAG, "value length: %d", sizeof(value));
+
+                while (httpd_query_key_value(querybuf, key, value, sizeof(value)) == ESP_OK) {
+                    ESP_LOGI(HTTP_TAG, "Key: %s Value: %s", key, value);
+                    i++;
+                    asprintf(&key,"param%d", i);
+                    strcat(commandLine, " ");
+                    strcat(commandLine, value);
+                }
+                //ESP_LOGI(HTTP_TAG, "%s\n", commandLine);
+
                 ProcessCommandLine(commandLine);
                 ESP_LOGD(HTTP_TAG, "Command Result = %s", g_http_command_result);
                 out_string = asprintf(&cmd_result, "%s\r\n",g_http_command_result);

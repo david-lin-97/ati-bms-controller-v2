@@ -49,6 +49,7 @@ void uart_radio_event_task();
 
 
 bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum);
+bool UartPartialTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum);
 bool uart_transmit_message(char *cmd, uint16_t *param, uint8_t size, Uart_NumType_t uartNum);
 uint16_t checksum_receive(int *data, uint8_t size);
 

@@ -23,7 +23,7 @@ void ProcessCommandLine(char*  commandLine);
 void CommandCharacter(uint8_t c);
 void CommandCharacterCell(uint8_t c);
 void ProcessCommandInit();
-bool SendBroadCastPairResp(uint8_t cellid);
+bool SendBroadCastPairResp(uint8_t numCells);
 bool SendBroadCastStartPair(void);
 
 //void ProcessCommandSetRfidAddress(char *rfidAddress);

@@ -367,6 +367,16 @@ char *CtrlMngrGetDeviceSrn(){
 }
 
 /*
+ * Function     : CtrlMngrGetDeviceSrn
+ * Description  : Returns the control serial number
+ * Parameters   :
+ * Returns      : Returns the control serial number
+ */
+char *CtrlMngrGetFirmwareVer(){
+    return m_device.controller_fw_version;
+}
+
+/*
  * Function     : CtrlMngrGetConfigParam
  * Description  :
  * Parameters   :

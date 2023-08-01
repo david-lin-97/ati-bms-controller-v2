@@ -13,6 +13,7 @@ static const char *BPU_PAIRING_PROCESS_TAG = "BPU PAIRING PROCESS";
 Def_Bpu_PairingStates_e m_BpuPairingState;
 static uint8_t m_BpuBroadcastPairedCntr;
 static uint16_t m_BpuBroadcastPairReqTimeout;
+static bool m_RadioPairedFlag = false;
 
 /*
  * Function     : BpuPairingProcessInit
@@ -38,7 +39,8 @@ void BpuPairingProcessInit()
  */
 void BpuPairingProcessOp()
 {
-    cell_data_t *cellData;
+    //cell_data_t *cellData;
+    int numCells;
 
     switch(m_BpuPairingState)
     {
@@ -53,6 +55,7 @@ void BpuPairingProcessOp()
         {
             ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "BPU Pairing started");
             //BPU Pairing started when PST command is received.
+            m_RadioPairedFlag = false;
 
             vTaskDelay(1000/portTICK_PERIOD_MS);
 
@@ -99,32 +102,32 @@ void BpuPairingProcessOp()
             }
 
             // Loop and check which cell id has not been paired with the bpu.
-            for (int x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++)
-            {
-                cellData = CtrlMngrGetCellData2(x);
-                ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "cell id -> %d, bpuPaired -> %d",cellData->cellid,cellData->bpu_paired);
+//            for (int x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++)
+//            {
+                numCells = CtrlMngrGetNumberCellsPaired();
+                ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "num cells -> %d, bpuPaired -> %d",numCells, m_RadioPairedFlag);
 
-                if ( cellData->bpu_paired == false )
+                if ( m_RadioPairedFlag == false )
                 {
                     // Send brp <cell id> back to the msp430 chip
-                    SendBroadCastPairResp( cellData->cellid );
-
+                    SendBroadCastPairResp( numCells);
+//                    SendBroadCastPairResp( numCells,  CtrlMngrGetFirmwareVer());
                     m_BpuBroadcastPairedCntr++;
                     // Tag it that the cellid in process has been paired.
-                    cellData->bpu_paired = true;
+//                    cellData->bpu_paired = true;
 //                    CtrlMngrSetCellPairStatus(cellData);
-
+                    m_RadioPairedFlag = true;
                     m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
                     m_BpuPairingState = BPU_PAIRING_BROADCAST_WAITING_PAIRING_PAIRED;
                     return;
                 }
-            }
+//            }
 
             // When CtrlMngrGetNumberCellsPaired() lags than the broadcast pairing.
             // It could be that the controller module received the broadcast pairing request earlier than completing the prp.
             // Check if controller module is still pairing with the cell modules.
             m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
-            m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
+            m_BpuPairingState = BPU_PAIRING_DISABLE;
             break;
         }
 
@@ -143,7 +146,7 @@ void BpuPairingProcessOp()
         // This will be set from the processCommand when we received bpp from the msp430 chip
         case BPU_PAIRING_BROADCAST_PAIRING_PAIRED:
         {
-            ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Broadcast pairing paired received, (BPP).");
+            ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Broadcast pairing m_RadioPairedFlag received, (BPP).");
 
             m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
 
