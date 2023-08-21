@@ -1465,7 +1465,7 @@ static httpd_handle_t start_webserver(void)
         };
         httpd_register_uri_handler(http_server_handle, &current_reading);
 
-        // register currentReadings
+        // register calibrate current sensor
         httpd_uri_t calibrate_current_sensor = {
                 .uri = "/calibrateCurrentSensor",
                 .method = HTTP_GET,
@@ -1474,7 +1474,7 @@ static httpd_handle_t start_webserver(void)
         };
         httpd_register_uri_handler(http_server_handle, &calibrate_current_sensor);
 
-        // register currentReadings
+        // register update cell data.
         httpd_uri_t update_cell_data = {
                .uri = "/updateCellData",
                .method = HTTP_GET,

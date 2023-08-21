@@ -47,7 +47,7 @@ function getHardwareSettingsInfo()
 function getCurrentReadings()
 {
 	$.getJSON('/currentReading',function(data) {
-		$("#measured_current_reading").text(data["current_reading"]);
+		$("#measured_current_reading").text(data["current_reading"]+' A');
 		$("#curren_baseline_low").text(data["baseline_low"]);
 		$("#curren_baseline_high").text(data["baseline_high"]);		
 	});	

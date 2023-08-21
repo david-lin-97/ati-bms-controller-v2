@@ -847,12 +847,12 @@ static void CommandVersionInfoResp(void){
     char *month;
     int day=0;
     int year=0;
-    int param[6];
+    int param[5];
     cell_data_t *cell_data;
     ControllerDeviceInfo_t *device_info;
 
     if (requestingProcess() == PROCESSTYPE_CELL_MODULES){
-        if (!GetIntArg(&param[0]) || !GetIntArg(&param[1]) || !GetIntArg(&param[2]) || !GetIntArg(&param[3]) || !GetIntArg(&param[4]) || !GetIntArg(&param[5])){
+        if (!GetIntArg(&param[0]) || !GetIntArg(&param[1]) || !GetIntArg(&param[2]) || !GetIntArg(&param[3]) || !GetIntArg(&param[4])){
             ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfoResp from cell module. %s", INVALID_PARAMETER);
             return;
         }
@@ -862,7 +862,7 @@ static void CommandVersionInfoResp(void){
         }
 
         cell_data = CtrlMngrGetCellData2(param[0]);
-        snprintf(cell_data->fwVer,40 ,"%d.%d.%d.%d",param[1],param[2],param[3],param[4]);
+        snprintf(cell_data->fwVer,12 ,"%d.%d.%d",param[1],param[2],param[3]);
         ESP_LOGW(PROCESS_COMMAND_TAG,"CommandVersionInfoResp. Cell id: %d, fw ver: %s",cell_data->cellid, cell_data->fwVer);
 
         if (param[0] == CtrlMngrGetNumberCellsPaired()){
@@ -1049,7 +1049,6 @@ static void CommandChannel(void)
 static void CommandIdentifyFlash(void)
 {
     int param[2];
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
     char *reqControllerId;
     char *msg = "Identify led command.";
     uint16_t data_value[2];
@@ -1299,7 +1298,7 @@ static void CommandUpdResponse(void){
         LED_ALARM_ON();
     }
 
-    ESP_LOGD(PROCESS_COMMAND_TAG, "Processing cell data: rpd %d %d %d %d %d %d %d %d %d",
+    ESP_LOGI(PROCESS_COMMAND_TAG, "Processing cell data: rpd %d %d %d %d %d %d %d %d %d",
         cellData->cellid,
         cellData->volt,
         cellData->ntc_res,
@@ -1428,7 +1427,8 @@ static void CommandRequestParameter(void)
         }
     // Cell calibration process.
     } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
-            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT || configtype == BMS_CELL_CFG_CALIB_RESET){
+            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT ||
+            configtype == BMS_CELL_CFG_CELL_POST_RESISTANCE || configtype == BMS_CELL_CFG_CELL_INITIAL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_RESET){
 
         if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
             CommandAdcGetCurrentBaseline();
@@ -1553,7 +1553,9 @@ static void CommandUpdateConfig(void)
 
     // Cell calibration process.
     } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
-            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT || configtype == BMS_CELL_CFG_CALIB_RESET){
+            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT ||
+            configtype == BMS_CELL_CFG_CELL_POST_RESISTANCE || configtype == BMS_CELL_CFG_CELL_INITIAL_RESISTANCE ||
+            configtype == BMS_CELL_CFG_CALIB_RESET){
 
         if (!GetIntArg(&(cellId))){
             ESP_LOGW(PROCESS_COMMAND_TAG,"Missing cell Id in the parameter");
@@ -2170,7 +2172,6 @@ static void CommandSuspendResumeCellData(void)
     int param[1];
     char *reqControllerId;
     char *msg;
-    int out_string;
 
     if ( !GetArg(&reqControllerId)){
         ESP_LOGW(PROCESS_COMMAND_TAG, MISSING_CONTROLLER_ID);
@@ -2398,6 +2399,12 @@ static void CommandCalibrateResp(void)
         case BMS_CELL_CFG_CALIB_CELL_RESISTANCE:
             cellData->resistance_offSet = param[2];
             break;
+        case BMS_CELL_CFG_CELL_POST_RESISTANCE:
+            cellData->post_resistance = param[2];
+            break;
+        case BMS_CELL_CFG_CELL_INITIAL_RESISTANCE:
+            cellData->initial_resistance = param[2];
+            break;
         default:
             ESP_LOGE(PROCESS_COMMAND_TAG,"%s. configType: %d",INVALID_PARAMETER,param[1]);
             break;
@@ -2419,24 +2426,28 @@ static void CommandCalibrateResp(void)
  */
 static void CommandGetCalibrateDataResp(void)
 {
-    int cell_id;
-    int voltage_offset;
-    int resistance_offset;
-    int temperature_offset;
     cell_data_t *cell_data;
+    int param[7];
 
+    //cell_id, voltage_offset, resistance_offset, temperature_offset, post resistance, initial resistance, checksum error.
+    for (int x=0; x < 7; x++) {
+        if (!GetIntArg(&(param[x]))) {
+            ESP_LOGE(PROCESS_COMMAND_TAG, "CommandGetCalibrateDataResp, %s, param[%d]",MISSING_PARAMETER,x);
+            return;
+        }
+    }
 
-    if (!GetIntArg(&(cell_id)) || !GetIntArg(&(voltage_offset)) || !GetIntArg(&(resistance_offset)) || !GetIntArg(&(temperature_offset)))
-    {
-        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandGetCalibrateDataResp, %s",MISSING_PARAMETER);
+    if (checksum_receive(param, sizeof(param)/sizeof(param[0])) == CHECKSUM_ERROR){
         return;
     }
 
     ESP_LOGW(PROCESS_COMMAND_TAG, "CommandGetCalibrateDataResp");
-    cell_data = CtrlMngrGetCellData2(cell_id);
-    cell_data->voltage_offset = voltage_offset;
-    cell_data->resistance_offSet = resistance_offset;
-    cell_data->temperature_offSet = temperature_offset;
+    cell_data = CtrlMngrGetCellData2(param[0]);
+    cell_data->voltage_offset = param[1];
+    cell_data->resistance_offSet = param[2];
+    cell_data->temperature_offSet = param[3];
+    cell_data->post_resistance = param[4];
+    cell_data->initial_resistance = param[5];
 
 }
 
@@ -2458,7 +2469,6 @@ static void CommandResetOffset(void)
     int cellId;
     int configType;
     char *reqControllerId;
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
     uint16_t data_value[2];
 
     if ( !GetArg(&reqControllerId)){
