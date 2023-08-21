@@ -2286,6 +2286,8 @@ static void CommandCalibrateAdc(void)
     char xbuffer[CELLBUFFERTRANSMITSIZE];
     char *reqControllerId;
     uint16_t data_value[3];
+    cell_data_t *cell_data;
+
 
     if ( !GetArg(&reqControllerId)){
         ESP_LOGW(PROCESS_COMMAND_TAG, "%s",MISSING_CONTROLLER_ID);
@@ -2341,6 +2343,7 @@ static void CommandCalibrateAdc(void)
         g_http_command_result = convert_to_json_format(true, xbuffer);
 
     }else{
+
         for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
         {
             ESP_LOGI(PROCESS_COMMAND_TAG, "Calibrating cell id: %d",y);
@@ -2348,11 +2351,19 @@ static void CommandCalibrateAdc(void)
 
             data_value[0] = y;
             data_value[1] = configType;
+
+            if (configType == BMS_CELL_CFG_CELL_POST_RESISTANCE || configType == BMS_CELL_CFG_CELL_INITIAL_RESISTANCE){
+                cell_data = CtrlMngrGetCellData2(y);
+                value = cell_data->resistance;
+                ESP_LOGW(PROCESS_COMMAND_TAG, "Updating resistance at configType: %d, cell id: %d with resistance of: %d",configType, y, value);
+            }
+
             data_value[2] = value;
             uart_transmit_message("cal", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
             vTaskDelay(CAL_DELAY/portTICK_PERIOD_MS);
         }
         g_http_command_result = convert_to_json_format(true, "Calibrating all cell modules");
+
     }
 
     vTaskDelay(3000/portTICK_PERIOD_MS);

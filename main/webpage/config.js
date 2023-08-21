@@ -10,7 +10,7 @@ var isDataRetrieved = false;
  * Initialize functions here.
  */
 $(document).ready(function(){
-	
+	hideResistanceParamDefault();
 	if (sessionStorage.getItem("initDataSave")){
 		isDataRetrieved = sessionStorage.getItem("initDataSave"); 	
 	}	
@@ -122,7 +122,9 @@ function getCellData() {
 		const colTemperatureOffset = row.cells[13];
         const colShuntStatus = row.cells[16];
         const colCellLoop = row.cells[17];
-        const colFwVer = row.cells[19];
+        const colPostResistance = row.cells[18];
+		const colInitialResistance = row.cells[19];
+        const colFwVer = row.cells[21];
 
         // Check if the cell, resistance, temperature, shunt status, or cell loop has changed
         if (colCell.textContent !== item.cell) {
@@ -168,6 +170,15 @@ function getCellData() {
 			    colCellLoop.style.color = '#0272B7';
 		    }			
         }
+
+		if (colPostResistance.textContent !== item.post_resistance){
+			colPostResistance.textContent = item.post_resistance;
+		}
+		
+		if (colInitialResistance.textContent !== item.initial_resistance){
+			colInitialResistance.textContent = item.initial_resistance;
+		}
+		
 
 		if (colFwVer.textContent !== item.fw_ver) {
             colFwVer.textContent = item.fw_ver;          
@@ -329,6 +340,13 @@ function getCellData() {
 			colCellLoop.style.color = '#0272B7';
 		}
 		
+		const colPostResistance = newRow.insertCell();
+        colPostResistance.textContent = item.post_resistance;		
+		
+		const colInitialResistance = newRow.insertCell();
+        colInitialResistance.textContent = item.initial_resistance;		
+		
+		
 		const colReset = newRow.insertCell();
 		var button = document.createElement('button');
 		button.setAttribute('type', 'button');
@@ -402,16 +420,17 @@ function calibrateOffset(config, id, value)
 {
 	if (value == ""){
 		alert("Target value should not be empty!");
-	}
-	console.log('Calibration offset of config '+config+' with cell id: '+id+' value: '+value);	
-	
-	$.ajax({
-	url: '/api?command=cal&param1='+controllerId+'&param2='+id+'&param3='+config+'&param4='+value,
-	dataType: 'json',
-	method: 'POST',
-	cache: false,		
-	data: {'timestamp': Date.now()}
-	});	
+	}else{
+		console.log('Calibration offset of config '+config+' with cell id: '+id+' value: '+value);	
+		
+		$.ajax({
+		url: '/api?command=cal&param1='+controllerId+'&param2='+id+'&param3='+config+'&param4='+value,
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+		});
+	}	
 	
 }
 
@@ -441,6 +460,74 @@ function getCellsFwVersion()
 	
 	//setTimeout(function() {
 		//window.location.reload()},(totalCells+1)*1000);	
+}
+
+/**
+ * Shows / Hide the static ip, subnet mask and gateway
+ */
+function showManualSetup(checked)
+{
+		if (checked === true){
+			$("#cell_id").fadeIn();
+			$("#resistanceValue_id").fadeIn();
+			//$("#gateway_id").fadeIn();
+		} else {
+			$("#cell_id").fadeOut();
+			$("#resistanceValue_id").fadeOut();
+			//$("#gateway_id").fadeOut();
+		}
+}
+
+function hideResistanceParamDefault()
+{
+	$("#cell_id").fadeOut();
+	$("#resistanceValue_id").fadeOut();	
+}
+
+function updateResistance()
+{
+	var checkbox = document.getElementById("ResistanceCheckbox_id");
+	var cellId = document.getElementById("cell_id").value;
+	var configType = document.getElementById("resistanceType_id").value;
+	var resistnaceValue = document.getElementById("resistanceValue_id").value;
+	var configTypeString;
+	console.log("cellId: "+cellId+" configType: "+configType+" resistnaceValue: "+resistnaceValue);
+	if (configType == 42){
+		configTypeString = 'post';
+	}else if (configType == 43){
+		configTypeString = 'initial';
+	}
+		
+	
+	if (checkbox.checked){	    	
+
+		if(!confirm('This will update '+configTypeString+' resistance of cell id: '+cellId+'.\n Proceed?')){
+				e.preventDefault();
+		}
+		
+		$.ajax({
+			url: '/api?command=cal&param1='+controllerId+'&param2='+cellId+'&param3='+configType+'&param4='+resistnaceValue,
+			dataType: 'json',
+			method: 'POST',
+			cache: false,		
+			data: {'timestamp': Date.now()}
+		});
+	}else{		
+		
+		if(!confirm('This will update '+configTypeString+' resistance of ALL cell modules.\n Proceed?')){
+			e.preventDefault();
+		}
+		
+		$.ajax({
+			url: '/api?command=cal&param1='+controllerId+'&param2='+0+'&param3='+configType+'&param4='+0,
+			dataType: 'json',
+			method: 'POST',
+			cache: false,		
+			data: {'timestamp': Date.now()}
+		});
+	}	
+	
+	
 }
 
 

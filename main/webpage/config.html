@@ -35,7 +35,7 @@
 	
 	<div id="updateCellCalibData">
 
-      <h2>Cell Calibration</h2>
+      <h2>Cell Data Info</h2>
 
       <table id="myTable">
         <thead>
@@ -57,9 +57,12 @@
             <th>T-calibrate</th>            
             <th>T clear</th>
             <th>Shunt Status</th>
-            <th>Alarm Status</th>
-            <th>Reset</th>
-            <th>FW version</th>                                  
+            <th>Alarm Status</th>            
+            <th>Post R</th>
+			<th>Initial R</th>            
+			<th>Reset</th>
+            <th>FW version</th> 
+			                                             
           </tr>
         </thead>
         <tbody id="tableBodyCalib"></tbody>
@@ -72,6 +75,25 @@
    </div>							
    	
     <br>
+    
+    <div id="updateResistance">
+		<h2>Update Resistance</h2>		
+		<section>
+			<label><input id="ResistanceCheckbox_id" type="checkbox" onclick= "showManualSetup(this.checked)" value= "ResistanceManual">Resistance Manual Set-up</label>		
+		</section>
+		<section>
+		<label for="resistanceType">Resistance type:</label>
+		<select name="resistanceType" id="resistanceType_id">			
+			<option value="42">POST</option>			
+		    <option value="43">INITIAL</option>		    
+		</select>					
+			<input id="cell_id" type="text" maxlength="64" placeholder="CELL ID" value="">
+			<input id="resistanceValue_id" type="text" maxlength="64" placeholder="RESISTANCE VALUE" value="">					
+		</section>
+		<div class="buttons">			
+			<input id="resistance_button_id" type="button" value="Update" onclick="updateResistance()" />
+		</div>				
+	</div>
 	
 	</body>
 </html>
