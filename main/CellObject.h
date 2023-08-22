@@ -47,6 +47,10 @@ typedef struct{
         int16_t temperature_offSet;
         int16_t resistance_offSet;
 
+        // Resistance info
+        uint16_t post_resistance;
+        uint16_t initial_resistance;
+
         //firmware version for individual cell modules.
         char fwVer[16];
 
@@ -67,7 +71,10 @@ typedef enum
     BMS_CELL_CFG_CALIB_CELL_TEMP,
     BMS_CELL_CFG_CALIB_CELL_RESISTANCE,
     BMS_CELL_CFG_CALIB_CELL_CURRENT,
+    BMS_CELL_CFG_CELL_POST_RESISTANCE,
+    BMS_CELL_CFG_CELL_INITIAL_RESISTANCE,
     BMS_CELL_CFG_CALIB_RESET  = 0x32,
+
 
     BMS_CONTROL_CFG_POWERSUPPLY = 0x50,
     BMS_CONTROL_CFG_SENSORTYPE,

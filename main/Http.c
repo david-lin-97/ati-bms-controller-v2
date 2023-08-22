@@ -1209,6 +1209,9 @@ static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
         cJSON_AddItemToObject(cell, "shunt_status", cJSON_CreateString(cell_data->cell_shunt_status ? ACTIVE : INACTIVE));
         cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(cell_data->cell_alarm_status ? ACTIVE : INACTIVE));
         cJSON_AddItemToObject(cell, "fw_ver", cJSON_CreateString(cell_data->fwVer));
+        cJSON_AddItemToObject(cell, "post_resistance", cJSON_CreateNumber(cell_data->post_resistance));
+        cJSON_AddItemToObject(cell, "initial_resistance", cJSON_CreateNumber(cell_data->initial_resistance));
+
     }
 
     out = cJSON_PrintUnformatted(root);
@@ -1465,7 +1468,7 @@ static httpd_handle_t start_webserver(void)
         };
         httpd_register_uri_handler(http_server_handle, &current_reading);
 
-        // register currentReadings
+        // register calibrate current sensor
         httpd_uri_t calibrate_current_sensor = {
                 .uri = "/calibrateCurrentSensor",
                 .method = HTTP_GET,
@@ -1474,7 +1477,7 @@ static httpd_handle_t start_webserver(void)
         };
         httpd_register_uri_handler(http_server_handle, &calibrate_current_sensor);
 
-        // register currentReadings
+        // register update cell data.
         httpd_uri_t update_cell_data = {
                .uri = "/updateCellData",
                .method = HTTP_GET,
