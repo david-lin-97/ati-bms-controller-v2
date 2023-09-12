@@ -60,6 +60,7 @@ static void adc_task(void *arg)
         adc_measure_current_low();
         adc_measure_current_high();
         status_led_update();
+        alarm_led_update();
         vTaskDelay(20/portTICK_PERIOD_MS);
     }
 }
