@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include "CellDataProcess.h"
+#include "LedStatusUpdate.h"
 
 #define CELL_DATA_WAITING_TIMEOUT                2000000   // microseconds
 
@@ -19,6 +20,7 @@ static QueueHandle_t m_celldata_app_queue_handle;
 static TaskHandle_t m_celldata_task_handler = NULL;
 static const char *CELLDATA_TAG = "GET_CELLDATA_PROCESS";
 static esp_timer_handle_t m_celldata_timer_hanlder=NULL;
+extern uint8_t g_alarm_led;
 
 /**
  * ESP32 timer configuration passed to esp_timer_create.
@@ -89,15 +91,16 @@ static void cell_data_analysis(){
 //        }
 
         // To clear out the ERR_CELL_LOOP and RED LED
-        if ( cellAlarmCtr == 0 && ( IS_ERR_CELL_LOOP_ENABLE() || !IS_LED_ALARM_OFF()) ){
+        if ( cellAlarmCtr == 0 && IS_ERR_CELL_LOOP_ENABLE() ){
             ERR_CELL_LOOP_DISABLE();
-            LED_ALARM_OFF();
+            g_alarm_led ^= ALARM_LED_ON;
+
         }
         //Note: Enabling the error cell loop will be done instantly when control module receives an alarm
         // status in the process command rpd.
 
-        if ( cellAlarmCtr > 0 && IS_LED_ALARM_OFF()){
-            LED_ALARM_ON();
+        if ( cellAlarmCtr > 0 ){
+            g_alarm_led |= ALARM_LED_ON;
         }
 }
 /*

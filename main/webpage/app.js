@@ -416,6 +416,19 @@ function startPairing()
 	});	
 }
 
+
+function identifyController()
+{
+	
+	$.ajax({
+		url: '/api?command=idt&param1='+controllerId+'&param2=0&param3=100',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});	
+}
+
 /**
  * Posts the restart udpate status.
  */

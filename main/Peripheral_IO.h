@@ -51,8 +51,12 @@
 
 #define LED_ALARM_ON()                           ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_RED, LOW))
 #define LED_ALARM_OFF()                          ESP_ERROR_CHECK(gpio_set_level(GPIO_ESP_RED, HIGH))
-#define LED_ALARM_TOGGLE()                       do { (gpio_set_level(GPIO_ESP_RED, HIGH)); (vTaskDelay(2000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_RED, LOW)); } while (0)
 #define IS_LED_ALARM_OFF()                       gpio_get_level(GPIO_ESP_RED) // RETURNS HIGH if DISABLE
+#define TURN_ALARM_LED_ON()                      do { if (IS_LED_ALARM_OFF()) {LED_ALARM_ON();} } while (0)
+#define TURN_ALARM_LED_OFF()                     do { if (!IS_LED_ALARM_OFF()) {LED_ALARM_OFF();} } while (0)
+
+//#define LED_ALARM_TOGGLE()                       do { (gpio_set_level(GPIO_ESP_RED, HIGH)); (vTaskDelay(2000/portTICK_PERIOD_MS)); (gpio_set_level(GPIO_ESP_RED, LOW)); } while (0)
+#define LED_ALARM_TOGGLE()                      do { if (IS_LED_ALARM_OFF()) {LED_ALARM_ON();}else{LED_ALARM_OFF();} } while (0)
 
 #define RS232_ENABLE()                           gpio_set_level(GPIO_nEN_RS232, LOW)
 #define RS232_DISABLE()                          gpio_set_level(GPIO_nEN_RS232, HIGH)

@@ -53,8 +53,8 @@ bool g_HwConfigChangeFromPrevious;
 esp_timer_handle_t s_external_device_command_time_out_hanlder=NULL;
 
 extern uint8_t g_celldata_id_Cntr;
-extern uint16_t g_status_led_idt_cntr;
-extern uint8_t g_status_led;
+extern uint16_t g_alarm_led_idt_cntr;
+extern uint8_t g_alarm_led;
 char *g_http_command_result;
 char *g_radio_firmware;
 
@@ -1091,8 +1091,8 @@ static void CommandIdentifyFlash(void)
         }
 
     } else {
-        g_status_led_idt_cntr = param[1];
-        g_status_led |= STATUS_LED_IDT;
+        g_alarm_led_idt_cntr = param[1];
+        g_alarm_led |= ALARM_LED_IDT;
         g_http_command_result = convert_to_json_format(true,msg);
     }
 }
@@ -1292,10 +1292,10 @@ static void CommandUpdResponse(void){
         SendCellToSleep(cellData->cellid, cellData->cell_sleep_request);
     }
 
-    if ( cellData->cell_alarm_status == true && (!IS_ERR_CELL_LOOP_ENABLE() || IS_LED_ALARM_OFF()) )
+    if ( cellData->cell_alarm_status == true && (!IS_ERR_CELL_LOOP_ENABLE()) )
     {
         ERR_CELL_LOOP_ENABLE();
-        LED_ALARM_ON();
+//        LED_ALARM_ON();
     }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Processing cell data: rpd %d %d %d %d %d %d %d %d %d",
