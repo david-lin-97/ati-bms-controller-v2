@@ -335,6 +335,31 @@ static char* convert_to_json_format(bool status, char *msg) {
 }
 
 /*
+ * Function     : convertToJsonFormat
+ * Description  : Convert response to a json format for web service.
+ *                Returns the updated json format.
+ * Parameters   : Status, msg
+ * Returns      : Updated json format to be used for web service
+ */
+static char* convert_to_json_format_config_type(bool status, int config_type) {
+
+    cJSON *root;
+
+    root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, "status", cJSON_CreateString((status) ? OK : ERR));
+    cJSON_AddItemToObject(root, "controller_id", cJSON_CreateString(CtrlMngrGetDeviceSrn()));
+    cJSON_AddItemToObject(root, "msg", cJSON_CreateNumber(config_type));
+
+    if (s_command_result_buffer != NULL){
+      cJSON_free(s_command_result_buffer);
+    }
+    s_command_result_buffer = cJSON_PrintUnformatted(root);
+
+    cJSON_Delete(root);
+    return s_command_result_buffer;
+}
+
+/*
  * Function     : checkControllerId
  * Description  : Checks the request control id from the actual control id.
  * Parameters   : requested control id.
@@ -1543,7 +1568,7 @@ static void CommandUpdateConfig(void)
         UartTransmitMessage((uint8_t *)bpubuff, outString,  UART_NUM_EXTERNAL_DEVICE);
 
     }else if (requestingProcess() == PROCESSTYPE_HTTPD){
-        g_http_command_result = convert_to_json_format(true,"configtype");
+        g_http_command_result = convert_to_json_format_config_type(true,configtype);
     }
 
     if (configtype == BMS_CONFIG_END){ // Bpu to send the BMS_CONFIG_END to notify controller module to start configuring the cell modules.
