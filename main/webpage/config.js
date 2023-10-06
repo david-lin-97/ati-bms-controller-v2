@@ -27,7 +27,7 @@ $(document).ready(function(){
 	}); 
 	$("#disconnect_wifi").on("click", function(){
 		disconnectWifi();
-	}); 	
+	}); 
 });   
 
 /**
@@ -37,8 +37,31 @@ function getHardwareSettingsInfo()
 {
 	$.getJSON('/hardwareSettingsInfo', function(data)
 	{
-		totalCells = data["tc"];		
-		controllerId = data["ci"];	
+		$("#total_cells_id_label").html("Total cells: ");
+		$("#total_cells_id").text(data["tc"]);
+		totalCells = data["tc"];
+		
+		$("#controller_id_label").html("Controller Id: ");
+		$("#controller_id").text(data["ci"]);
+		controllerId = data["ci"];
+			
+		$("#external_serial_type_label").html("External Serial comm type: ");
+		$("#external_serial_type_id").text(data["est"]);
+		
+		$("#power_supply_type_label").html("Power supply type: ");
+		$("#power_supply_type_id").text(data["pst"]);
+		
+		$("#current_sensory_type_label").html("Current sensor type: ");
+		$("#current_sensory_type_id").text(data["cst"]+"-AMP");		
+
+		$("#current_sensor_multiplier_label").html("Current sensor multiplier: ");
+		$("#current_sensor_multiplier_id").text(data["csm"]);
+		
+		$("#down_port_label").html("Down port status: ");
+		$("#down_port_id").text(data["dps"]);
+		
+		$("#auto_terminator_label").html("Auto Terminator status: ");
+		$("#auto_terminator_id").text(data["ats"]);		
 	});		
 	
 	if (isDataRetrieved === false){
@@ -50,6 +73,106 @@ function getHardwareSettingsInfo()
 			
 		sessionStorage.setItem("initDataSave",true);
 	}		
+}
+
+/**
+ * Retrieves the selected data options and restarts the controller module
+ */
+function restartController()
+{
+	
+	if(!confirm('Restarting controller module?')){
+		e.preventDefault();
+	}	
+	var serialTypeOption = document.getElementById("serialType_id").value;	
+	var powerTypeOption  = document.getElementById("powerType_id").value;
+	var currentSensorTypeOption  = document.getElementById("current_sensor_type_id").value;
+	var currentSensorMultiplierOption  = document.getElementById("current_sensor_multiplier_select_id").value;
+	
+	$.ajax({
+		url: '/restartController',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,
+		headers: {'serial-type-option': serialTypeOption, 'power-type-option': powerTypeOption, 'current-sensor-type-option' : currentSensorTypeOption, 'current-sensor-multiplier-option': currentSensorMultiplierOption},
+		data: {'timestamp': Date.now()}
+	});
+	
+	setTimeout(getRestartUpdateStatus, 2000);		
+	
+}
+
+function startPairing()
+{
+	if(!confirm('This will start radio and cell pairing.\n Proceed?')){
+		e.preventDefault();
+	}		
+	$.ajax({
+		url: '/api?command=pst&param1='+controllerId+'&param2=0',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});	
+}
+
+
+function identifyController()
+{
+	
+	$.ajax({
+		url: '/api?command=idt&param1='+controllerId+'&param2=0&param3=100',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		data: {'timestamp': Date.now()}
+	});	
+}
+
+/**
+ * Posts the restart udpate status.
+ */
+function getRestartUpdateStatus() 
+{
+    var xhr = new XMLHttpRequest();
+    var requestURL = "/restartUpdateStatus";
+    xhr.open('POST', requestURL, false);
+    xhr.send('restart_update_status');
+
+    if (xhr.readyState == 4 && xhr.status == 200) 
+	{		
+        var response = JSON.parse(xhr.responseText);							 
+		
+        if (response.restart_update_status == 1) 
+		{
+    		// Set the countdown timer time
+            restart_seconds = 5;
+            // Start the countdown timer
+            restartTimer();
+        } 
+        else if (response.restart_update_status == -1)
+		{
+            document.getElementById("restart_update_status").innerHTML = "!!! Failed to restart !!!";
+        }
+    }
+}
+
+/**
+ * Displays the reboot countdown.
+ */
+function restartTimer() 
+{	
+    document.getElementById("restart_update_status").innerHTML = "This page will close shortly, Rebooting in: " + restart_seconds;
+
+    if (--restart_seconds == 0) 
+	{
+        clearTimeout(restartTimerVar);
+        window.location.reload();
+    } 
+	else 
+	{
+        restartTimerVar = setTimeout(restartTimer, 1000);
+    }
 }
 
 /**
