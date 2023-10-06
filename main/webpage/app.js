@@ -10,17 +10,10 @@ var totalCells = null;
  * Initialize functions here.
  */
 $(document).ready(function(){
-	getUpdateStatus();	
-	hideStaticIpLabelDefault();
+	getUpdateStatus();		
 	getConnectInfo();
 	getHardwareSettingsInfo();		
 	startCellDataReadingInterval();	
-	$("#connect_wifi").on("click", function(){
-		checkCredentials();
-	}); 
-	$("#disconnect_wifi").on("click", function(){
-		disconnectWifi();
-	}); 
 	getSystemFault();	
 });   
 
@@ -39,165 +32,6 @@ function getUpdateStatus()
         var response = JSON.parse(xhr.responseText);						
 	 	document.getElementById("latest_firmware").innerHTML = response.firware_ver + " Build date:" + response.compile_date
     }
-}
-
-
-/**
- * Clears the connection status interval.
- */
-function stopWifiConnectStatusInterval()
-{
-	if (wifiConnectInterval != null)
-	{
-		clearInterval(wifiConnectInterval);
-		wifiConnectInterval = null;
-	}
-}
-
-/**
- * Gets the WiFi connection status.
- */
-function getWifiConnectStatus()
-{
-	var xhr = new XMLHttpRequest();
-	var requestURL = "/wifiConnectStatus";
-	xhr.open('POST', requestURL, false);
-	xhr.send('wifi_connect_status');
-	
-	if (xhr.readyState == 4 && xhr.status == 200)
-	{
-		var response = JSON.parse(xhr.responseText);
-		
-		document.getElementById("wifi_connect_status").innerHTML = "Connecting...";
-		
-		if (response.wifi_connect_status == 2)
-		{
-			document.getElementById("wifi_connect_status").innerHTML = "<h4 class='rd'>Failed to Connect. Please check your AP credentials and compatibility</h4>";
-			stopWifiConnectStatusInterval();
-		}
-		else if (response.wifi_connect_status == 3)
-		{
-			document.getElementById("wifi_connect_status").innerHTML = "<h4 class='gr'>Connection Success!</h4>";
-			stopWifiConnectStatusInterval();
-			getConnectInfo();			
-		}
-	}
-}
-
-/**
- * Starts the interval for checking the connection status.
- */
-function startWifiConnectStatusInterval()
-{
-	wifiConnectInterval = setInterval(getWifiConnectStatus, 2800);
-}
-
-/**
- * Connect WiFi function called using the SSID and password entered into the text fields.
- */
-function connectWifi()
-{
-	// Get the SSID and password
-	selectedSSID = $("#connect_ssid").val();
-	pwd = $("#connect_pass").val();
-	isStaticEnabled = $("#Static_Enabled_id").val();	
-	staticip = $("#static_id").val();
-	netmask = $("#netmask_id").val();
-	gateway = $("#gateway_id").val();
-	
-	$.ajax({
-		url: '/wifiConnect',
-		dataType: 'json',
-		method: 'POST',
-		cache: false,
-		headers: {'my-connect-ssid': selectedSSID, 'my-connect-pwd': pwd, 'my-connect-static_ip':staticip, 'my-connect-netmask':netmask, 'my-connect-gateway':gateway },
-		data: {'timestamp': Date.now()}
-	});
-	
-	startWifiConnectStatusInterval();
-}
-
-/**
- * Checks credentials on connect_wifi button click.
- */
-function checkCredentials()
-{
-	errorList = "";
-	credsOk = true;
-	
-	selectedSSID = $("#connect_ssid").val();
-	pwd = $("#connect_pass").val();
-	
-	if (selectedSSID == "")
-	{
-		errorList += "<h4 class='rd'>SSID cannot be empty!</h4>";
-		credsOk = false;
-	}
-	if (pwd == "")
-	{
-		errorList += "<h4 class='rd'>Password cannot be empty!</h4>";
-		credsOk = false;
-	}
-	
-	if (credsOk == false)
-	{
-		$("#wifi_connect_credentials_errors").html(errorList);
-	}
-	else
-	{
-		$("#wifi_connect_credentials_errors").html("");
-		connectWifi();    
-	}
-}
-
-/**
- * Shows the WiFi password if the box is checked.
- */
-function showPassword()
-{
-	var x = document.getElementById("connect_pass");
-	if (x.type === "password")
-	{
-		x.type = "text";
-	}
-	else
-	{
-		x.type = "password";
-	}
-}
-
-/**
- * Shows / Hide the static ip, subnet mask and gateway
- */
-function showStaticIpLabel(checked)
-{
-		if (checked === true){
-			$("#static_id").fadeIn();
-			$("#netmask_id").fadeIn();
-			$("#gateway_id").fadeIn();
-		} else {
-			$("#static_id").fadeOut();
-			$("#netmask_id").fadeOut();
-			$("#gateway_id").fadeOut();
-		}
-}
-/**
- * Hide the static ip, subnet mask and gateway by default
- */
-function hideStaticIpLabelDefault()
-{
-	$("#static_id").fadeOut();
-	$("#netmask_id").fadeOut();
-	$("#gateway_id").fadeOut();		
-}
-
-/**
- * Static ip address checkbox.
- */
-function staticIpAddressEnable()
-{
-	var y = document.querySelector('dhcp_enable_checkbox_id') !== null;
-	console.log(y);		
 }
 
 /**
@@ -226,26 +60,6 @@ function getConnectInfo()
 	});
 	
 	
-}
-
-/**
- * Disconnects Wifi once the disconnect button is pressed and reloads the web page.
- */
-function disconnectWifi()
-{
-	if(!confirm('Disconnecting wifi?')){
-		e.preventDefault();
-	}
-		
-	$.ajax({
-		url: '/wifiDisconnect',
-		dataType: 'json',
-		method: 'DELETE',
-		cache: false,
-		data: { 'timestamp': Date.now() }
-	});
-	// Update the web page
-	setTimeout("location.reload(true);", 2000);
 }
 
 
