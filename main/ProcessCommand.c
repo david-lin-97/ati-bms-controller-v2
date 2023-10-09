@@ -1317,11 +1317,12 @@ static void CommandUpdResponse(void){
         SendCellToSleep(cellData->cellid, cellData->cell_sleep_request);
     }
 
-    if ( cellData->cell_alarm_status == true && (!IS_ERR_CELL_LOOP_ENABLE()) )
-    {
-        ERR_CELL_LOOP_ENABLE();
-//        LED_ALARM_ON();
-    }
+//    if ( cellData->cell_alarm_status == true && (!IS_ERR_CELL_LOOP_ENABLE()) )
+//    if ( cellData->cell_alarm_status == true )
+//    {
+//        ERR_CELL_LOOP_ENABLE();
+////        LED_ALARM_ON();
+//    }
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Processing cell data: rpd %d %d %d %d %d %d %d %d %d",
         cellData->cellid,

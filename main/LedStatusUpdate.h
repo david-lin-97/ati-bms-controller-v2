@@ -15,6 +15,10 @@
 #define ALARM_LED_ON                     0x01
 #define ALARM_LED_IDT                    0x02
 #define ALARM_LED_IDT_ON                 0x03
+#define ALARM_LED_CHECKSUMERROR          0x04
+#define ALARM_LED_CHECKSUMERROR_ON       0x05
+#define ALARM_LED_CHECKSUMERROR_IDT      0x06
+#define ALARM_LED_CHECKSUMERROR_IDT_ON   0x07
 
 
 void status_led_update();

@@ -26,7 +26,9 @@
 #include "tasksCommon.h"
 #include "Adc.h"
 #include "CommonStrings.h"
+#include "UartPeripherals.h"
 #include <Math.h>
+
 
 
 /* A simple example that demonstrates how to create GET and POST
@@ -1249,7 +1251,7 @@ static esp_err_t http_server_get_system_fault_handler(httpd_req_t *req)
     info = control_system_alarm();
 
     root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "check_sum_satus", cJSON_CreateString(info->cell_checksum_monitor.is_check_sum_error_over_limit ? ACTIVE : INACTIVE));
+    cJSON_AddItemToObject(root, "check_sum_satus", cJSON_CreateString((info->cell_checksum_monitor.counter > CHECKSUM_ERROR_COUNTER_LIMIT) ? ACTIVE : INACTIVE));
     cJSON_AddItemToObject(root, "check_sum_counter", cJSON_CreateNumber(info->cell_checksum_monitor.counter));
 
     out = cJSON_PrintUnformatted(root);

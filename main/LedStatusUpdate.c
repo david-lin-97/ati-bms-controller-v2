@@ -12,6 +12,7 @@
 
 #define STATUS_LED_FLASHING_WIFI_FREQ          50
 #define ALARM_LED_FLASHING_IDT_FREQ            5
+#define ALARM_LED_FLASHING_CHECKSUMERROR_FREQ  50
 
 
 uint8_t g_status_led = 0;
@@ -56,15 +57,24 @@ void alarm_led_update() {
 
     switch(g_alarm_led) {
 
+
         case ALARM_LED_OFF:
             TURN_ALARM_LED_OFF();
             break;
         case ALARM_LED_ON:
+        case ALARM_LED_CHECKSUMERROR_ON:
             TURN_ALARM_LED_ON();
             break;
         case ALARM_LED_IDT:
         case ALARM_LED_IDT_ON:
+        case ALARM_LED_CHECKSUMERROR_IDT:
+        case ALARM_LED_CHECKSUMERROR_IDT_ON:
             if ((s_alarm_led_flashing_cntr % ALARM_LED_FLASHING_IDT_FREQ) == 0){
+                LED_ALARM_TOGGLE();
+            }
+            break;
+        case ALARM_LED_CHECKSUMERROR:
+            if ((s_alarm_led_flashing_cntr % ALARM_LED_FLASHING_CHECKSUMERROR_FREQ) == 0){
                 LED_ALARM_TOGGLE();
             }
             break;
