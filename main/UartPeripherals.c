@@ -17,6 +17,7 @@
 
 #include "ProcessCommand.h"
 #include "ControlManager.h"
+#include "LedStatusUpdate.h"
 
 #define CELL_TXD_PIN       (GPIO_NUM_43)
 #define CELL_RXD_PIN       (GPIO_NUM_44)
@@ -44,14 +45,13 @@
 #define RS485_PACKET_READ_TICS        (100 / portTICK_RATE_MS)
 #define RS232_PACKET_READ_TICS        (200 / portTICK_PERIOD_MS)
 
-#define CHECKSUM_ERROR_COUNTER_LIMIT  100
-
 static const int RX_BUF_SIZE = 1024;
 static const int TX_BUF_SIZE_BPU = 1024;
 static QueueHandle_t m_UartExternalQueue;
 static QueueHandle_t m_UartCellQueue;
 static QueueHandle_t m_UartRadioQueue;
 static const char *UART_TAG = "UART_TAG";
+extern uint8_t g_alarm_led;
 
 
 
@@ -91,12 +91,11 @@ uint16_t checksum_receive(int *data, uint8_t size)
     if (checksum_value == *data){
         return CHECKSUM_OK;
     }else{
-        ESP_LOGE(UART_TAG,"Checksum error. check_sum_value : %d and receieved checksum: %d. Checksum counter: %d", checksum_value, *data, info->cell_checksum_monitor.counter);
         info->cell_checksum_monitor.counter++;
+        ESP_LOGE(UART_TAG,"Checksum error. check_sum_value : %d and receieved checksum: %d. Checksum counter: %d", checksum_value, *data, info->cell_checksum_monitor.counter);
         if (info->cell_checksum_monitor.counter > CHECKSUM_ERROR_COUNTER_LIMIT){
-            info->cell_checksum_monitor.is_check_sum_error_over_limit = true;
             ESP_LOGE(UART_TAG,"checksum error counter exceeding the limit.");
-            LED_ALARM_ON();
+            g_alarm_led |= ALARM_LED_CHECKSUMERROR;
         }
         return CHECKSUM_ERROR;
     }

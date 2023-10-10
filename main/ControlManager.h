@@ -88,7 +88,6 @@ typedef struct{
 
 typedef struct{
         uint16_t counter;
-        bool is_check_sum_error_over_limit;
 }checksum_error_t;
 
 typedef struct{

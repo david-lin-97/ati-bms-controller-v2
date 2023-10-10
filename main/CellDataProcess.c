@@ -50,8 +50,8 @@ static void resetCellId(uint8_t cellId){
  */
 static void cell_data_analysis(){
 
-        int cellFailCntr=0;
-        int cellAlarmCtr=0;
+        uint16_t cell_fail_ctr=0;
+        uint16_t cell_alarm_ctr=0;
         cell_data_t *cell_data;
 
 
@@ -60,11 +60,11 @@ static void cell_data_analysis(){
             cell_data = CtrlMngrGetCellData2(x);
             // Check if cell is still in sleeping mode by counting the failure response from the upd command.
             if ( cell_data->cell_active_failure_cntr > 0 ){
-                cellFailCntr++;
+                cell_fail_ctr++;
             }
 
             if ( cell_data->cell_alarm_status == true ){
-                cellAlarmCtr++;
+                cell_alarm_ctr++;
             }
 
             // Cell not responding for the upd commands. try to reset the cell id.
@@ -90,17 +90,15 @@ static void cell_data_analysis(){
 //            }
 //        }
 
-        // To clear out the ERR_CELL_LOOP and RED LED
-        if ( cellAlarmCtr == 0 && IS_ERR_CELL_LOOP_ENABLE() ){
-            ERR_CELL_LOOP_DISABLE();
-            g_alarm_led ^= ALARM_LED_ON;
-
-        }
-        //Note: Enabling the error cell loop will be done instantly when control module receives an alarm
-        // status in the process command rpd.
-
-        if ( cellAlarmCtr > 0 ){
+        if ( cell_alarm_ctr > 0 && !IS_ERR_CELL_LOOP_ENABLE() ){
             g_alarm_led |= ALARM_LED_ON;
+            ERR_CELL_LOOP_ENABLE();
+        }
+
+        // To clear out the ERR_CELL_LOOP and RED LED
+        if ( cell_alarm_ctr == 0 && IS_ERR_CELL_LOOP_ENABLE() ){
+            g_alarm_led ^= ALARM_LED_ON;
+            ERR_CELL_LOOP_DISABLE();
         }
 }
 /*
