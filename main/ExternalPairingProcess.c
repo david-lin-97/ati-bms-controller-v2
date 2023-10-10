@@ -56,7 +56,7 @@ static void external_paring_req(){
    cJSON_AddItemToObject(root, "msg", cJSON_CreateString(PAIR_REQUEST));
    cJSON_AddItemToObject(root, "controller_id", cJSON_CreateString(controlId));
    cJSON_AddItemToObject(root, "number_of_cells", cJSON_CreateNumber(CtrlMngrGetNumberCellsPaired()));
-   cJSON_AddItemToObject(root, "HW", cJSON_CreateString("3"));
+   cJSON_AddItemToObject(root, "HW", cJSON_CreateString("4"));
    cJSON_AddItemToObject(root, "FW", cJSON_CreateString(info->controller_fw_version));
 
    out = cJSON_PrintUnformatted(root);

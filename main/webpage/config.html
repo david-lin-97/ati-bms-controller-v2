@@ -14,6 +14,123 @@
 		<h1>Socius Technology</h1>
 	</header>
 	
+	<div id="OTA">
+	<h2>Firmware Update</h2>
+		<label id="latest_firmware_label">Latest Firmware version: </label>
+		<div id="latest_firmware"></div> 
+		<input type="file" id="selected_file" accept=".bin" style="display: none;" onchange="getFileInfo()" />
+		<div class="buttons">
+			<input type="button" value="Select File" onclick="document.getElementById('selected_file').click();" />
+			<input type="button" value="Update Firmware" onclick="updateFirmware()" />
+		</div>
+		<h4 id="file_info"></h4>	
+		<h4 id="ota_update_status"></h4>
+	</div>	
+	<hr>
+	
+	<div id="WiFiConnect">
+		<h2>WiFi Connect</h2>
+		<section>
+			<input id="connect_ssid" type="text" maxlength="32" placeholder="SSID" value="">
+			<input id="connect_pass" type="password" maxlength="64" placeholder="Password" value="">
+			<input type="checkbox" onclick="showPassword()">Show Password
+		</section>
+		<h2>Static IP address settings</h2>
+		<section>
+			<label><input id="Static_Enabled_id" type="checkbox" onclick= "showStaticIpLabel(this.checked)" value= "StaticEnabled">Enable static IP</label>		
+		</section>
+		<section>
+			<input id="static_id" type="text" maxlength="64" placeholder="STATIC IP" value="">
+			<input id="netmask_id" type="text" maxlength="64" placeholder="SUBNETMASK" value="">
+			<input id="gateway_id" type="text" maxlength="64" placeholder="DEFAULT GATEWAY" value="">					
+		</section>
+		<div class="buttons">
+			<input id="connect_wifi" type="button" value="Connect" />
+		</div>
+		<div id="wifi_connect_credentials_errors"></div>
+		<h4 id="wifi_connect_status"></h4>
+			
+	</div>	
+			
+	<div id="ConnectInfo">
+		<section>
+			<div id="connected_ap_label"></div> <div id="connected_ap"></div>			
+		</section>
+		<div id="ip_address_label"></div> <div id="wifi_connect_ip"></div>
+		<div id="netmask_label"></div> <div id="wifi_connect_netmask"></div>
+		<div id="gateway_label"></div> <div id="wifi_connect_gw"></div>
+		<section>
+			<div id="rssi_label"></div> <div id="rssi"></div>			
+		</section>				
+		<div class="buttons">
+			<input id="disconnect_wifi" type="button" value="Disconnect" />
+		</div>							
+	</div>		
+	<hr>	
+	
+	<div id="ControllerHardwareSettings">
+		<h2>Controller Hardware Settings</h2>		
+		
+		<section><div id="total_cells_id_label"></div> <div id="total_cells_id"></div></section>
+		<section><div id="controller_id_label"></div> <div id="controller_id"></div></section>				
+		<section><div id="external_serial_type_label"></div> <div id="external_serial_type_id"></div></section>				
+		<section><div id="power_supply_type_label"></div> <div id="power_supply_type_id"></div></section>		
+		<section><div id="current_sensory_type_label"></div> <div id="current_sensory_type_id"></div></section>
+		<section><div id="current_sensor_multiplier_label"></div> <div id="current_sensor_multiplier_id"></div></section>
+		<section><div id="down_port_label"></div> <div id="down_port_id"></div></section>
+		<section><div id="auto_terminator_label"></div> <div id="auto_terminator_id"></div></section>
+		<br><br>
+		
+		<label for="serialType">Serial Type:</label>
+		<select name="serialType" id="serialType_id">			
+			<option value="default">Select option</option>
+			<option value="RS-232">RS-232</option>
+		    <option value="RS-485">RS-485</option>		    
+		</select>
+		
+		<label for="powerType">Power Supply Type:</label>
+		<select name="powerType" id="powerType_id">
+			<option value="default">Select option</option>
+			<option value="External">External</option>
+		    <option value="Bpu">BPU</option>
+		    <option value="Battery">Battery</option>		    
+		</select>	
+		
+		<label for="current_sensor_type">Current Sensor Type:</label>
+		<select name="current_sensor_type" id="current_sensor_type_id">			
+			<option value="default">Select option</option>
+			<option value="25">25-AMP</option>
+		    <option value="50">50-AMP</option>
+		    <option value="100">100-AMP</option>
+		    <option value="200">200-AMP</option>
+		    <option value="400">400-AMP</option>		    
+		</select>
+		
+		<label for="currrent_sensor_multiplier_select">Current Sensor Multiplier:</label>
+		<select name="current_sensor_multiplier_select" id="current_sensor_multiplier_select_id">			
+			<option value="default">Select option</option>
+			<option value="1">1</option>
+		    <option value="2">2</option>
+		    <option value="3">3</option>
+		    <option value="4">4</option>
+		    <option value="5">5</option>
+		    <option value="6">6</option>
+		    <option value="7">7</option>
+		    <option value="8">8</option>
+		    <option value="9">9</option>
+		    <option value="10">10</option>		    		    
+		</select>								  
+		<br><br>				
+		<div class="buttons">		
+			<input type="button" value="Restart" onclick="restartController()" />
+			<p>Click the "Restart" button to apply controller hardware settings.</p>
+			<h4 id="restart_update_status"></h4>
+			<input type="button" value="Start Pairing" onclick="startPairing()" />
+			<p>Click the "Pair" button to start pairing.</p>
+			<input type="button" value="Identify Controller" onclick="identifyController()" />			
+		</div>																							
+	</div>
+	<hr>	
 	<div id="CurrentMeasurment">
 	    <h2>Current Sensor Readings</h2>
 		<label for="measured_current_label">Current sensor readings: </label><div id="measured_current_reading"></div>
@@ -31,8 +148,7 @@
 		<p>3. Press "Calibrate Current Sensor" button to start calibrating.</p>		
 		<br>			
 	</div>	
-	<hr>
-	
+	<hr>	
 	<div id="updateCellCalibData">
 
       <h2>Cell Data Info</h2>

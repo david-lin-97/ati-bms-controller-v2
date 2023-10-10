@@ -536,7 +536,12 @@ esp_err_t http_404_error_handler(httpd_req_t *req, httpd_err_code_t err)
         httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "/get URI is not available");
         /* Return ESP_OK to keep underlying socket open */
         return ESP_OK;
+    } else if (strcmp("/config", req->uri) == 0) {
+        httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "/get URI is not available");
+        /* Return ESP_OK to keep underlying socket open */
+        return ESP_OK;
     }
+
     /* For any other URI send 404 and close socket */
     httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Some 404 error message");
     return ESP_FAIL;
@@ -581,13 +586,21 @@ static esp_err_t http_server_config_html_handler(httpd_req_t *req)
 {
     ESP_LOGW(HTTP_TAG, "config.html requested");
 
-
-
-    httpd_resp_set_type(req, "text/html");
-    httpd_resp_send(req, (const char *)config_html_start, config_html_end - config_html_start);
-
-    return ESP_OK;
+    if (checkAuthentication(req) == ESP_OK) {
+        httpd_resp_set_type(req, "text/html");
+        httpd_resp_send(req, (const char *)config_html_start, config_html_end - config_html_start);
+        return ESP_OK;
+    } else {
+        return ESP_FAIL;
+    }
 }
+
+static httpd_uri_t config_html = {
+        .uri = "/config",
+        .method = HTTP_GET,
+        .handler = http_server_config_html_handler,
+//                .user_ctx = NULL
+};
 
 /**
  * app.css get handler is requested when accessing the web page.
@@ -1269,6 +1282,9 @@ static void httpd_register_basic_auth(httpd_handle_t server)
         httpd_register_uri_handler(server, &cell);
         file.user_ctx = basic_auth_info;
         httpd_register_uri_handler(server, &file);
+        config_html.user_ctx = basic_auth_info;
+        httpd_register_uri_handler(server, &config_html);
+
         /* Register the custom error handler */
         //httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, http_404_error_handler);
     }
@@ -1366,13 +1382,13 @@ static httpd_handle_t start_webserver(void)
         httpd_register_uri_handler(http_server_handle, &config_js);
 
         // register config_html handler
-        httpd_uri_t config_html = {
-                .uri = "/config",
-                .method = HTTP_GET,
-                .handler = http_server_config_html_handler,
-                .user_ctx = NULL
-        };
-        httpd_register_uri_handler(http_server_handle, &config_html);
+//        httpd_uri_t config_html = {
+//                .uri = "/config",
+//                .method = HTTP_GET,
+//                .handler = http_server_config_html_handler,
+////                .user_ctx = NULL
+//        };
+//        httpd_register_uri_handler(http_server_handle, &config_html);
 
         // register OTAupdate handler
         httpd_uri_t OTA_update = {
