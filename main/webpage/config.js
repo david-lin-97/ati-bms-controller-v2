@@ -1005,40 +1005,27 @@ function showUserPassword()
  * Checks credentials on basic authentication info
  */
 function checkBasicAuthenticationInfo()
-{
-	errorList = "";
-	credsOk = true;
-	passwordIdentical = true;
-	
-	selectedUserName = $("#user_name").val();
+{	
+	//selectedUserName = $("#user_name").val();
 	oldPass = $("#old_user_password").val();
 	newPass = $("#new_user_password").val();
 	verifyPass = $("#verify_user_password").val();
 	
-	if (selectedUserName == "")
-	{
-		errorList += "<h4 class='rd'>username cannot be empty.</h4>";
-		credsOk = false;		
-	}
+	//if (selectedUserName == "")
+	//{
+		//errorList += "<h4 class='rd'>username cannot be empty.</h4>";
+		//credsOk = false;		
+	//}
 	if (oldPass == "" || newPass == "" || verifyPass == "")
+	{	
+		alert("All password fields cannot be empty!");
+	} 
+	else if (newPass != verifyPass)
 	{
-		errorList += "<h4 class='rd'>All password fields cannot be empty!</h4>";
-		credsOk = false;
-	}
-	
-	if (newPass != verifyPass)
-	{
-		errorList += "<h4 class='rd'>New supplied password are not identical. Please check new password against verify password!</h4>";
-		passwordIdentical = false
-	}
-	
-	if (credsOk == false || passwordIdentical == false)
-	{
-		$("#basic_authentication_info_errors").html(errorList);
-	}
+		alert("Cannot confirm password. Try again!");
+	} 		
 	else
-	{
-		$("#basic_authentication_info_errors").html("");
+	{		
 		updateBasicAuthInfo();    
 	}
 }
@@ -1053,15 +1040,12 @@ function updateBasicAuthInfo()
 		e.preventDefault();
 	}
 	// Get the username and password
-	selectedUserName = $("#user_name").val();
+	//selectedUserName = $("#user_name").val();
+	selectedUserName = "admin";
 	//selectedPassword = $("#user_password").val();
 	oldPass = $("#old_user_password").val();
 	newPass = $("#new_user_password").val();
-	verifyPass = $("#verify_user_password").val();
-	
-	if (selectedUserName == ""){
-		selectedUserName = "admin";
-	}
+	verifyPass = $("#verify_user_password").val();	
 	
 	$.ajax({
 		url: '/basicAuthentication',
@@ -1073,5 +1057,57 @@ function updateBasicAuthInfo()
 	});
 	
 	//startWifiConnectStatusInterval();
+	setTimeout(getUserPasswordUpdateStatus, 2000);
+}
+
+/**
+ * Posts the restart udpate status.
+ */
+function getUserPasswordUpdateStatus() 
+{
+    var xhr = new XMLHttpRequest();
+    var requestURL = "/userPasswordUpdateStatus";
+    xhr.open('POST', requestURL, false);
+    xhr.send('user_password_status');
+
+    if (xhr.readyState == 4 && xhr.status == 200) 
+	{		
+        var response = JSON.parse(xhr.responseText);							 
+		
+        if (response.user_password_status == 3) 
+		{
+    		// Set the countdown timer time
+            restart_seconds = 5;
+            // Start the countdown timer
+            userPasswprdrestartTimer();
+        } 
+        else if (response.user_password_status == 1)
+		{
+            document.getElementById("user_password_status").innerHTML = "<h4 class='rd'>Old password is invalid. Try again!</h4>";
+        }
+		else if (response.user_password_status == 2)
+		{
+            document.getElementById("user_password_status").innerHTML = "<h4 class='rd'>Failed to save new password. Try again!</h4>";
+        }
+		
+    }
+}
+
+/**
+ * Displays the reboot countdown.
+ */
+function userPasswprdrestartTimer() 
+{	
+    document.getElementById("user_password_status").innerHTML = "This page will close shortly, Rebooting in: " + restart_seconds;
+
+    if (--restart_seconds == 0) 
+	{
+        clearTimeout(restartTimerVar);
+        window.location.reload();
+    } 
+	else 
+	{
+        restartTimerVar = setTimeout(userPasswprdrestartTimer, 1000);
+    }
 }
 
