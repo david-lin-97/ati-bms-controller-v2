@@ -28,6 +28,7 @@
 #include "CommonStrings.h"
 #include "UartPeripherals.h"
 #include <Math.h>
+#include "app_nvs.h"
 
 
 
@@ -1266,30 +1267,88 @@ static esp_err_t http_server_get_system_fault_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+/**
+ * basicAuthentication.json handler is invoked after the update button is pressed
+ * and handles receiving the username and password entered by the user
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_update_basic_authentication_info_handler(httpd_req_t *req)
+{
+    ESP_LOGI(HTTP_TAG, "/basicAuthentication");
+
+    esp_err_t ret = ESP_OK;
+    size_t user_name_len = 0, password_len = 0;
+    char *user_name_str = NULL, *password_str = NULL;
+
+    // Get username
+    user_name_len = httpd_req_get_hdr_value_len(req, "user_name") + 1;
+    if (user_name_len > 1) {
+        user_name_str = malloc(user_name_len);
+
+        if (httpd_req_get_hdr_value_str(req, "user_name", user_name_str, user_name_len) == ESP_OK) {
+            ESP_LOGI(HTTP_TAG, "http_server_update_basic_authentication_info_handler: Found header => user_name: %s", user_name_str);
+        }
+    }
+
+    // Get password
+    password_len = httpd_req_get_hdr_value_len(req, "user_password") + 1;
+    if (password_len > 1) {
+        password_str = malloc(password_len);
+
+        if (httpd_req_get_hdr_value_str(req, "user_password", password_str, password_len) == ESP_OK) {
+            ESP_LOGI(HTTP_TAG, "http_server_update_basic_authentication_info_handler: Found header => user_password: %s", password_str);
+        }
+    }
+
+    if (app_nvs_save_basic_auth_info(user_name_str, password_str) != ESP_OK){
+        ESP_LOGE(HTTP_TAG,"Failed to save basic authentication to nvs.");
+        ret = ESP_FAIL;
+    } else {
+        CtrlMngrRestartController();
+    }
+
+    free(user_name_str);
+    free(password_str);
+    return ret;
+}
+
 
 
 
 static void httpd_register_basic_auth(httpd_handle_t server)
 {
+    char *user_name="";
+    char *user_password="";
+
+    user_name = calloc(1, sizeof(char));
+    user_password = calloc(1, sizeof(char));
     basic_auth_info_t *basic_auth_info = calloc(1, sizeof(basic_auth_info_t));
-    if (basic_auth_info) {
-        basic_auth_info->username = CONFIG_ESP_BASIC_AUTH_USERNAME;
-        basic_auth_info->password = CONFIG_ESP_BASIC_AUTH_PASSWORD;
 
-        device.user_ctx = basic_auth_info;
-        httpd_register_uri_handler(server, &device);
-        api.user_ctx = basic_auth_info;
-        httpd_register_uri_handler(server, &api);
-        cell.user_ctx = basic_auth_info;
-        httpd_register_uri_handler(server, &cell);
-        file.user_ctx = basic_auth_info;
-        httpd_register_uri_handler(server, &file);
-        config_html.user_ctx = basic_auth_info;
-        httpd_register_uri_handler(server, &config_html);
-
-        /* Register the custom error handler */
-        //httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, http_404_error_handler);
+    if (app_nvs_load_basic_auth_info(user_name, user_password)){
+       ESP_LOGW(HTTP_TAG,"Loading basic authentication info from the nvs memory. user_name: %s, user_password: %s",user_name, user_password);
+       if (basic_auth_info) {
+          basic_auth_info->username = user_name;
+          basic_auth_info->password = user_password;
+       }
+    } else {
+       ESP_LOGW(HTTP_TAG,"Default setting of basic authentication info.");
+       if (basic_auth_info) {
+           basic_auth_info->username = CONFIG_ESP_BASIC_AUTH_USERNAME;
+           basic_auth_info->password = CONFIG_ESP_BASIC_AUTH_PASSWORD;
+       }
     }
+
+    device.user_ctx = basic_auth_info;
+    httpd_register_uri_handler(server, &device);
+    api.user_ctx = basic_auth_info;
+    httpd_register_uri_handler(server, &api);
+    cell.user_ctx = basic_auth_info;
+    httpd_register_uri_handler(server, &cell);
+    file.user_ctx = basic_auth_info;
+    httpd_register_uri_handler(server, &file);
+    config_html.user_ctx = basic_auth_info;
+    httpd_register_uri_handler(server, &config_html);
 }
 
 static httpd_handle_t start_webserver(void)
@@ -1511,6 +1570,14 @@ static httpd_handle_t start_webserver(void)
                .user_ctx = NULL
         };
         httpd_register_uri_handler(http_server_handle, &get_system_fault);
+
+        httpd_uri_t update_basic_authentication_info = {
+                .uri = "/basicAuthentication",
+                .method = HTTP_POST,
+                .handler = http_server_update_basic_authentication_info_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &update_basic_authentication_info);
 
         httpd_register_basic_auth(http_server_handle);
 
