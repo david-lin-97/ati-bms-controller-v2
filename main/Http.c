@@ -82,13 +82,8 @@ const esp_timer_create_args_t update_reset_timer_args = {
 };
 
 esp_timer_handle_t s_update_reset;
-
-
-
-typedef struct {
-    char    *username;
-    char    *password;
-} basic_auth_info_t;
+static char s_user_name[16];
+static char s_user_password[16];
 
 // Embedded files: JQuery, index.html, app.css, app.js and favicon.ico files
 extern const uint8_t jquery_3_3_1_min_js_start[]    asm("_binary_jquery_3_3_1_min_js_start");
@@ -1278,8 +1273,8 @@ static esp_err_t http_server_update_basic_authentication_info_handler(httpd_req_
     ESP_LOGI(HTTP_TAG, "/basicAuthentication");
 
     esp_err_t ret = ESP_OK;
-    size_t user_name_len = 0, password_len = 0;
-    char *user_name_str = NULL, *password_str = NULL;
+    size_t user_name_len = 0, old_password_len = 0, new_password_len = 0;
+    char *user_name_str = NULL, *old_password_str = NULL, *new_password_str = NULL;
 
     // Get username
     user_name_len = httpd_req_get_hdr_value_len(req, "user_name") + 1;
@@ -1291,25 +1286,41 @@ static esp_err_t http_server_update_basic_authentication_info_handler(httpd_req_
         }
     }
 
-    // Get password
-    password_len = httpd_req_get_hdr_value_len(req, "user_password") + 1;
-    if (password_len > 1) {
-        password_str = malloc(password_len);
+    // Get old password
+    old_password_len = httpd_req_get_hdr_value_len(req, "old_user_password") + 1;
+    if (old_password_len > 1) {
+        old_password_str = malloc(old_password_len);
 
-        if (httpd_req_get_hdr_value_str(req, "user_password", password_str, password_len) == ESP_OK) {
-            ESP_LOGI(HTTP_TAG, "http_server_update_basic_authentication_info_handler: Found header => user_password: %s", password_str);
+        if (httpd_req_get_hdr_value_str(req, "old_user_password", old_password_str, old_password_len) == ESP_OK) {
+            ESP_LOGI(HTTP_TAG, "http_server_update_basic_authentication_info_handler: Found header => old_user_password: %s", old_password_str);
         }
     }
 
-    if (app_nvs_save_basic_auth_info(user_name_str, password_str) != ESP_OK){
-        ESP_LOGE(HTTP_TAG,"Failed to save basic authentication to nvs.");
-        ret = ESP_FAIL;
+    // Get new password
+    new_password_len = httpd_req_get_hdr_value_len(req, "new_user_password") + 1;
+    if (new_password_len > 1) {
+        new_password_str = malloc(new_password_len);
+
+        if (httpd_req_get_hdr_value_str(req, "new_user_password", new_password_str, new_password_len) == ESP_OK) {
+            ESP_LOGI(HTTP_TAG, "http_server_update_basic_authentication_info_handler: Found header => new_user_password: %s", new_password_str);
+        }
+    }
+
+    if ( (strcmp(old_password_str, s_user_password) == 0) && (strcmp(user_name_str, s_user_name) == 0) ){
+        if (app_nvs_save_basic_auth_info(user_name_str, new_password_str) != ESP_OK){
+            ESP_LOGE(HTTP_TAG,"Failed to save basic authentication to nvs.");
+            ret = ESP_FAIL;
+        } else {
+            CtrlMngrRestartController();
+        }
     } else {
-        CtrlMngrRestartController();
+        ESP_LOGE(HTTP_TAG,"Incorrect username or old password supplied.");
+        ret = ESP_FAIL;
     }
 
     free(user_name_str);
-    free(password_str);
+    free(old_password_str);
+    free(new_password_str);
     return ret;
 }
 
@@ -1338,6 +1349,13 @@ static void httpd_register_basic_auth(httpd_handle_t server)
            basic_auth_info->password = CONFIG_ESP_BASIC_AUTH_PASSWORD;
        }
     }
+
+
+    memset(s_user_name, 0, sizeof(s_user_name));
+    memset(s_user_password, 0, sizeof(s_user_password));
+    memcpy(s_user_name, basic_auth_info->username, strlen(basic_auth_info->username));
+    memcpy(s_user_password, basic_auth_info->password, strlen(basic_auth_info->password));
+    ESP_LOGW(HTTP_TAG,"s_user_name: %s, s_user_password: %s",s_user_name, s_user_password);
 
     device.user_ctx = basic_auth_info;
     httpd_register_uri_handler(server, &device);
