@@ -877,11 +877,80 @@ function checkCredentials()
 }
 
 /**
+ * Checks credentials on basic authentication info
+ */
+function checkBasicAuthenticationInfo()
+{
+	errorList = "";
+	credsOk = true;
+	
+	selectedUserName = $("#user_name").val();
+	pass = $("#user_password").val();
+	
+	if (selectedUserName == "")
+	{
+		errorList += "<h4 class='rd'>user name is empty. Retain username as admin</h4>";
+		//credsOk = false;
+		credsOk = true;
+	}
+	if (pass == "")
+	{
+		errorList += "<h4 class='rd'>Password cannot be empty!</h4>";
+		credsOk = false;
+	}
+	
+	if (credsOk == false)
+	{
+		$("#basic_authentication_info_errors").html(errorList);
+	}
+	else
+	{
+		$("#basic_authentication_info_errors").html("");
+		updateBasicAuthInfo();    
+	}
+}
+
+/**
+ * Update the basic authentication username and password entered into the text fields.
+ */
+function updateBasicAuthInfo()
+{
+	
+	if(!confirm('This will change username and password. Incase forgotten username or password, refer to manual to reset to default settings. \n\rProceed?')){
+		e.preventDefault();
+	}
+	// Get the username and password
+	selectedUserName = $("#user_name").val();
+	selectedPassword = $("#user_password").val();
+	
+	if (selectedUserName == ""){
+		selectedUserName = "admin";
+	}
+	
+	$.ajax({
+		url: '/basicAuthentication',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,
+		headers: {'user_name': selectedUserName, 'user_password': selectedPassword },
+		data: {'timestamp': Date.now()}
+	});
+	
+	//startWifiConnectStatusInterval();
+}
+
+/**
  * Shows the WiFi password if the box is checked.
  */
-function showPassword()
+function showPassword(passType)
 {
-	var x = document.getElementById("connect_pass");
+	if (passType == 1) { 
+		var x = document.getElementById("connect_pass");
+	}
+	if (passType == 2) {
+		var x = document.getElementById("user_password");
+	}
+	
 	if (x.type === "password")
 	{
 		x.type = "text";
