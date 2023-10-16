@@ -33,7 +33,7 @@
 		<section>
 			<input id="connect_ssid" type="text" maxlength="32" placeholder="SSID" value="">
 			<input id="connect_pass" type="password" maxlength="64" placeholder="Password" value="">
-			<input type="checkbox" onclick="showPassword(1)">Show Password
+			<input type="checkbox" onclick="showPassword()">Show Password
 		</section>
 		<h2>Static IP address settings</h2>
 		<section>
@@ -214,9 +214,11 @@
 	<div id="basicAuthentication">
 	<h2>Update username and password</h2>
 	<section>
-		<input id="user_name" type="text" maxlength="32" placeholder="new username" value="">
-		<input id="user_password" type="password" maxlength="64" placeholder="new password" value="">		
-		<input type="checkbox" onclick="showPassword(2)">Show Password
+		<input id="user_name" type="text" maxlength="16" placeholder="new username" value="">
+		<input id="old_user_password" type="password" maxlength="16" placeholder="old password" value="">
+		<input id="new_user_password" type="password" maxlength="16" placeholder="new password" value="">
+		<input id="verify_user_password" type="password" maxlength="16" placeholder="verify new password" value="">		
+		<input type="checkbox" onclick="showUserPassword()">Show Password
 	</section>
 	<div class="buttons">
 		<input id="basic_authentication_info" type="button" value="Update" onclick="checkBasicAuthenticationInfo()" />
@@ -225,6 +227,7 @@
 	</div>
 	<br>
 	<br>
+	<hr>
 	
 	</body>
 </html>

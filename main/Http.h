@@ -43,6 +43,10 @@ typedef struct http_server_queue_message
     http_server_message_e msgID;
 } http_server_queue_message_t;
 
+typedef struct {
+    char    *username;
+    char    *password;
+} basic_auth_info_t;
 
 
 void http_init(void);
