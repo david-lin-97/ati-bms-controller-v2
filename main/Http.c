@@ -84,6 +84,7 @@ const esp_timer_create_args_t update_reset_timer_args = {
 esp_timer_handle_t s_update_reset;
 static char s_user_name[16];
 static char s_user_password[16];
+static user_password_status_e s_user_password_status = USER_PASSWORD_INIT;
 
 // Embedded files: JQuery, index.html, app.css, app.js and favicon.ico files
 extern const uint8_t jquery_3_3_1_min_js_start[]    asm("_binary_jquery_3_3_1_min_js_start");
@@ -138,9 +139,11 @@ static char *get_power_supply_type(){
  */
 static void http_server_update_reset_timer(void)
 {
-    if (s_fw_update_status == UPDATE_SUCCESSFUL || s_restart_update_status == UPDATE_SUCCESSFUL)
+    if (s_fw_update_status == UPDATE_SUCCESSFUL ||
+        s_restart_update_status == UPDATE_SUCCESSFUL ||
+        s_user_password_status == USER_PASSWORD_SUCCESSFUL)
     {
-        ESP_LOGW(HTTP_TAG, "http_server_update_reset_timer: FW updated successful starting FW update reset timer");
+        ESP_LOGW(HTTP_TAG, "http_server_update_reset_timer: starting update reset timer");
 
         cell_data_suspend_task();
         // Give the web page a chance to receive an acknowledge back and initialize the timer
@@ -1260,6 +1263,8 @@ static esp_err_t http_server_update_basic_authentication_info_handler(httpd_req_
     size_t user_name_len = 0, old_password_len = 0, new_password_len = 0;
     char *user_name_str = NULL, *old_password_str = NULL, *new_password_str = NULL;
 
+    s_user_password_status = USER_PASSWORD_SUCCESSFUL;
+
     // Get username
     user_name_len = httpd_req_get_hdr_value_len(req, "user_name") + 1;
     if (user_name_len > 1) {
@@ -1290,22 +1295,42 @@ static esp_err_t http_server_update_basic_authentication_info_handler(httpd_req_
         }
     }
 
-    if ( (strcmp(old_password_str, s_user_password) == 0) && (strcmp(user_name_str, s_user_name) == 0) ){
+    if ( strcmp(old_password_str, s_user_password) != 0) {
+        s_user_password_status = USER_PASSWORD_INVALID;
+        ESP_LOGE(HTTP_TAG,"You entered an invalid old password.");
+    } else {
+
         if (app_nvs_save_basic_auth_info(user_name_str, new_password_str) != ESP_OK){
             ESP_LOGE(HTTP_TAG,"Failed to save basic authentication to nvs.");
-            ret = ESP_FAIL;
-        } else {
-            CtrlMngrRestartController();
+            s_user_password_status = USER_PASSWORD_SAVE_FAILED;
         }
-    } else {
-        ESP_LOGE(HTTP_TAG,"Incorrect username or old password supplied.");
-        ret = ESP_FAIL;
     }
 
     free(user_name_str);
     free(old_password_str);
     free(new_password_str);
+
+    vTaskDelay(1000/portTICK_PERIOD_MS);
+    http_server_update_reset_timer();
     return ret;
+}
+
+/**
+ * status handler responds with the restart update status after the settings update is done
+ */
+esp_err_t http_server_user_password_status_handler(httpd_req_t *req)
+{
+
+    char restartJSON[1000];
+
+    ESP_LOGW(HTTP_TAG, "user password status updated requested");
+
+    sprintf(restartJSON, "{\"user_password_status\":%d}", s_user_password_status);
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, restartJSON, strlen(restartJSON));
+
+    return ESP_OK;
 }
 
 
@@ -1580,6 +1605,15 @@ static httpd_handle_t start_webserver(void)
                 .user_ctx = NULL
         };
         httpd_register_uri_handler(http_server_handle, &update_basic_authentication_info);
+
+        // register restart status handler
+        httpd_uri_t user_password_status = {
+                .uri = "/userPasswordUpdateStatus",
+                .method = HTTP_POST,
+                .handler = http_server_user_password_status_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &user_password_status);
 
         httpd_register_basic_auth(http_server_handle);
 
