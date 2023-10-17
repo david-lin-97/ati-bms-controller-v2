@@ -60,7 +60,7 @@ void BpuPairingProcessOp()
             vTaskDelay(1000/portTICK_PERIOD_MS);
 
             //Check if there is any cells paired already during the cell module pairing process
-            if ( CtrlMngrGetNumberCellsPaired() > 0 )
+            if ( get_pairing_status() == PAIRING_DISABLE && CtrlMngrGetNumberCellsPaired() > 0 )
             {
                 m_BpuBroadcastPairReqTimeout = BPU_BROADCAST_PAIR_REQ_TIMEOUT;
                 m_BpuPairingState = BPU_PAIRING_WAITING_BROADCAST_REQUEST;
@@ -134,7 +134,7 @@ void BpuPairingProcessOp()
         //
         case BPU_PAIRING_BROADCAST_WAITING_PAIRING_PAIRED:
         {
-            ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Waiting for bpp command from the radio module. m_BpuBroadcastPairReqTimeout : %d",m_BpuBroadcastPairReqTimeout);
+//            ESP_LOGI(BPU_PAIRING_PROCESS_TAG, "Waiting for bpp command from the radio module. m_BpuBroadcastPairReqTimeout : %d",m_BpuBroadcastPairReqTimeout);
 
             if (!m_BpuBroadcastPairReqTimeout--) {
                 ESP_LOGW(BPU_PAIRING_PROCESS_TAG, "Broadcast waiting for pairig paired (BPP) has timed-out. Exit BPU pairing process.");

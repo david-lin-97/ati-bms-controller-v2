@@ -460,7 +460,7 @@ void SendCellToSleep(uint8_t cellid, bool sleepStatus)
 
     cellData->cell_sleep_status = true;
     set_one_cell_module_to_sleep(true);
-    ESP_LOGW(PROCESS_COMMAND_TAG, "send sleep cmd to cell id: %d", cellid);
+    ESP_LOGD(PROCESS_COMMAND_TAG, "send sleep cmd to cell id: %d", cellid);
 
 }
 
@@ -1588,7 +1588,7 @@ static void CommandUpdResponse(void){
 
     if ( cellData->cell_sleep_request == true )
     {
-        ESP_LOGI(PROCESS_COMMAND_TAG,"Cell id %d requesting to go to sleep",cellData->cellid);
+        ESP_LOGD(PROCESS_COMMAND_TAG,"Cell id %d requesting to go to sleep",cellData->cellid);
         SendCellToSleep(cellData->cellid, cellData->cell_sleep_request);
     }
 
@@ -1599,7 +1599,7 @@ static void CommandUpdResponse(void){
 ////        LED_ALARM_ON();
 //    }
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Processing cell data: rpd %d %d %d %d %d %d %d %d %d",
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Processing cell data: rpd %d %d %d %d %d %d %d %d %d",
         cellData->cellid,
         cellData->volt,
         cellData->ntc_res,
