@@ -14,7 +14,7 @@
 #include <string.h>
 #include <stdarg.h>
 #include <stdbool.h>
-#include <stdio.h>
+//#include <stdio.h>
 #include <inttypes.h>
 //#include <esp_wifi.h>
 #include <cJSON.h>
@@ -439,6 +439,47 @@ static char* displayOffSetValues()
 
 }
 
+/*
+ * Function     : convert_firmware_version
+ * Description  : Converts the string fw version.
+ *                Returns the updated json format.
+ * Parameters   : Status, msg
+ * Returns      : Updated json format to be used for web service
+ */
+static bool convert_firmware_version(const char *string_ver, int *maj, int *min, int *bui, uint8_t size){
+
+    int index = 3;
+    char major_str[index];
+    char minor_str[index];
+    char build_str[index];
+    char *receive_ver = (char*)malloc(size+1);
+
+    memset(major_str, 0, sizeof(major_str)/sizeof(char));
+    memset(minor_str, 0, sizeof(minor_str)/sizeof(char));
+    memset(build_str, 0, sizeof(build_str)/sizeof(char));
+    memset(receive_ver, 0, sizeof(char)*size);
+    strcpy(receive_ver, string_ver);
+
+    ESP_LOGD(PROCESS_COMMAND_TAG,"Receive version for conversion: %s", receive_ver);
+
+    snprintf(major_str, index,"%c%c",receive_ver[0],receive_ver[1] );
+    snprintf(minor_str, index,"%c%c",receive_ver[3],receive_ver[4] );
+    snprintf(build_str, index,"%c%c",receive_ver[6],receive_ver[7] );
+
+
+    ESP_LOGW(PROCESS_COMMAND_TAG,"major: %s", major_str);
+    ESP_LOGW(PROCESS_COMMAND_TAG,"minor: %s", minor_str);
+    ESP_LOGW(PROCESS_COMMAND_TAG,"build: %s", build_str);
+
+    (*maj) = atoi(major_str);
+    (*min) = atoi(minor_str);
+    (*bui) = atoi(build_str);
+
+    free(receive_ver);
+    return true;
+}
+
+
 
 
 /*
@@ -546,9 +587,18 @@ bool SendBroadCastPairResp(uint8_t numCells)
 {
     int outString;
     char *xbuffer;
+    int version;
+    int major = 0, minor = 0, build = 0;
+    const esp_app_desc_t *ver;
+    ver = esp_ota_get_app_description();
 
-    //outString = asprintf(&xbuffer,"brp %d %s", numCells, version); TODO: add version number to response (its a char * and can only transmit an int over air
-    outString = asprintf(&xbuffer,"brp %d", numCells);
+    convert_firmware_version(ver->version, &major, &minor, &build, strlen(ver->version) );
+    ESP_LOGW(PROCESS_COMMAND_TAG,"major: %d and minor : %d, build: %d", major, minor, build);
+
+    version = (major << 4 ) + minor;
+
+    outString = asprintf(&xbuffer,"brp %d %d", numCells, version); //TODO: add version number to response (its a char * and can only transmit an int over air
+//    outString = asprintf(&xbuffer,"brp %d", numCells);
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandSendPairResponse: %s", xbuffer);
     if ( !UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_RADIO_CHIP) )
     {
@@ -1302,7 +1352,7 @@ static void CommandRequestData(void)
         return;
     }
 
-    ESP_LOGW(PROCESS_COMMAND_TAG, "Received UPD command from msp430. upd %d %d %d",param[0], param[1], param[2]);
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Received UPD command from msp430. upd %d %d %d",param[0], param[1], param[2]);
 
     cellData = CtrlMngrGetCellData2(param[0]);
 
@@ -1336,7 +1386,7 @@ static void CommandRequestData(void)
             cellData->cell_sleep_request );
 
 
-    ESP_LOGW(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
     UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
 
     free(xbuffer);
