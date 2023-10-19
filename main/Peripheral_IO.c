@@ -13,6 +13,7 @@
 #include "esp_timer.h"
 #include "Flash.h"
 #include "ControlManager.h"
+#include "app_nvs.h"
 
 #define ESP_INTR_FLAG_DEFAULT                0
 #define BUTTON_PRESSED_TIMER_RESET           3000000 //(microsec)
@@ -233,6 +234,8 @@ void button_pressed_time_out_callback(void *arg)
     case BUTTON_PRESSED_RESET_WIFI_AP:
         ESP_LOGW(GPIO_TAG, "Resetting wifi back to Access Point.");
         wifi_app_send_message(WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT);
+        app_nvs_clear_basic_auth_info();
+        CtrlMngrRestartController();
         break;
 
     case BUTTON_PRESSED_RESET_ALL:

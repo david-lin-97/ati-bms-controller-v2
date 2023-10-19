@@ -210,6 +210,23 @@
 			<input id="resistance_button_id" type="button" value="Update" onclick="updateResistance()" />
 		</div>				
 	</div>
+	<hr>	
+	<div id="basicAuthentication">
+	<h2>Update password</h2>
+	<!--  <section><input id="user_name" type="text" maxlength="16" placeholder="Enter username" value=""></section> -->
+	<section><input id="old_user_password" type="password" maxlength="16" placeholder="old password" value=""></section>
+	<section><input id="new_user_password" type="password" maxlength="16" placeholder="new password" value=""></section>
+	<section><input id="verify_user_password" type="password" maxlength="16" placeholder="confirm new password" value="">	
+	         <input type="checkbox" onclick="showUserPassword()">Show Password
+	</section>	
+	<div class="buttons">
+		<input id="basic_authentication_info" type="button" value="Update" onclick="checkBasicAuthenticationInfo()" />
+	</div>
+		<div id="user_password_status"></div>
+	</div>
+	<br>
+	<br>
+	<hr>
 	
 	</body>
 </html>

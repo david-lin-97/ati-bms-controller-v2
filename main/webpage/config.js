@@ -876,12 +876,14 @@ function checkCredentials()
 	}
 }
 
+
 /**
  * Shows the WiFi password if the box is checked.
  */
 function showPassword()
 {
 	var x = document.getElementById("connect_pass");
+	
 	if (x.type === "password")
 	{
 		x.type = "text";
@@ -974,4 +976,138 @@ function disconnectWifi()
 	setTimeout("location.reload(true);", 2000);
 }
 
+/**
+ * Shows the user password if the box is checked.
+ */
+function showUserPassword()
+{
+
+	var x = document.getElementById("old_user_password");
+	var y = document.getElementById("new_user_password");
+	var z = document.getElementById("verify_user_password");
+	
+	
+	if (x.type === "password")
+	{
+		x.type = "text";
+		y.type = "text";
+		z.type = "text";
+	}
+	else
+	{
+		x.type = "password";
+		y.type = "password";
+		z.type = "password";
+	}
+}
+
+/**
+ * Checks credentials on basic authentication info
+ */
+function checkBasicAuthenticationInfo()
+{	
+	//selectedUserName = $("#user_name").val();
+	oldPass = $("#old_user_password").val();
+	newPass = $("#new_user_password").val();
+	verifyPass = $("#verify_user_password").val();
+	
+	//if (selectedUserName == "")
+	//{
+		//errorList += "<h4 class='rd'>username cannot be empty.</h4>";
+		//credsOk = false;		
+	//}
+	if (oldPass == "" || newPass == "" || verifyPass == "")
+	{	
+		alert("All password fields cannot be empty!");
+	} 
+	else if (newPass != verifyPass)
+	{
+		alert("Cannot confirm password. Try again!");
+	} 		
+	else
+	{		
+		updateBasicAuthInfo();    
+	}
+}
+
+/**
+ * Update the basic authentication username and password entered into the text fields.
+ */
+function updateBasicAuthInfo()
+{
+	
+	if(!confirm('This will change username and password. Incase forgotten username or password, refer to manual to reset to default settings. \n\rProceed?')){
+		e.preventDefault();
+	}
+	// Get the username and password
+	//selectedUserName = $("#user_name").val();
+	selectedUserName = "admin";
+	//selectedPassword = $("#user_password").val();
+	oldPass = $("#old_user_password").val();
+	newPass = $("#new_user_password").val();
+	verifyPass = $("#verify_user_password").val();	
+	
+	$.ajax({
+		url: '/basicAuthentication',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,
+		headers: {'user_name': selectedUserName, 'old_user_password': oldPass,'new_user_password':newPass, 'verify_user_password': verifyPass },
+		data: {'timestamp': Date.now()}
+	});
+	
+	//startWifiConnectStatusInterval();
+	setTimeout(getUserPasswordUpdateStatus, 2000);
+}
+
+/**
+ * Posts the restart udpate status.
+ */
+function getUserPasswordUpdateStatus() 
+{
+    var xhr = new XMLHttpRequest();
+    var requestURL = "/userPasswordUpdateStatus";
+    xhr.open('POST', requestURL, false);
+    xhr.send('user_password_status');
+
+    if (xhr.readyState == 4 && xhr.status == 200) 
+	{		
+        var response = JSON.parse(xhr.responseText);							 
+		
+        if (response.user_password_status == 3) 
+		{
+    		// Set the countdown timer time
+            restart_seconds = 5;
+            // Start the countdown timer
+            userPasswprdrestartTimer();
+        } 
+        else if (response.user_password_status == 1)
+		{
+            document.getElementById("user_password_status").innerHTML = "<h4 class='rd'>Old password is invalid. Try again!</h4>";
+        }
+		else if (response.user_password_status == 2)
+		{
+            document.getElementById("user_password_status").innerHTML = "<h4 class='rd'>Failed to save new password. Try again!</h4>";
+        }
+		
+    }
+}
+
+/**
+ * Displays the reboot countdown.
+ */
+function userPasswprdrestartTimer() 
+{	
+    document.getElementById("user_password_status").innerHTML = "This page will close shortly, Rebooting in: " + restart_seconds;
+
+    if (--restart_seconds == 0) 
+	{
+        clearTimeout(restartTimerVar);
+        window.location.reload();
+    } 
+	else 
+	{
+        restartTimerVar = setTimeout(userPasswprdrestartTimer, 1000);
+    }
+}
 
