@@ -442,7 +442,7 @@ static char* displayOffSetValues()
 /*
  * Function     : convert_firmware_version
  * Description  : Converts the string fw version.
- *                Returns the updated json format.
+ *                Currently version format should be followed: X.YY.ZZ ( ex. 1.02.03 )
  * Parameters   : Status, msg
  * Returns      : Updated json format to be used for web service
  */
@@ -452,31 +452,37 @@ static bool convert_firmware_version(const char *string_ver, int *maj, int *min,
     char major_str[index];
     char minor_str[index];
     char build_str[index];
-    char *receive_ver = (char*)malloc(size+1);
+    char *receive_ver;
+    bool ret = true;
 
-    memset(major_str, 0, sizeof(major_str)/sizeof(char));
-    memset(minor_str, 0, sizeof(minor_str)/sizeof(char));
-    memset(build_str, 0, sizeof(build_str)/sizeof(char));
-    memset(receive_ver, 0, sizeof(char)*size);
-    strcpy(receive_ver, string_ver);
+    // version format should be 7, X.YY.ZZ ( ex. 1.02.03 )
+    if (size == 7){
+        receive_ver = (char*)malloc(size+1);
+        memset(major_str, 0, sizeof(major_str)/sizeof(char));
+        memset(minor_str, 0, sizeof(minor_str)/sizeof(char));
+        memset(build_str, 0, sizeof(build_str)/sizeof(char));
+        memset(receive_ver, 0, sizeof(char)*size);
+        strcpy(receive_ver, string_ver);
 
-    ESP_LOGD(PROCESS_COMMAND_TAG,"Receive version for conversion: %s", receive_ver);
+        ESP_LOGD(PROCESS_COMMAND_TAG,"Receive version for conversion: %s", receive_ver);
 
-    snprintf(major_str, index,"%c%c",receive_ver[0],receive_ver[1] );
-    snprintf(minor_str, index,"%c%c",receive_ver[3],receive_ver[4] );
-    snprintf(build_str, index,"%c%c",receive_ver[6],receive_ver[7] );
+        snprintf(major_str, index,"%c",receive_ver[0] );
+        snprintf(minor_str, index,"%c%c",receive_ver[2],receive_ver[3] );
+        snprintf(build_str, index,"%c%c",receive_ver[5],receive_ver[6] );
 
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"major: %s", major_str);
-    ESP_LOGW(PROCESS_COMMAND_TAG,"minor: %s", minor_str);
-    ESP_LOGW(PROCESS_COMMAND_TAG,"build: %s", build_str);
+        ESP_LOGW(PROCESS_COMMAND_TAG,"major: %s", major_str);
+        ESP_LOGW(PROCESS_COMMAND_TAG,"minor: %s", minor_str);
+        ESP_LOGW(PROCESS_COMMAND_TAG,"build: %s", build_str);
 
-    (*maj) = atoi(major_str);
-    (*min) = atoi(minor_str);
-    (*bui) = atoi(build_str);
-
-    free(receive_ver);
-    return true;
+        (*maj) = atoi(major_str);
+        (*min) = atoi(minor_str);
+        (*bui) = atoi(build_str);
+        free(receive_ver);
+    } else {
+        ret = false;
+    }
+    return ret;
 }
 
 
