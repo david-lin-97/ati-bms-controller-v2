@@ -36,6 +36,18 @@ typedef enum http_server_message
 } http_server_message_e;
 
 /**
+ * user password status
+ * Align config.js in case the numbering will be changed in getUserPasswordUpdateStatus()
+ */
+typedef enum user_password_status
+{
+    USER_PASSWORD_INIT = 0,
+    USER_PASSWORD_INVALID,
+    USER_PASSWORD_SAVE_FAILED,
+    USER_PASSWORD_SUCCESSFUL
+}user_password_status_e;
+
+/**
  * Structure for the message queue
  */
 typedef struct http_server_queue_message
@@ -43,6 +55,10 @@ typedef struct http_server_queue_message
     http_server_message_e msgID;
 } http_server_queue_message_t;
 
+typedef struct {
+    char    *username;
+    char    *password;
+} basic_auth_info_t;
 
 
 void http_init(void);

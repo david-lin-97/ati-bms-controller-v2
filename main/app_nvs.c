@@ -20,6 +20,7 @@ static const char TAG[] = "wifi_nvs";
 
 // NVS name space used for station mode credentials
 const char app_nvs_sta_creds_namespace[] = "stacreds";
+const char app_nvs_basic_auth_namespace[] = "authinfo";
 
 esp_err_t app_nvs_save_sta_creds(void)
 {
@@ -247,4 +248,94 @@ esp_err_t app_nvs_clear_sta_creds(void)
 	printf("app_nvs_clear_sta_creds: returned ESP_OK\n");
 	return ESP_OK;
 }
+
+esp_err_t app_nvs_save_basic_auth_info(char *user_name, char *user_pass)
+{
+    nvs_handle handle;
+    esp_err_t esp_err;
+
+    esp_err = nvs_open(app_nvs_basic_auth_namespace, NVS_READWRITE, &handle);
+    if (esp_err != ESP_OK)
+    {
+        printf("app_nvs_basic_auth_namespace: Error (%s) opening NVS handle!\n", esp_err_to_name(esp_err));
+        return esp_err;
+    }
+
+    // Set user name
+    esp_err = nvs_set_str(handle, "username", user_name);
+    if (esp_err != ESP_OK)
+    {
+        printf("app_nvs_save_sta_creds: Error (%s) setting SSID to NVS!\n", esp_err_to_name(esp_err));
+        return esp_err;
+    }
+
+    // Set Password
+    esp_err = nvs_set_str(handle, "userpass", user_pass);
+    if (esp_err != ESP_OK)
+    {
+        printf("app_nvs_save_sta_creds: Error (%s) setting Password to NVS!\n", esp_err_to_name(esp_err));
+        return esp_err;
+    }
+
+    return ESP_OK;
+}
+
+bool app_nvs_load_basic_auth_info(char *user_name, char *user_pass)
+{
+    nvs_handle handle;
+    esp_err_t esp_err;
+    size_t size;
+    if (nvs_open(app_nvs_basic_auth_namespace, NVS_READONLY, &handle) == ESP_OK){
+        esp_err = nvs_get_str(handle, "username", user_name, &size);
+        if (esp_err != ESP_OK)
+        {
+            printf("app_nvs_load_basic_auth_info: (%s) not found in NVS\n", esp_err_to_name(esp_err));
+            return false;
+        }
+        esp_err = nvs_get_str(handle, "userpass", user_pass, &size);
+        if (esp_err != ESP_OK)
+        {
+            printf("app_nvs_load_basic_auth_info: (%s) not found in NVS\n", esp_err_to_name(esp_err));
+            return false;
+        }
+        return true;
+    } else {
+        return false;
+    }
+}
+
+esp_err_t app_nvs_clear_basic_auth_info(void)
+{
+    nvs_handle handle;
+    esp_err_t esp_err;
+    ESP_LOGI(TAG, "app_nvs_basic_auth_namespace: Clearing basic authentication info from flash");
+
+    esp_err = nvs_open(app_nvs_basic_auth_namespace, NVS_READWRITE, &handle);
+    if (esp_err != ESP_OK)
+    {
+        printf("app_nvs_clear_basic_auth_info: Error (%s) opening NVS handle!\n", esp_err_to_name(esp_err));
+        return esp_err;
+    }
+
+    // Erase credentials
+    esp_err = nvs_erase_all(handle);
+    if (esp_err != ESP_OK)
+    {
+        printf("app_nvs_clear_basic_auth_info: Error (%s) erasing basic authentication info!\n", esp_err_to_name(esp_err));
+        return esp_err;
+    }
+
+    // Commit clearing from NVS
+    esp_err = nvs_commit(handle);
+    if (esp_err != ESP_OK)
+    {
+        printf("app_nvs_clear_basic_auth_info: Error (%s) NVS commit!\n", esp_err_to_name(esp_err));
+        return esp_err;
+    }
+    nvs_close(handle);
+
+    printf("app_nvs_clear_basic_auth_info: returned ESP_OK\n");
+    return ESP_OK;
+}
+
 
