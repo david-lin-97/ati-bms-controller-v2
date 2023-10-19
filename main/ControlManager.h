@@ -82,7 +82,7 @@ typedef struct{
         uint8_t csMultiplier;
 
         const char *controller_fw_version;
-        char radio_fw_version[30];
+        char radio_fw_version[40];
 
 }ControllerDeviceInfo_t;
 

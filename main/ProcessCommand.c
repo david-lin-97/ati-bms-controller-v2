@@ -587,18 +587,15 @@ bool SendBroadCastPairResp(uint8_t numCells)
 {
     int outString;
     char *xbuffer;
-    int version;
+    uint16_t version;
     int major = 0, minor = 0, build = 0;
     const esp_app_desc_t *ver;
     ver = esp_ota_get_app_description();
 
     convert_firmware_version(ver->version, &major, &minor, &build, strlen(ver->version) );
-    ESP_LOGW(PROCESS_COMMAND_TAG,"major: %d and minor : %d, build: %d", major, minor, build);
-
-    version = (major << 4 ) + minor;
-
-    outString = asprintf(&xbuffer,"brp %d %d", numCells, version); //TODO: add version number to response (its a char * and can only transmit an int over air
-//    outString = asprintf(&xbuffer,"brp %d", numCells);
+    ESP_LOGI(PROCESS_COMMAND_TAG,"major: %d and minor : %d, build: %d", major, minor, build);
+    version = ((major << 12 ) | (minor << 8)) | build;
+    outString = asprintf(&xbuffer,"brp %d %d", numCells, version);
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandSendPairResponse: %s", xbuffer);
     if ( !UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_RADIO_CHIP) )
     {
@@ -606,7 +603,6 @@ bool SendBroadCastPairResp(uint8_t numCells)
     }
 
     free(xbuffer);
-
     return true;
 }
 
@@ -1101,7 +1097,7 @@ static void CommandVersionInfoResp(void){
         }
 
         device_info = CtrlMngrControlInfo();
-        snprintf(device_info->radio_fw_version,20, "%s, %s %d, %d",verInfo, month, day, year);
+        snprintf(device_info->radio_fw_version,sizeof(device_info->radio_fw_version), "%s, Build date: %s %d, %d",verInfo, month, day, year);
         ESP_LOGW(PROCESS_COMMAND_TAG,"Radio fw: %s",device_info->radio_fw_version);
 
     }else{

@@ -30,7 +30,8 @@ function getUpdateStatus()
     if (xhr.readyState == 4 && xhr.status == 200) 
 	{		
         var response = JSON.parse(xhr.responseText);						
-	 	document.getElementById("latest_firmware").innerHTML = response.firware_ver + " Build date:" + response.compile_date
+	 	document.getElementById("latest_firmware").innerHTML = response.firware_ver + " Build date:" + response.compile_date + " - "+response.compile_time;
+		document.getElementById("latest_radio_firmware").innerHTML = response.radio_firmware_ver;
     }
 }
 

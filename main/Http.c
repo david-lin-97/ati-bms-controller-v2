@@ -739,17 +739,26 @@ esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
  */
 esp_err_t http_server_OTA_status_handler(httpd_req_t *req)
 {
-
     const esp_app_desc_t *ver;
     ver = esp_ota_get_app_description();
-    char otaJSON[1000];
+    cJSON *root;
+    char *out;
 
-    ESP_LOGW(HTTP_TAG, "OTAstatus requested");
+    root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, "ota_update_status", cJSON_CreateNumber(s_fw_update_status));
+    cJSON_AddItemToObject(root, "firware_ver", cJSON_CreateString(ver->version));
+    cJSON_AddItemToObject(root, "compile_date", cJSON_CreateString(ver->date));
+    cJSON_AddItemToObject(root, "compile_time", cJSON_CreateString(ver->time));
+    cJSON_AddItemToObject(root, "radio_firmware_ver", cJSON_CreateString(CtrlMngrControlInfo()->radio_fw_version));
 
-    sprintf(otaJSON, "{\"ota_update_status\":%d,\"firware_ver\":\"%s\",\"compile_date\":\"%s-%s\"}", s_fw_update_status, ver->version, ver->date, ver->time);
+    out = cJSON_PrintUnformatted(root);
 
+    ESP_LOGD(HTTP_TAG, "%s",out);
     httpd_resp_set_type(req, "application/json");
-    httpd_resp_send(req, otaJSON, strlen(otaJSON));
+    httpd_resp_send(req, out, strlen(out));
+
+    cJSON_free(out);
+    cJSON_Delete(root);
 
     return ESP_OK;
 }
