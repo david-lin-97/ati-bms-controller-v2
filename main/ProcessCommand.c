@@ -1304,7 +1304,7 @@ static void CommandIdentifyFlash(void)
         return;
     }
 
-    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash.");
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash. param[0]: %d, param[1]: %d",param[0], param[1]);
 
     if (param[0] != 0){
 
@@ -1676,131 +1676,90 @@ static void CommandUpdResponse(void){
 
 /*
  * Function     : CommandRequestParameter
- * Description  : This function will update the config parameters of all cell module
- *                connected to the controller.
- * Parameters   :
+ * Description  : Command received from the radio module for configuration, calibration and clearing calibration offset.
+ *                RSP command.
+ * Parameters   : configType:
+ *                param[0]
+ *                param[1]
+ *                cellId -> If cellId is supplied, then it is a process for calibration or clearing of calibration offset.
+ *                          If cellId is not supplied, then it is a configuration process.
  * Returns      :
  */
 static void CommandRequestParameter(void)
 {
-    int cellId;
     int configtype;
-    int param[2];
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
-    cell_configuration_parameter_t *configParam;
-    updateStatusConfig_t *config_update;
-    config_update = get_config_status_update();
+   int param[2];
+//   char *bpubuff;
+   int cellId;
 
-    if ( !GetIntArg(&(cellId) ) || !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestParameter, Invalid parameters");
-        return;
-    }
+   if ( !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
+       ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestParameter, Invalid parameters. configtype: %d, param[0]: %d, param[1]: %d",configtype, param[0], param[1]);
+       return;
+   }
 
-    if ((configtype > BMS_CELL_CFG_CALIB_RESET) || (configtype < BMS_CELL_CFG_SHUNTING_VOLT) )
-    {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid configtype, %d",configtype);
-        return;
-    }
+   ESP_LOGI(PROCESS_COMMAND_TAG, "CommandRequestParameter, rsp command. Configtype: %d, param[0]: %d, param[1]: %d", configtype,param[0], param[1] );
 
-    // Suspend retrieving data from the cell module when updating config param
-    cell_data_suspend_task();
+   // Set the flag for Hardware configuration settings. If set to true, the controller module needs to reset after configurating cell modules.
+   if (configtype >= BMS_CONTROL_CFG_POWERSUPPLY && configtype <= BMS_CONTROL_CFG_OUTPUT2_CONFIGTYPE){
+       ESP_LOGW(PROCESS_COMMAND_TAG,"Received HW config updates");
+       mConfigurationFlag |= CONFIG_HW_UPDATES;
 
-    // Update the configuration parameter
-    if (cellId == 1) {
-        if ( !CtrlMngrUpdateConfigParam(configtype, param) )
-        {
-            ESP_LOGE(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory for cell id: %d ",configtype, cellId);
-            ESP_LOGE(PROCESS_COMMAND_TAG, "Will still proceed to update the cell modules");
-            return;
-        }
-    }
+   } else if (configtype >= BMS_CELL_CFG_SHUNTING_VOLT && configtype <= BMS_CELL_CFG_LINK_IDLE){
+       ESP_LOGW(PROCESS_COMMAND_TAG,"Received cell config updates");
+       mConfigurationFlag |= CONFIG_CELL_UPDATES;
+   }
 
-    if (cellId == 1 && configtype == BMS_CELL_CFG_LINK_IDLE)
-    {
-        configParam = CtrlMngrGetConfigParam();
+   // Update the configuration parameter
+   if ( !CtrlMngrUpdateConfigParam(configtype, param) ){
+      ESP_LOGE(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory. Check param value.",configtype);
+      return;
+   }
 
-        for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
-        {
-            if (config_update->is_cell_voltage_update == true){
-                ESP_LOGI(PROCESS_COMMAND_TAG, "Updating cell modules configuration parameter.");
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_SHUNTING_VOLT, configParam->max_shunting_cell_voltage, configParam->min_shunting_cell_voltage );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+   if (configtype == BMS_CONFIG_END){ // Bpu to send the BMS_CONFIG_END to notify controller module to start configuring the cell modules.
+       // Start sending rsp command to the cell modules. Sending of rsp command to cell modules will be handled by different task.
+       ESP_LOGW(PROCESS_COMMAND_TAG,"Received config end.");
+       mConfigurationFlag |= CONFIG_COMPLETE;
 
-            if (config_update->is_cell_balance_threshold_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_CRITICAL_VOLT, configParam->max_critical_cell_balance_threshold, configParam->min_critical_cell_balance_threshold );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+   // Cell calibration process.
+   } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
+           configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT ||
+           configtype == BMS_CELL_CFG_CELL_POST_RESISTANCE || configtype == BMS_CELL_CFG_CELL_INITIAL_RESISTANCE ||
+           configtype == BMS_CELL_CFG_CALIB_RESET){
 
-            if (config_update->is_ntc_resistance_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_NTC_RES, configParam->max_ntc_res, configParam->min_ntc_res );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+       if (!GetIntArg(&(cellId))){
+           ESP_LOGE(PROCESS_COMMAND_TAG,"Missing cell Id in the parameter");
+           return;
+       }
+       cell_data_suspend_task();
 
-            if (config_update->is_shunt_ntc_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_SHNT_RTC, configParam->max_shunt_ntc, configParam->min_shunt_ntc );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+       if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
+           CommandAdcGetCurrentBaseline();
 
-            if (config_update->is_cell_resistance_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_CELL_RES, configParam->max_cell_res, 0 );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+       } else if (configtype == BMS_CELL_CFG_CALIB_RESET) {
+           uint16_t data_value[2];
+           data_value[0] = cellId;
+           data_value[1] = param[0];
+           uart_transmit_message("ccl", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
+           ESP_LOGW(PROCESS_COMMAND_TAG,"Sending command to cell module. ccl %d %d",cellId, param[0]);
+           vTaskDelay(200/portTICK_PERIOD_MS);
 
-            if (config_update->is_cell_voltage_hysteresis_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_VOLT_HYST, configParam->cell_volt_hyst, configParam->cell_volt_hyst );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+       } else {
+           uint16_t data_value[3];
+           data_value[0] = cellId;
+           data_value[1] = configtype;
+           data_value[2] = param[0];
+           uart_transmit_message("cal", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
+           ESP_LOGW(PROCESS_COMMAND_TAG,"Sending command to cell module. cal %d %d %d",data_value[0], data_value[1],data_value[2]);
+           vTaskDelay(200/portTICK_PERIOD_MS);
+       }
+       cell_data_resume_task();
+   } else {
+       //do nothing
+       ESP_LOGW(PROCESS_COMMAND_TAG, "Config type: %d", configtype);
+   }
 
-            if (config_update->is_ntc_resistance_hysteresis_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_NTC_HYST, configParam->ntc_res_hyst, configParam->ntc_res_hyst );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+//   free(bpubuff);
 
-            if (config_update->is_sleep_voltage_threshold_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_LOW_BATT, configParam->sleep_voltage_threshold, configParam->sleep_voltage_threshold );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
-        }
-    // Cell calibration process.
-    } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
-            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT ||
-            configtype == BMS_CELL_CFG_CELL_POST_RESISTANCE || configtype == BMS_CELL_CFG_CELL_INITIAL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_RESET){
-
-        if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
-            CommandAdcGetCurrentBaseline();
-
-        } else if (configtype == BMS_CELL_CFG_CALIB_RESET) {
-            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"ccl %d %d", cellId, param[0] );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(200/portTICK_PERIOD_MS);
-        } else {
-            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"cal %d %d %d", cellId, configtype, param[0]);
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(200/portTICK_PERIOD_MS);
-        }
-    }
-
-    // Resume retrieving data after setting the config param
-    cell_data_resume_task();
 }
 
 
@@ -2750,7 +2709,7 @@ static void CommandCalibrateResp(void)
 
     cellData = CtrlMngrGetCellData2(param[0]);
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"CellId: %d with configtype: %d had and offset value of: %d",cellData->cellid,param[1], param[2]);
+    ESP_LOGW(PROCESS_COMMAND_TAG,"Received calibrate response. CellId: %d with configtype: %d had and offset value of: %d",cellData->cellid,param[1], param[2]);
 
     switch (param[1])
     {
@@ -2835,6 +2794,8 @@ static void CommandResetOffset(void)
     char *reqControllerId;
     uint16_t data_value[2];
 
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandResetOffset");
+
     if ( !GetArg(&reqControllerId)){
         ESP_LOGW(PROCESS_COMMAND_TAG, "%s",MISSING_CONTROLLER_ID);
         g_http_command_result = convert_to_json_format(false, "reset calibration");
@@ -2861,21 +2822,15 @@ static void CommandResetOffset(void)
         data_value[1] = configType;
 
         uart_transmit_message("ccl", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
-//        UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+
         g_http_command_result = convert_to_json_format(true, "reset calibration");
 
     }else{
         for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
         {
-//            memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
-//            ESP_LOGI(PROCESS_COMMAND_TAG, "Resetting offset values of cell id: %d",y);
-//            snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "ccl %d %d", y, configType);
-
             data_value[0] = y;
             data_value[1] = configType;
-
             uart_transmit_message("ccl", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
-//            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(CAL_DELAY/portTICK_PERIOD_MS);
         }
         g_http_command_result = convert_to_json_format(true, "Clearing all offset");
