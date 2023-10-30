@@ -14,7 +14,7 @@
 #include <string.h>
 #include <stdarg.h>
 #include <stdbool.h>
-#include <stdio.h>
+//#include <stdio.h>
 #include <inttypes.h>
 //#include <esp_wifi.h>
 #include <cJSON.h>
@@ -45,6 +45,7 @@ static char mCommandLine[COMMAND_LENGTH+1];
 static unsigned mCommandLineIndex;
 static char mCommandLineCell[COMMAND_LENGTH+1];
 static unsigned mCommandLineCellIndex;
+static int mCommandLineArguments;
 static char *mParsePointer;
 static uint8_t mConfigurationFlag;
 static char* s_command_result_buffer;
@@ -73,6 +74,9 @@ const esp_timer_create_args_t external_device_command_time_out_args = {
 
 static void CommandHelp(void);
 static void CommandReset(void);
+static void CommandRadio(void);
+static void CommandRadioId(void);
+static void CommandCell(void);
 static void CommandResetRadio(void);
 static void CommandResetResponse(void);
 static void CommandDeviceInfo(void);
@@ -81,6 +85,7 @@ static void CommandVersionInfoResp(void);
 static void CommandIdentifyFlash(void);
 static void CommandRequestData(void);
 //static void CommandRequestCellData(void);
+static void CommandRequestControllerData(void);
 static void CommandUpdResponse(void);
 static void CommandRequestParameter(void);
 static void CommandRequestParameterResp(void);
@@ -434,6 +439,53 @@ static char* displayOffSetValues()
 
 }
 
+/*
+ * Function     : convert_firmware_version
+ * Description  : Converts the string fw version.
+ *                Currently version format should be followed: X.YY.ZZ ( ex. 1.02.03 )
+ * Parameters   : Status, msg
+ * Returns      : Updated json format to be used for web service
+ */
+static bool convert_firmware_version(const char *string_ver, int *maj, int *min, int *bui, uint8_t size){
+
+    int index = 3;
+    char major_str[index];
+    char minor_str[index];
+    char build_str[index];
+    char *receive_ver;
+    bool ret = true;
+
+    // version format should be 7, X.YY.ZZ ( ex. 1.02.03 )
+    if (size == 7){
+        receive_ver = (char*)malloc(size+1);
+        memset(major_str, 0, sizeof(major_str)/sizeof(char));
+        memset(minor_str, 0, sizeof(minor_str)/sizeof(char));
+        memset(build_str, 0, sizeof(build_str)/sizeof(char));
+        memset(receive_ver, 0, sizeof(char)*size);
+        strcpy(receive_ver, string_ver);
+
+        ESP_LOGD(PROCESS_COMMAND_TAG,"Receive version for conversion: %s", receive_ver);
+
+        snprintf(major_str, index,"%c",receive_ver[0] );
+        snprintf(minor_str, index,"%c%c",receive_ver[2],receive_ver[3] );
+        snprintf(build_str, index,"%c%c",receive_ver[5],receive_ver[6] );
+
+
+        ESP_LOGW(PROCESS_COMMAND_TAG,"major: %s", major_str);
+        ESP_LOGW(PROCESS_COMMAND_TAG,"minor: %s", minor_str);
+        ESP_LOGW(PROCESS_COMMAND_TAG,"build: %s", build_str);
+
+        (*maj) = atoi(major_str);
+        (*min) = atoi(minor_str);
+        (*bui) = atoi(build_str);
+        free(receive_ver);
+    } else {
+        ret = false;
+    }
+    return ret;
+}
+
+
 
 
 /*
@@ -455,7 +507,7 @@ void SendCellToSleep(uint8_t cellid, bool sleepStatus)
 
     cellData->cell_sleep_status = true;
     set_one_cell_module_to_sleep(true);
-    ESP_LOGW(PROCESS_COMMAND_TAG, "send sleep cmd to cell id: %d", cellid);
+    ESP_LOGD(PROCESS_COMMAND_TAG, "send sleep cmd to cell id: %d", cellid);
 
 }
 
@@ -474,6 +526,9 @@ static void resetParsing(char* command)
 
 static const TCommand commandTable[] = {
 	{ "hlp",    CommandHelp,  "none"  },
+	{ "rdd",    CommandRadio, "Radio" },
+    { "rai",    CommandRadioId, "Radio id" },
+    { "cel",    CommandCell, "Cell" },
 	{ "rst",    CommandReset, "Reset" },
 	{ "rtp",    CommandResetResponse, "<none>" },
 	{ "nfo",    CommandDeviceInfo, "Info" },
@@ -482,6 +537,7 @@ static const TCommand commandTable[] = {
 	{ "idt",    CommandIdentifyFlash, "<id> [count]" },
 	{ "upd",    CommandRequestData, "<id> <state> <shnt>" },
 	{ "rpd",    CommandUpdResponse, "cellid, volt, temp, temp_ext current, resistance, shunt." },
+//    { "upc",    CommandRequestControllerData, "<id> <bpustate> <fromcell> <tocell>" },
 //    { "rcd",    CommandRequestCellData, "<id>" },
 	{ "rsp",    CommandRequestParameter, "<id> <flag> <hi> <lo> Set remote params" },
 	{ "rrp",    CommandRequestParameterResp, "<id> <status>" },
@@ -533,12 +589,19 @@ static const TCommand commandTable[] = {
  * Parameters   :
  * Returns      :
  */
-bool SendBroadCastPairResp(uint8_t cellid)
+bool SendBroadCastPairResp(uint8_t numCells)
 {
     int outString;
     char *xbuffer;
+    uint16_t version;
+    int major = 0, minor = 0, build = 0;
+    const esp_app_desc_t *ver;
+    ver = esp_ota_get_app_description();
 
-    outString = asprintf(&xbuffer,"brp %d", cellid );
+    convert_firmware_version(ver->version, &major, &minor, &build, strlen(ver->version) );
+    ESP_LOGI(PROCESS_COMMAND_TAG,"major: %d and minor : %d, build: %d", major, minor, build);
+    version = ((major << 12 ) | (minor << 8)) | build;
+    outString = asprintf(&xbuffer,"brp %d %d", numCells, version);
     ESP_LOGI(PROCESS_COMMAND_TAG, "CommandSendPairResponse: %s", xbuffer);
     if ( !UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_RADIO_CHIP) )
     {
@@ -546,7 +609,6 @@ bool SendBroadCastPairResp(uint8_t cellid)
     }
 
     free(xbuffer);
-
     return true;
 }
 
@@ -657,6 +719,146 @@ static void CommandReset(void)
 
     vTaskDelay(5000/portTICK_PERIOD_MS);
     cell_data_resume_task();
+}
+
+/*
+ * Function     : CommandRadio
+ * Description  : This command sends command to the radio chip.
+ *
+ * Parameters   : variable
+ * Returns      : None
+ */
+static void CommandRadio(void)
+{
+    char *cmd;
+    int param[mCommandLineArguments-1];
+    char *xbuffer;
+    int outString=0;
+
+    if (!GetArg(&cmd) ) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "error");
+        return;
+
+    } else {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "cmd: %s", cmd );
+        outString += asprintf(&xbuffer, "%s", cmd);
+        for (int i = 0; i < mCommandLineArguments-1; i++) {
+            if ( !GetIntArg(&(param[i]) )){
+                return;
+            }
+            ESP_LOGW(PROCESS_COMMAND_TAG, "param%d: %d", i, param[i] );
+            char *s;
+            outString += asprintf(&s, " %d", param[i]);
+            strcat(xbuffer, s);
+
+        }
+        ESP_LOGW(PROCESS_COMMAND_TAG, "outstring %d", outString );
+
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Send command to radio %s", xbuffer);
+        UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_RADIO_CHIP);
+        g_http_command_result = convert_to_json_format(true, "Sent command to radio");
+
+    }
+    free(xbuffer);
+
+}
+
+/*
+ * Function     : CommandRadio
+ * Description  : This command sends command to the radio chip.
+ *
+ * Parameters   : variable
+ * Returns      : None
+ */
+static void CommandRadioId(void)
+{
+    char *cmd;
+    char *id;
+    int param[mCommandLineArguments-2];
+    char *xbuffer;
+    int outString=0;
+
+    if (!GetArg(&cmd) || !GetArg(&id)) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "error");
+        return;
+
+    } else {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "cmd: %s %s", cmd, id );
+        outString += asprintf(&xbuffer, "%s %s", cmd, id);
+        for (int i = 0; i < mCommandLineArguments-2; i++) {
+            if ( !GetIntArg(&(param[i]) )){
+                return;
+            }
+            ESP_LOGW(PROCESS_COMMAND_TAG, "param%d: %d", i, param[i] );
+            char *s;
+            outString += asprintf(&s, " %d", param[i]);
+            strcat(xbuffer, s);
+
+        }
+        ESP_LOGW(PROCESS_COMMAND_TAG, "outstring %d", outString );
+
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Send command to radio %s", xbuffer);
+        UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_RADIO_CHIP);
+        g_http_command_result = convert_to_json_format(true, "Sent command to radio");
+
+    }
+    free(xbuffer);
+
+}
+
+/*
+ * Function     : CommandCell
+ * Description  : This command sends a command to the cells.
+ *
+ * Parameters   : variable
+ * Returns      : None
+ */
+static void CommandCell(void)
+{
+    char *cmd;
+    char *params="";
+    int param[1];
+    char xbuffer[CELLBUFFERTRANSMITSIZE];
+    //int outString=0;
+    //memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
+
+
+    if (!GetArg(&cmd)) {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "error");
+        return;
+
+    } else {
+        ESP_LOGW(PROCESS_COMMAND_TAG, "cmd: %s", cmd );
+        //snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s", cmd);
+
+        //outString += asprintf(&xbuffer, "%s", cmd);
+        for (int i = 0; i < mCommandLineArguments-1; i++) {
+            if ( !GetIntArg(&(param[0]))){
+                return;
+            }
+            //ESP_LOGW(PROCESS_COMMAND_TAG, "param%d: %d", i, param[i] );
+            char *s = "";
+//            outString += asprintf(&s, " %d", param[i]);
+            asprintf(&s, " %d", param[0]);
+
+            strcat(params, s);
+            free(s);
+
+        }
+//        ESP_LOGW(PROCESS_COMMAND_TAG, "outstring %d", outString );
+        snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "%s%s", cmd, params);
+
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Send %s command to cell ", xbuffer);
+        ESP_LOGW(PROCESS_COMMAND_TAG, "Length %d ", strlen(xbuffer));
+
+        UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+
+        g_http_command_result = convert_to_json_format(true, "Send command to cell ");
+
+    }
+    free(xbuffer);
+
+
 }
 
 /*
@@ -901,7 +1103,7 @@ static void CommandVersionInfoResp(void){
         }
 
         device_info = CtrlMngrControlInfo();
-        snprintf(device_info->radio_fw_version,20, "%s, %s %d, %d",verInfo, month, day, year);
+        snprintf(device_info->radio_fw_version,sizeof(device_info->radio_fw_version), "%s, Build date: %s %d, %d",verInfo, month, day, year);
         ESP_LOGW(PROCESS_COMMAND_TAG,"Radio fw: %s",device_info->radio_fw_version);
 
     }else{
@@ -1102,7 +1304,7 @@ static void CommandIdentifyFlash(void)
         return;
     }
 
-    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash.");
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandIdentifyFlash. param[0]: %d, param[1]: %d",param[0], param[1]);
 
     if (param[0] != 0){
 
@@ -1152,7 +1354,7 @@ static void CommandRequestData(void)
         return;
     }
 
-    ESP_LOGW(PROCESS_COMMAND_TAG, "Received UPD command from msp430. upd %d %d %d",param[0], param[1], param[2]);
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Received UPD command from msp430. upd %d %d %d",param[0], param[1], param[2]);
 
     cellData = CtrlMngrGetCellData2(param[0]);
 
@@ -1171,7 +1373,7 @@ static void CommandRequestData(void)
     cellData->bpu_status = param[1];
     cellData->control_shunt = param[2];
 
-    outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d %d ",
+    outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d",
             rpdResp,
             cellData->cellid,
             cellData->volt,
@@ -1180,17 +1382,142 @@ static void CommandRequestData(void)
             cellData->ntc_res,
             cellData->ntc_res_external,
             cellData->ntc_res_B,
-            cellData->ntc_res_external_B,
-            cellData->cell_shunt_status,
+//            cellData->ntc_res_external_B,
             cellData->cell_alarm_status,
+            cellData->cell_shunt_status,
             cellData->cell_sleep_request );
 
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
     UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
 
     free(xbuffer);
 }
+
+///*
+// * Function     : CommandRequestControllerData
+// * Description  : Upc command received from msp430, requesting for cell data.
+// * Parameters   :
+// * Returns      :
+// */
+//static void CommandRequestControllerData(void)
+//{
+//    int bpuStatus, outstring;
+//    char *xbuffer;
+//
+//    char *reqControllerId;
+//
+//    if ( !GetArg(&reqControllerId)){
+//        g_http_command_result = convert_to_json_format(true,"Invalid controller ID");
+//        return;
+//    }
+//
+//    if (!checkControllerId(reqControllerId)){
+//       return;
+//    }
+//
+//    cell_data_t *cellData;
+//    int rssi = 0; // For serial communication, rssi level is set to 0.
+//    cJSON *root, *data, *cell;
+//    int numCells;
+//
+//    if (GetPairingStatus()!=PAIRING_DISABLE){
+//        ESP_LOGW(PROCESS_COMMAND_TAG, "Controller is currently in pairing state. Retrieval of cell data not permitted." );
+//        return;
+//    }
+//
+//    if ( !GetIntArg(&(bpuStatus))){
+//        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameter. No Bpu Status");
+//    }
+//
+////    if ( !GetIntArg(&(fromCellId)) || !GetIntArg(&(toCellId))) {
+//    if ( !GetIntArg(&(numCells)) ) {
+//
+//        ESP_LOGW(PROCESS_COMMAND_TAG, "Retrieving all cell modules in this controller.");
+////        fromCellId = 1;
+////        toCellId = CtrlMngrGetNumberCellsPaired();
+//        numCells = CtrlMngrGetNumberCellsPaired();
+//    } else {
+////        if (fromCellId > toCellId){
+////            ESP_LOGW(PROCESS_COMMAND_TAG, "toCellId should be greater than fromCellId. fromCellId: %d, toCellId: %d",fromCellId,toCellId );
+////            return;
+////        }
+//
+////        if (fromCellId == 0){
+////            ESP_LOGW(PROCESS_COMMAND_TAG, "fromCellId should not be zero.");
+////            return;
+////        }
+//
+//        if (numCells > CtrlMngrGetNumberCellsPaired()){
+//            ESP_LOGW(PROCESS_COMMAND_TAG, "numCells is greater than the total number of cells connected to this controller.");
+//            return;
+//        }
+//    }
+//
+//    ESP_LOGW(PROCESS_COMMAND_TAG, "Received UPC command from msp430. upc %d", numCells);
+//
+//    ESP_LOGD(PROCESS_COMMAND_TAG,"External device retrieving cell data from %d cells.", numCells );
+//    char *rpdResp = "rpd";
+//
+//    outstring = 0;
+//    ESP_LOGI(PROCESS_COMMAND_TAG, "Send to msp430: %s ",rpdResp );
+//
+////    outstring = asprintf(&xbuffer,"%s %d ",
+////            rpcResp,
+////            (toCellId - fromCellId) + 1 );
+////    UartPartialTransmitMessage((uint8_t *)xbuffer, outstring, UART_NUM_RADIO_CHIP);
+//
+//    for (int x = 1; x <= numCells; x++){
+//
+//        cellData = CtrlMngrGetCellData2(x);
+//
+//        cellData->bpu_status = bpuStatus;
+//
+//        outstring = asprintf(&xbuffer,"%s %d %d %d %d %d %d %d %d %d %d",
+//                    rpdResp,
+//                    cellData->cellid,
+////                    cellData->status,
+//                    cellData->volt,
+//                    cellData->resistance,
+//                    cellData->current,
+//                    cellData->ntc_res,
+//                    cellData->ntc_res_external,
+//                    cellData->ntc_res_B,
+//        //            cellData->ntc_res_external_B,
+//                    cellData->cell_shunt_status,
+//                    cellData->cell_alarm_status,
+//                    cellData->cell_sleep_request );
+//
+////        asprintf(&g_http_command_result, "%s ", xbuffer);
+////        ESP_LOGW(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
+////        UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
+//
+//        if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+//            ESP_LOGW(PROCESS_COMMAND_TAG,"Transmitting cell data back to external device");
+//            UartTransmitMessage((uint8_t*)xbuffer, outstring, UART_NUM_EXTERNAL_DEVICE);
+//        }else if (requestingProcess() == PROCESSTYPE_HTTPD){
+//            asprintf(&g_http_command_result, "%s ", xbuffer);
+//        }else if (requestingProcess() == PROCESSTYPE_RADIO_CHIP){
+//            ESP_LOGW(PROCESS_COMMAND_TAG, "Sending to msp430: %s",xbuffer);
+//            UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO_CHIP);
+//        }
+//
+//        vTaskDelay(800/portTICK_PERIOD_MS);
+//
+//    }
+//
+////    char *end = "";
+////    if (requestingProcess() == PROCESSTYPE_EXTERNAL_DEVICE){
+////        ESP_LOGW(PROCESS_COMMAND_TAG,"Transmitting cell data back to external device");
+////        UartTransmitMessage((uint8_t *)end, 0, UART_NUM_EXTERNAL_DEVICE);
+////        ESP_LOGW(PROCESS_COMMAND_TAG,"Transmission complete.");
+////    }else if (requestingProcess() == PROCESSTYPE_RADIO_CHIP){
+////        ESP_LOGW(PROCESS_COMMAND_TAG,"Transmitting cell data back to radio");
+////        UartTransmitMessage((uint8_t *)end, 0, UART_NUM_RADIO_CHIP);
+////        ESP_LOGW(PROCESS_COMMAND_TAG,"Transmission complete.");
+////    }
+//    free(xbuffer);
+//}
 
 /*
  * Function     : CommandRequestCellData
@@ -1313,7 +1640,7 @@ static void CommandUpdResponse(void){
 
     if ( cellData->cell_sleep_request == true )
     {
-        ESP_LOGI(PROCESS_COMMAND_TAG,"Cell id %d requesting to go to sleep",cellData->cellid);
+        ESP_LOGD(PROCESS_COMMAND_TAG,"Cell id %d requesting to go to sleep",cellData->cellid);
         SendCellToSleep(cellData->cellid, cellData->cell_sleep_request);
     }
 
@@ -1324,7 +1651,7 @@ static void CommandUpdResponse(void){
 ////        LED_ALARM_ON();
 //    }
 
-    ESP_LOGI(PROCESS_COMMAND_TAG, "Processing cell data: rpd %d %d %d %d %d %d %d %d %d",
+    ESP_LOGD(PROCESS_COMMAND_TAG, "Processing cell data: rpd %d %d %d %d %d %d %d %d %d",
         cellData->cellid,
         cellData->volt,
         cellData->ntc_res,
@@ -1349,131 +1676,90 @@ static void CommandUpdResponse(void){
 
 /*
  * Function     : CommandRequestParameter
- * Description  : This function will update the config parameters of all cell module
- *                connected to the controller.
- * Parameters   :
+ * Description  : Command received from the radio module for configuration, calibration and clearing calibration offset.
+ *                RSP command.
+ * Parameters   : configType:
+ *                param[0]
+ *                param[1]
+ *                cellId -> If cellId is supplied, then it is a process for calibration or clearing of calibration offset.
+ *                          If cellId is not supplied, then it is a configuration process.
  * Returns      :
  */
 static void CommandRequestParameter(void)
 {
-    int cellId;
     int configtype;
-    int param[2];
-    char xbuffer[CELLBUFFERTRANSMITSIZE];
-    cell_configuration_parameter_t *configParam;
-    updateStatusConfig_t *config_update;
-    config_update = get_config_status_update();
+   int param[2];
+//   char *bpubuff;
+   int cellId;
 
-    if ( !GetIntArg(&(cellId) ) || !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestParameter, Invalid parameters");
-        return;
-    }
+   if ( !GetIntArg(&(configtype) ) || !GetIntArg(&(param[0])) || !GetIntArg(&(param[1]))) {
+       ESP_LOGW(PROCESS_COMMAND_TAG, "CommandRequestParameter, Invalid parameters. configtype: %d, param[0]: %d, param[1]: %d",configtype, param[0], param[1]);
+       return;
+   }
 
-    if ((configtype > BMS_CELL_CFG_CALIB_RESET) || (configtype < BMS_CELL_CFG_SHUNTING_VOLT) )
-    {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid configtype, %d",configtype);
-        return;
-    }
+   ESP_LOGI(PROCESS_COMMAND_TAG, "CommandRequestParameter, rsp command. Configtype: %d, param[0]: %d, param[1]: %d", configtype,param[0], param[1] );
 
-    // Suspend retrieving data from the cell module when updating config param
-    cell_data_suspend_task();
+   // Set the flag for Hardware configuration settings. If set to true, the controller module needs to reset after configurating cell modules.
+   if (configtype >= BMS_CONTROL_CFG_POWERSUPPLY && configtype <= BMS_CONTROL_CFG_OUTPUT2_CONFIGTYPE){
+       ESP_LOGW(PROCESS_COMMAND_TAG,"Received HW config updates");
+       mConfigurationFlag |= CONFIG_HW_UPDATES;
 
-    // Update the configuration parameter
-    if (cellId == 1) {
-        if ( !CtrlMngrUpdateConfigParam(configtype, param) )
-        {
-            ESP_LOGE(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory for cell id: %d ",configtype, cellId);
-            ESP_LOGE(PROCESS_COMMAND_TAG, "Will still proceed to update the cell modules");
-            return;
-        }
-    }
+   } else if (configtype >= BMS_CELL_CFG_SHUNTING_VOLT && configtype <= BMS_CELL_CFG_LINK_IDLE){
+       ESP_LOGW(PROCESS_COMMAND_TAG,"Received cell config updates");
+       mConfigurationFlag |= CONFIG_CELL_UPDATES;
+   }
 
-    if (cellId == 1 && configtype == BMS_CELL_CFG_LINK_IDLE)
-    {
-        configParam = CtrlMngrGetConfigParam();
+   // Update the configuration parameter
+   if ( !CtrlMngrUpdateConfigParam(configtype, param) ){
+      ESP_LOGE(PROCESS_COMMAND_TAG, "Failed to save config parameter [%d] to flash memory. Check param value.",configtype);
+      return;
+   }
 
-        for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
-        {
-            if (config_update->is_cell_voltage_update == true){
-                ESP_LOGI(PROCESS_COMMAND_TAG, "Updating cell modules configuration parameter.");
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_SHUNTING_VOLT, configParam->max_shunting_cell_voltage, configParam->min_shunting_cell_voltage );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+   if (configtype == BMS_CONFIG_END){ // Bpu to send the BMS_CONFIG_END to notify controller module to start configuring the cell modules.
+       // Start sending rsp command to the cell modules. Sending of rsp command to cell modules will be handled by different task.
+       ESP_LOGW(PROCESS_COMMAND_TAG,"Received config end.");
+       mConfigurationFlag |= CONFIG_COMPLETE;
 
-            if (config_update->is_cell_balance_threshold_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_CRITICAL_VOLT, configParam->max_critical_cell_balance_threshold, configParam->min_critical_cell_balance_threshold );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+   // Cell calibration process.
+   } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
+           configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT ||
+           configtype == BMS_CELL_CFG_CELL_POST_RESISTANCE || configtype == BMS_CELL_CFG_CELL_INITIAL_RESISTANCE ||
+           configtype == BMS_CELL_CFG_CALIB_RESET){
 
-            if (config_update->is_ntc_resistance_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_NTC_RES, configParam->max_ntc_res, configParam->min_ntc_res );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+       if (!GetIntArg(&(cellId))){
+           ESP_LOGE(PROCESS_COMMAND_TAG,"Missing cell Id in the parameter");
+           return;
+       }
+       cell_data_suspend_task();
 
-            if (config_update->is_shunt_ntc_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_SHNT_RTC, configParam->max_shunt_ntc, configParam->min_shunt_ntc );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+       if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
+           CommandAdcGetCurrentBaseline();
 
-            if (config_update->is_cell_resistance_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_CELL_RES, configParam->max_cell_res, 0 );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+       } else if (configtype == BMS_CELL_CFG_CALIB_RESET) {
+           uint16_t data_value[2];
+           data_value[0] = cellId;
+           data_value[1] = param[0];
+           uart_transmit_message("ccl", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
+           ESP_LOGW(PROCESS_COMMAND_TAG,"Sending command to cell module. ccl %d %d",cellId, param[0]);
+           vTaskDelay(200/portTICK_PERIOD_MS);
 
-            if (config_update->is_cell_voltage_hysteresis_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_VOLT_HYST, configParam->cell_volt_hyst, configParam->cell_volt_hyst );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+       } else {
+           uint16_t data_value[3];
+           data_value[0] = cellId;
+           data_value[1] = configtype;
+           data_value[2] = param[0];
+           uart_transmit_message("cal", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
+           ESP_LOGW(PROCESS_COMMAND_TAG,"Sending command to cell module. cal %d %d %d",data_value[0], data_value[1],data_value[2]);
+           vTaskDelay(200/portTICK_PERIOD_MS);
+       }
+       cell_data_resume_task();
+   } else {
+       //do nothing
+       ESP_LOGW(PROCESS_COMMAND_TAG, "Config type: %d", configtype);
+   }
 
-            if (config_update->is_ntc_resistance_hysteresis_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_NTC_HYST, configParam->ntc_res_hyst, configParam->ntc_res_hyst );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
+//   free(bpubuff);
 
-            if (config_update->is_sleep_voltage_threshold_update == true){
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_LOW_BATT, configParam->sleep_voltage_threshold, configParam->sleep_voltage_threshold );
-                UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-                ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-                vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
-            }
-        }
-    // Cell calibration process.
-    } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
-            configtype == BMS_CELL_CFG_CALIB_CELL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT ||
-            configtype == BMS_CELL_CFG_CELL_POST_RESISTANCE || configtype == BMS_CELL_CFG_CELL_INITIAL_RESISTANCE || configtype == BMS_CELL_CFG_CALIB_RESET){
-
-        if (configtype == BMS_CELL_CFG_CALIB_CELL_CURRENT){
-            CommandAdcGetCurrentBaseline();
-
-        } else if (configtype == BMS_CELL_CFG_CALIB_RESET) {
-            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"ccl %d %d", cellId, param[0] );
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(200/portTICK_PERIOD_MS);
-        } else {
-            snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"cal %d %d %d", cellId, configtype, param[0]);
-            UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
-            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
-            vTaskDelay(200/portTICK_PERIOD_MS);
-        }
-    }
-
-    // Resume retrieving data after setting the config param
-    cell_data_resume_task();
 }
 
 
@@ -1712,14 +1998,14 @@ static void CommandBroadCastPairReq(void)
  */
 static void CommandBroadCastPairResp(void) //TODO: We don't need to to receive and process brp <cell id>, since we should be the one to send it.
 {
-    int cellid;
+    int numCells;
 
-    if ( !GetIntArg(&(cellid)) ) {
+    if ( !GetIntArg(&(numCells)) ) {
         ESP_LOGE(PROCESS_COMMAND_TAG, "Invalid parameters");
         return;
     }
 
-    SendBroadCastPairResp(cellid);
+    SendBroadCastPairResp(numCells);
 }
 
 /*
@@ -1738,7 +2024,7 @@ static void CommandBroadCastPairingPaired(void)
         return;
     }
 
-    SetBpuPairingState(BPU_PAIRING_BROADCAST_PAIRING_PAIRED);
+    SetBpuPairingState(BPU_PAIRING_COMPLETED);
 
 }
 
@@ -2423,7 +2709,7 @@ static void CommandCalibrateResp(void)
 
     cellData = CtrlMngrGetCellData2(param[0]);
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"CellId: %d with configtype: %d had and offset value of: %d",cellData->cellid,param[1], param[2]);
+    ESP_LOGW(PROCESS_COMMAND_TAG,"Received calibrate response. CellId: %d with configtype: %d had and offset value of: %d",cellData->cellid,param[1], param[2]);
 
     switch (param[1])
     {
@@ -2508,6 +2794,8 @@ static void CommandResetOffset(void)
     char *reqControllerId;
     uint16_t data_value[2];
 
+    ESP_LOGW(PROCESS_COMMAND_TAG, "CommandResetOffset");
+
     if ( !GetArg(&reqControllerId)){
         ESP_LOGW(PROCESS_COMMAND_TAG, "%s",MISSING_CONTROLLER_ID);
         g_http_command_result = convert_to_json_format(false, "reset calibration");
@@ -2534,21 +2822,15 @@ static void CommandResetOffset(void)
         data_value[1] = configType;
 
         uart_transmit_message("ccl", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
-//        UartTransmitMessage((uint8_t*)xbuffer, CELLBUFFERTRANSMITSIZE,  UART_NUM_CELL_MODULES);
+
         g_http_command_result = convert_to_json_format(true, "reset calibration");
 
     }else{
         for (int y = 1; y <= CtrlMngrGetNumberCellsPaired(); y++)
         {
-//            memset(xbuffer, 0, CELLBUFFERTRANSMITSIZE);
-//            ESP_LOGI(PROCESS_COMMAND_TAG, "Resetting offset values of cell id: %d",y);
-//            snprintf( xbuffer, CELLBUFFERTRANSMITSIZE, "ccl %d %d", y, configType);
-
             data_value[0] = y;
             data_value[1] = configType;
-
             uart_transmit_message("ccl", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
-//            ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
             vTaskDelay(CAL_DELAY/portTICK_PERIOD_MS);
         }
         g_http_command_result = convert_to_json_format(true, "Clearing all offset");
@@ -2695,7 +2977,13 @@ void ProcessCommandLine(char* commandLine)
   char str[4] = { 0, 0, 0, 0 };
 
   ESP_LOGD(PROCESS_COMMAND_TAG, "ProcessCommandLine: %s", commandLine);
-
+  mCommandLineArguments = 0;
+  char *ptr = commandLine;
+  while((ptr = strchr(ptr, ' ')) != NULL) {
+      mCommandLineArguments++;
+      ptr++;
+  }
+  ESP_LOGD(PROCESS_COMMAND_TAG, "ProcessCommandLine: %d arguments", mCommandLineArguments);
   for (i = 0; commandTable[i].commandCharacter != 0; i++)
   {
   	memcpy(str, commandLine, 3);

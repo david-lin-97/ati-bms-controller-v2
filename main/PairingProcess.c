@@ -9,7 +9,7 @@
 #include "PairingProcess.h"
 #include "esp_timer.h"
 
-#define PAIRING_REQ_TIMEOUT                      6000000 //microseconds
+#define PAIRING_REQ_TIMEOUT                      2000000 //microseconds
 
 
 

@@ -350,6 +350,35 @@ bool uart_transmit_message(char *cmd, uint16_t *p_data_value, uint8_t size, Uart
 }
 
 /*
+ * Function     : UartPartialTransmitMessage
+ * Description  : Transmit partial data through a serial line either RS-232 or RS-485 protocol.
+ * Parameters   :
+ * Returns      :
+ */
+bool UartPartialTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum){
+
+    bool ret;
+
+    if (uartNum == UART_NUM_EXTERNAL_DEVICE){
+        vTaskDelay(25/portTICK_PERIOD_MS);
+    }
+
+    if ( uart_write_bytes(uartNum, (uint8_t*)msg, size) != size ){
+        ret = false;
+        ESP_LOGE(UART_TAG, "Failed to send the data to the UART. message: %s", msg);
+    }else{
+        ret = true;
+    }
+
+    if (uartNum == UART_NUM_EXTERNAL_DEVICE){
+        ESP_ERROR_CHECK(uart_wait_tx_done(UART_NUM_EXTERNAL_DEVICE, portMAX_DELAY));
+        ESP_ERROR_CHECK(uart_flush_input(UART_NUM_EXTERNAL_DEVICE));
+    }
+
+    return ret;
+}
+
+/*
  * Function     : UartRadioEventTask
  * Description  : Receiving data through a serial line from the radio.
  * Parameters   : None

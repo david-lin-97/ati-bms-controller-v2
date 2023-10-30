@@ -44,6 +44,13 @@ h4 {
 	color: #1d3557;
 }
 
+#latest_radio_firmware, #latest_radio_firmware_label {
+	display:inline;
+}
+#latest_radio_firmware {
+	color: #1d3557;
+}
+
 #total_cells_id_label, #total_cells_id {
 	display:inline;
 }
