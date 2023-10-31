@@ -61,7 +61,7 @@ static void external_paring_req(){
 
    out = cJSON_PrintUnformatted(root);
    outString = asprintf(&xbuffer,"%s",out);
-   UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL_DEVICE);
+   UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_EXTERNAL);
 
    cJSON_free(out);
    cJSON_Delete(root);

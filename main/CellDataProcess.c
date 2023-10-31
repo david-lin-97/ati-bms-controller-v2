@@ -38,7 +38,7 @@ static void resetCellId(uint8_t cellId){
     uint16_t data_value[1];
     data_value[0] = (uint16_t)cellId;
     ESP_LOGW(CELLDATA_TAG, "CellId %d not responding. Cell will be automatically reset", cellId);
-    uart_transmit_message("rst", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
+    uart_transmit_message("rst", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL);
 }
 
 /*
@@ -138,7 +138,7 @@ static bool get_celldata_update(uint8_t cellId)
             cell_data.bpu_status,
             cell_data.control_shunt);
 
-    if ( !uart_transmit_message("upd", param, sizeof(param)/sizeof(param[0]), UART_NUM_CELL_MODULES) ){
+    if ( !uart_transmit_message("upd", param, sizeof(param)/sizeof(param[0]), UART_NUM_CELL) ){
         ESP_LOGE(CELLDATA_TAG, "Failed to send command to cell id %d", cellId);
     }
 
