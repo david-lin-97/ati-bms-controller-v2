@@ -485,6 +485,22 @@ static bool convert_firmware_version(const char *string_ver, int *maj, int *min,
     return ret;
 }
 
+/*
+ * Function     : reset_timer_control_shunt
+ * Description  : Restarts the timer when either upd or xup command is received.
+ * Parameters   : None
+ * Returns      : None
+ */
+static void reset_timer_control_shunt()
+{
+    if (esp_timer_is_active(s_external_device_command_time_out_hanlder)){
+        ESP_ERROR_CHECK(esp_timer_stop(s_external_device_command_time_out_hanlder));
+        ESP_ERROR_CHECK(esp_timer_start_once(s_external_device_command_time_out_hanlder, EXTERNAL_CMD_TIMEOUT));
+    }else{
+        ESP_ERROR_CHECK(esp_timer_start_once(s_external_device_command_time_out_hanlder, EXTERNAL_CMD_TIMEOUT));
+    }
+}
+
 
 
 
@@ -539,7 +555,7 @@ static const TCommand commandTable[] = {
 	{ "rpd",    CommandUpdResponse, "cellid, volt, temp, temp_ext current, resistance, shunt." },
 //    { "upc",    CommandRequestControllerData, "<id> <bpustate> <fromcell> <tocell>" },
 //    { "rcd",    CommandRequestCellData, "<id>" },
-	{ "rsp",    CommandRequestParameter, "<id> <flag> <hi> <lo> Set remote params" },
+	{ "rsp",    CommandRequestParameter, " controllerid type <hi> <lo> cellid" },
 	{ "rrp",    CommandRequestParameterResp, "<id> <status>" },
 	{ "pst",    CommandStartPair,  "Start Pair" },
     { "srn",    CommandRadioSetRfidAdr,  "<id>" },
@@ -1355,6 +1371,7 @@ static void CommandRequestData(void)
     }
 
     ESP_LOGD(PROCESS_COMMAND_TAG, "Received UPD command from msp430. upd %d %d %d",param[0], param[1], param[2]);
+    reset_timer_control_shunt();
 
     cellData = CtrlMngrGetCellData2(param[0]);
 
@@ -1676,9 +1693,10 @@ static void CommandUpdResponse(void){
 
 /*
  * Function     : CommandRequestParameter
- * Description  : Command received from the radio module for configuration, calibration and clearing calibration offset.
+ * Description  : Command for configuration, calibration and clearing calibration offset.
  *                RSP command.
- * Parameters   : configType:
+ * Parameters   : controllerId: Not needed if rsp command from radio module.
+ *                configType:
  *                param[0]
  *                param[1]
  *                cellId -> If cellId is supplied, then it is a process for calibration or clearing of calibration offset.
@@ -1832,6 +1850,7 @@ static void CommandRequestParameterResp(void)
  *                cellId: If cell Id is provided, then it is a process for calibration.
  * Returns      : None
  */
+//TODO: xrp was consolidated to rsp command. This can be deleted. 01-11-2023
 static void CommandUpdateConfig(void)
 {
     int configtype, outString;
@@ -1935,46 +1954,43 @@ static void CommandUpdateConfig(void)
 
 /*
  * Function     : CommandStartPair
- * Description  : Receive pst command from the radio chip from the uart
- *              : This will only be called once to initiate the pairing process.
- *              : The next pst command should be called by SendBroadCastStartPair()
+ * Description  : Command to initiate pairing between bpu and controllers.
  * Parameters   : None: Pairing of controller module and cell modules
  *                param[0] : Any parameter will start radio, controller and cell module pairing.
  * Returns      : None
  */
 static void CommandStartPair(void)
 {
-    uint16_t outstring;
-    char *xbuffer;
+    uint16_t outstring = 0;
+    char *xbuffer = "";
     char *pst = "pst";
-    int param[1];
-    char *reqControllerId;
-
-    if (requestingProcess() != PROCESSTYPE_RADIO){
-        if ( !GetArg(&reqControllerId)){
-            g_http_command_result = convert_to_json_format(false, MISSING_CONTROLLER_ID );
-            return;
-        }
-        if (!checkControllerId(reqControllerId)){
-           return;
-        }
-    }
+    int param[1] = {0};
 
     ESP_LOGI(PROCESS_COMMAND_TAG, "Start Pairing Process");
-    cell_data_suspend_task();
-    resume_pairing_task();
-    vTaskDelay(500/portTICK_PERIOD_MS);
 
-    g_http_command_result = convert_to_json_format(true,"Pairing Started");
+    if (requestingProcess() == PROCESSTYPE_EXTERNAL) {
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Pairing request from bpu serial line.");
+        resume_external_pairing_task();
+        g_external_pairing_signal_status |= EXTERNAL_PAIRING_CMD_RECEIVE;
+        external_pairing_app_send_message(EXTERNAL_PAIRING_DETECTED);
 
-    if ( GetIntArg(&(param[0]))){
-        outstring = asprintf(&xbuffer,"%s",pst);
-        UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO);
-        free(xbuffer);
+    } else {
+
+        cell_data_suspend_task();
+        resume_pairing_task();
+        vTaskDelay(500/portTICK_PERIOD_MS);
+
+        g_http_command_result = convert_to_json_format(true,"Pairing Started");
+
+        if ( GetIntArg(&(param[0]))){
+            outstring = asprintf(&xbuffer,"%s",pst);
+            UartTransmitMessage((uint8_t*)xbuffer, outstring,  UART_NUM_RADIO);
+            free(xbuffer);
+        }
+
+        pairing_app_send_message( PAIRING_STARTED );
+        SetBpuPairingState(BPU_PAIRING_STARTED);
     }
-
-    pairing_app_send_message( PAIRING_STARTED );
-    SetBpuPairingState(BPU_PAIRING_STARTED);
 }
 
 /*
@@ -2244,12 +2260,7 @@ static void CommandExternalDevUpdateShunt(void){
     }
 
     ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevUpdateShunt");
-    if (esp_timer_is_active(s_external_device_command_time_out_hanlder)){
-        ESP_ERROR_CHECK(esp_timer_stop(s_external_device_command_time_out_hanlder));
-        ESP_ERROR_CHECK(esp_timer_start_once(s_external_device_command_time_out_hanlder, EXTERNAL_CMD_TIMEOUT));
-    }else{
-        ESP_ERROR_CHECK(esp_timer_start_once(s_external_device_command_time_out_hanlder, EXTERNAL_CMD_TIMEOUT));
-    }
+    reset_timer_control_shunt();
 
     for (int cellId = 1; cellId <= CtrlMngrGetNumberCellsPaired(); cellId++){
         cellData = CtrlMngrGetCellData2(cellId);
@@ -2332,6 +2343,7 @@ static void CommandExternalDevPairAck(void){
  * Parameters   :
  * Returns      :
  */
+//TODO: xpr command was consolidated with pst command. This can be deleted. 01-11-2023
 static void CommandExternalDevPair(void){
     ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevPair");
     resume_external_pairing_task();
@@ -3267,12 +3279,13 @@ void ProcessCommandConfigure(){
     }
 }
 /*
- * Time out call back when no xus command received from the externa device.
+ * Time out call back when no xus command received from the external / http OR
+ * no upd command received from radio module.
  */
 void external_device_command_time_out_callback(void *arg)
 {
     // Ensure that shunting will be off when no xus command is received from the external device.
-    ESP_LOGW(PROCESS_COMMAND_TAG,"external_device_command_time_out_callback");
+    ESP_LOGW(PROCESS_COMMAND_TAG,"No updates for control shunt for some time now. Forced shunting to be off for all cell modules");
 
     cell_data_t *cell_data;
     for (int id = 1; id <= CtrlMngrGetNumberCellsPaired(); id++){

@@ -245,7 +245,7 @@ void celldata_req_time_out_callback(void *arg)
 {
    ++CtrlMngrGetCellData2(g_celldata_id_Cntr)->cell_active_failure_cntr;
 
-   ESP_LOGD(CELLDATA_TAG, "Timed-out. rpd not received for cell id %d, with failed counter: %d",
+   ESP_LOGW(CELLDATA_TAG, "Timed-out. rpd not received for cell id %d, with failed counter: %d",
             g_celldata_id_Cntr,
             CtrlMngrGetCellData2(g_celldata_id_Cntr)->cell_active_failure_cntr);
 
