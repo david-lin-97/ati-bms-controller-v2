@@ -10,6 +10,7 @@
 #include "LedStatusUpdate.h"
 
 #define CELL_DATA_WAITING_TIMEOUT                2000000   // microseconds
+#define CHECK_CELL_DATA_CMD_TIMEOUT              (600*MICROSECOND)
 
 cellData_app_message_e m_celldata_status;
 uint8_t g_celldata_id_Cntr;
@@ -20,6 +21,7 @@ static QueueHandle_t m_celldata_app_queue_handle;
 static TaskHandle_t m_celldata_task_handler = NULL;
 static const char *CELLDATA_TAG = "GET_CELLDATA_PROCESS";
 static esp_timer_handle_t m_celldata_timer_hanlder=NULL;
+esp_timer_handle_t s_check_cell_data_command_time_out_hanlder=NULL;
 extern uint8_t g_alarm_led;
 
 /**
@@ -30,6 +32,16 @@ const esp_timer_create_args_t cellData_req_time_out_args = {
         .arg = NULL,
         .dispatch_method = ESP_TIMER_TASK,
         .name = "cellTimeOut"
+};
+
+/**
+ * ESP32 timer configuration passed to esp_timer_create.
+ */
+const esp_timer_create_args_t check_cell_data_command_time_out_args = {
+        .callback = &check_cell_data_command_time_out_callback,
+        .arg = NULL,
+        .dispatch_method = ESP_TIMER_TASK,
+        .name = "celTimeOut"
 };
 
 
@@ -158,6 +170,10 @@ static void celldata_app_task()
     cellData_app_queue_message_t msg;
 
     ESP_ERROR_CHECK(esp_timer_create(&cellData_req_time_out_args, &m_celldata_timer_hanlder));
+
+    ESP_ERROR_CHECK(esp_timer_create(&check_cell_data_command_time_out_args, &s_check_cell_data_command_time_out_hanlder));
+    ESP_ERROR_CHECK(esp_timer_start_once(s_check_cell_data_command_time_out_hanlder, CHECK_CELL_DATA_CMD_TIMEOUT));
+
     g_celldata_id_Cntr = 1;
     cell_data_app_send_message(GETCELLDATA_UPD);
     vTaskDelay(5000/portTICK_PERIOD_MS);
@@ -229,6 +245,13 @@ static void celldata_app_task()
                     vTaskDelay(200/portTICK_PERIOD_MS);
                     cell_data_app_send_message(GETCELLDATA_UPD);
 
+                    if (esp_timer_is_active(s_check_cell_data_command_time_out_hanlder)){
+                        ESP_ERROR_CHECK(esp_timer_stop(s_check_cell_data_command_time_out_hanlder));
+                        ESP_ERROR_CHECK(esp_timer_start_once(s_check_cell_data_command_time_out_hanlder, CHECK_CELL_DATA_CMD_TIMEOUT));
+                    }else{
+                        ESP_ERROR_CHECK(esp_timer_start_once(s_check_cell_data_command_time_out_hanlder, CHECK_CELL_DATA_CMD_TIMEOUT));
+                    }
+
                     break;
                 }
                 default:
@@ -291,10 +314,7 @@ void cell_data_resume_task(){
         ESP_LOGW(CELLDATA_TAG, "Resume get cell data.");
         g_celldata_id_Cntr = 1;
         cell_data_app_send_message(GETCELLDATA_UPD);
-    }else{
-        ESP_LOGE(CELLDATA_TAG, "Resume get cell data failed.");
     }
-
 }
 
 void cell_data_suspend_task(){
@@ -310,6 +330,18 @@ void cell_data_suspend_task(){
         xQueueReset(m_celldata_app_queue_handle);
     }
 }
+
+/*
+ * Time out call back to check that cellDataProcess task is still active.
+ * This is to ensure that cell data is always up to date.
+ */
+void check_cell_data_command_time_out_callback(void *arg)
+{
+    ESP_LOGW(CELLDATA_TAG,"Checking cell data task");
+    cell_data_resume_task();
+    ESP_ERROR_CHECK(esp_timer_start_once(s_check_cell_data_command_time_out_hanlder, CHECK_CELL_DATA_CMD_TIMEOUT));
+}
+
 
 /*
  * Function     : celldata_init
