@@ -1758,6 +1758,7 @@ static void CommandRequestParameter(void)
    if (requestingProcess() == PROCESSTYPE_EXTERNAL){
        outString = asprintf(&bpubuff,"{\"status\":\"ok\",\"controller_id\":\"%s\",\"msg\":\"%d\"}",controllerId, configtype);
        UartTransmitMessage((uint8_t *)bpubuff, outString,  UART_NUM_EXTERNAL);
+       free(bpubuff);
 
    }else if (requestingProcess() == PROCESSTYPE_HTTPD){
        g_http_command_result = convert_to_json_format_config_type(true,configtype);
@@ -1806,9 +1807,6 @@ static void CommandRequestParameter(void)
        //do nothing
        ESP_LOGI(PROCESS_COMMAND_TAG, "Config type: %d", configtype);
    }
-
-   free(bpubuff);
-
 }
 
 

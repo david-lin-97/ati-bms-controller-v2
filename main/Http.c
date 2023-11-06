@@ -16,7 +16,7 @@
 #include "esp_eth.h"
 #include "esp_tls_crypto.h"
 #include "esp_http_server.h"
-#include <Wifi.h>
+
 #include "esp_ota_ops.h"
 #include "sys/param.h"
 #include <cJSON.h>
@@ -1122,7 +1122,7 @@ esp_err_t http_server_restart_status_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_get_current_readings_handler(httpd_req_t *req)
 {
-    ESP_LOGI(HTTP_TAG,"/currentReading");
+    ESP_LOGD(HTTP_TAG,"/currentReading");
     cJSON *root;
     char *out;
 
@@ -1188,7 +1188,7 @@ static esp_err_t http_server_calibrate_current_sensor_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
 {
-    ESP_LOGI(HTTP_TAG,"/updateCellData");
+    ESP_LOGD(HTTP_TAG,"/updateCellData");
     cJSON *root, *cell;
     char *out;
     cell_data_t *cell_data;

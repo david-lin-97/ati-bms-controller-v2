@@ -12,6 +12,7 @@
 
 #include "ControlManager.h"
 #include "ExternalPairingProcess.h"
+#include "Http.h"
 
 
 #define EXTDEVICE_PAIRING_REQ_TIMEOUT                      5000000 // microseconds
@@ -48,8 +49,13 @@ static void external_paring_req(){
    char *out;
    ControllerDeviceInfo_t *info;
    info = CtrlMngrControlInfo();
+   char ip[IP4ADDR_STRLEN_MAX];
 
    ESP_LOGW(EXT_PAIRING_TAG,"external pairing request");
+
+   esp_netif_ip_info_t ip_info;
+   ESP_ERROR_CHECK(esp_netif_get_ip_info(gEspNetIfSta, &ip_info));
+   esp_ip4addr_ntoa(&ip_info.ip, ip, IP4ADDR_STRLEN_MAX);
 
    root = cJSON_CreateObject();
    cJSON_AddItemToObject(root, "status", cJSON_CreateString(OK));
@@ -58,6 +64,8 @@ static void external_paring_req(){
    cJSON_AddItemToObject(root, "number_of_cells", cJSON_CreateNumber(CtrlMngrGetNumberCellsPaired()));
    cJSON_AddItemToObject(root, "HW", cJSON_CreateString("4"));
    cJSON_AddItemToObject(root, "FW", cJSON_CreateString(info->controller_fw_version));
+   cJSON_AddItemToObject(root, "ipAddress", cJSON_CreateString(ip));
+
 
    out = cJSON_PrintUnformatted(root);
    outString = asprintf(&xbuffer,"%s",out);
