@@ -35,7 +35,6 @@
 #define COMMAND_LENGTH                           80
 #define RSP_DELAY                                500
 #define CAL_DELAY                                500
-#define MICROSECOND                              1000000
 #define EXTERNAL_CMD_TIMEOUT                     (300*MICROSECOND)
 
 //static QueueHandle_t uart0_queue;
