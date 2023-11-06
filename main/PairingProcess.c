@@ -41,7 +41,7 @@ static bool send_pairing_response(uint8_t cellid)
 
     data_value[0] = (uint16_t)cellid;
     ESP_LOGI(PAIRING_TAG, "SendPairingResp: %d", cellid);
-    uart_transmit_message("prp", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL_MODULES);
+    uart_transmit_message("prp", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL);
     return true;
 }
 

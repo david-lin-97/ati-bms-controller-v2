@@ -8,6 +8,7 @@
 #ifndef MAIN_HTTP_H_
 #define MAIN_HTTP_H_
 
+#include <Wifi.h>
 
 #define UPDATE_PENDING      0
 #define UPDATE_SUCCESSFUL   1

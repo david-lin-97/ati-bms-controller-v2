@@ -70,7 +70,7 @@ static bool sendRadioChipToSleep()
     outString = asprintf(&xbuffer,"rsl" );
     ESP_LOGI(CONTROL_MANAGER_TAG, "sendRadioChipToSleep: %s", xbuffer);
 
-    if ( !UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_RADIO_CHIP) ){
+    if ( !UartTransmitMessage((uint8_t *)xbuffer, outString, UART_NUM_RADIO) ){
         return false;
     }
     free(xbuffer);
@@ -87,7 +87,7 @@ static void setRadioConfigAddress()
 
     // Setting radio rf address
     outstring = asprintf(&xbuffer, "adr %d %d %d",conveyor, position, frame );
-    UartTransmitMessage((uint8_t*)xbuffer, outstring, UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)xbuffer, outstring, UART_NUM_RADIO);
     free(xbuffer);
 }
 
@@ -324,7 +324,7 @@ void CtrlMngrInit(){
     m_device.maximumAllowedPairedCells = REGRISTERED_CELLS_MAX;
 
     char *nfo = "nfo";
-    UartTransmitMessage((uint8_t*)nfo, strlen(nfo),  UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)nfo, strlen(nfo),  UART_NUM_RADIO);
 
     if (m_deviceSerialNumFlag == 0xff){
         ESP_LOGW(CONTROL_MANAGER_TAG, "Set RFID Address of %s to msp430 chip.", m_device.controlSerialNumber);
@@ -343,7 +343,7 @@ void CtrlMngrInit(){
 
 
     char *radioVer = "ver";
-    UartTransmitMessage((uint8_t*)radioVer, strlen(radioVer),  UART_NUM_RADIO_CHIP);
+    UartTransmitMessage((uint8_t*)radioVer, strlen(radioVer),  UART_NUM_RADIO);
 
 
 //    char cellVer[CELLBUFFERTRANSMITSIZE];

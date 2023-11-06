@@ -10,6 +10,8 @@
 
 #include "ProcessCommand.h"
 
+#define MICROSECOND                              1000000
+
 typedef enum cellData_app_message
 {
     GETCELLDATA_SUSPENDED=0,
@@ -39,6 +41,7 @@ void set_one_cell_module_to_sleep(bool value);
 
 BaseType_t cell_data_app_send_message(cellData_app_message_e msgID);
 void celldata_req_time_out_callback(void *arg);
+void check_cell_data_command_time_out_callback(void *arg);
 void cell_data_resume_task();
 void cell_data_suspend_task();
 

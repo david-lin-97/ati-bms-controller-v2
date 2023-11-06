@@ -108,7 +108,8 @@ function startPairing()
 		e.preventDefault();
 	}		
 	$.ajax({
-		url: '/api?command=pst&param1='+controllerId+'&param2=0',
+		//url: '/api?command=pst&param1='+controllerId+'&param2=0',
+		url: '/api?command=pst&param1=0',
 		dataType: 'json',
 		method: 'POST',
 		cache: false,		
