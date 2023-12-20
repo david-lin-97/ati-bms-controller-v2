@@ -321,6 +321,8 @@ static esp_err_t post_handler(httpd_req_t *req)
         char *querybuf;
         char *commandLine;
         char *cmd_result;
+        char *key;
+        char value[13];
         int out_string;
 
         buf_len = httpd_req_get_url_query_len(req) + 1;
@@ -335,8 +337,7 @@ static esp_err_t post_handler(httpd_req_t *req)
                 httpd_query_key_value(querybuf, "command", command, sizeof(command));
                 asprintf(&commandLine,"%s", command);
 
-                char *key;
-                char value[13];
+
 
                 int i = 1;
                 asprintf(&key,"param%d", i);
@@ -345,6 +346,7 @@ static esp_err_t post_handler(httpd_req_t *req)
                 while (httpd_query_key_value(querybuf, key, value, sizeof(value)) == ESP_OK) {
                     ESP_LOGI(HTTP_TAG, "Key: %s Value: %s", key, value);
                     i++;
+                    free(key);
                     asprintf(&key,"param%d", i);
                     strcat(commandLine, " ");
                     strcat(commandLine, value);
@@ -360,6 +362,7 @@ static esp_err_t post_handler(httpd_req_t *req)
             free(querybuf);
             free(cmd_result);
             free(commandLine);
+            free(key);
         }
         return ESP_OK;
 

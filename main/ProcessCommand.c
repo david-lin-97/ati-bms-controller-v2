@@ -749,6 +749,7 @@ static void CommandRadio(void)
     int param[mCommandLineArguments-1];
     char *xbuffer;
     int outString=0;
+    char *s;
 
     if (!GetArg(&cmd) ) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "error");
@@ -762,10 +763,10 @@ static void CommandRadio(void)
                 return;
             }
             ESP_LOGW(PROCESS_COMMAND_TAG, "param%d: %d", i, param[i] );
-            char *s;
+
             outString += asprintf(&s, " %d", param[i]);
             strcat(xbuffer, s);
-
+            free(s);
         }
         ESP_LOGW(PROCESS_COMMAND_TAG, "outstring %d", outString );
 
@@ -792,6 +793,7 @@ static void CommandRadioId(void)
     int param[mCommandLineArguments-2];
     char *xbuffer;
     int outString=0;
+    char *s;
 
     if (!GetArg(&cmd) || !GetArg(&id)) {
         ESP_LOGW(PROCESS_COMMAND_TAG, "error");
@@ -805,9 +807,9 @@ static void CommandRadioId(void)
                 return;
             }
             ESP_LOGW(PROCESS_COMMAND_TAG, "param%d: %d", i, param[i] );
-            char *s;
             outString += asprintf(&s, " %d", param[i]);
             strcat(xbuffer, s);
+            free(s);
 
         }
         ESP_LOGW(PROCESS_COMMAND_TAG, "outstring %d", outString );
