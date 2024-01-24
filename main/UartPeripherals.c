@@ -37,6 +37,7 @@
 #define BAUDRATE_115200    (115200)
 #define BAUDRATE_57600     (57600)
 #define BAUDRATE_9600      (9600)
+#define BAUDRATE_4800      (4800)
 #define LINE_TERMINATOR    "\r\n"
 
 // Timeout threshold for UART = number of symbols (~10 tics) with unchanged state on receive pin
@@ -122,7 +123,7 @@ void uart_device_init(void) {
     };
 
     const uart_config_t uart_cell_config = {
-        .baud_rate = BAUDRATE_9600,
+        .baud_rate = BAUDRATE_4800,
         .data_bits = UART_DATA_8_BITS,
         .parity = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
