@@ -14,7 +14,7 @@ $(document).ready(function(){
 	getConnectInfo();
 	getHardwareSettingsInfo();		
 	startCellDataReadingInterval();	
-	getSystemFault();	
+	startgetSystemFaultInterval();	
 });   
 
 /**
@@ -360,30 +360,59 @@ function resetCells()
 }
 
 
+function startgetSystemFaultInterval()
+{
+	getSystemFault();	
+	setInterval(getSystemFault, 5000);	
+}
+
 function getSystemFault() {
   // Use $.getJSON() to retrieve the JSON data
   $.getJSON('/getSystemFault', function (data) {
     //console.log(data);
     // Get a reference to the table body element
-    const tableBody = document.getElementById('systemFaultTable');	
+	const tableBody = document.getElementById('systemFaultTable');	
+	
+    
+    // Create a new table row element
+    const row = document.getElementById('checksumError');
+	var faultDesc = 'Set to ACTIVE when checksum error is '+ data.checksum_percent + '% of '+ data.checksum_counter_limit + " samples. " + 
+	                                      "Checksum error: " + data.checksum_error + ", sample counter:" + data.checksum_couter;
 
-	const newRow = tableBody.insertRow();
-    newRow.id = 'checksumError';
-
-	const colSystemFaultId = newRow.insertCell();
-    colSystemFaultId.textContent = "Checksum error";
-
-	const colSystemFaultStatus = newRow.insertCell();
-    colSystemFaultStatus.textContent = data.check_sum_satus;
-
-	if (colSystemFaultStatus.textContent !== "INACTIVE"){
-		colSystemFaultStatus.style.color = '#FF0000';
-	}else{
-		colSystemFaultStatus.style.color = '#0272B7';
+	if (row) {		
+		const colSystemFaultStatus = row.cells[1];
+		const colSystemFaultDesc = row.cells[2];
+		
+		colSystemFaultStatus.textContent = data.checksum_satus;
+		if (colSystemFaultStatus.textContent !== "INACTIVE"){
+			colSystemFaultStatus.style.color = '#FF0000';
+		}else{
+			colSystemFaultStatus.style.color = '#0272B7';
+		}
+				
+		colSystemFaultDesc.textContent = faultDesc;
+	     
+		
+	} else {
+		const newRow = tableBody.insertRow();
+	    newRow.id = 'checksumError';
+	
+		const colSystemFaultId = newRow.insertCell();
+	    colSystemFaultId.textContent = "Checksum error";
+	
+		const colSystemFaultStatus = newRow.insertCell();
+	    colSystemFaultStatus.textContent = data.checksum_satus;
+	
+		if (colSystemFaultStatus.textContent !== "INACTIVE"){
+			colSystemFaultStatus.style.color = '#FF0000';
+		}else{
+			colSystemFaultStatus.style.color = '#0272B7';
+		}
+	
+		const colSystemFaultDesc = newRow.insertCell();
+	    colSystemFaultDesc.textContent = faultDesc;			
 	}
-
-	const colSystemFaultDesc = newRow.insertCell();
-    colSystemFaultDesc.textContent = 'check sum counter:'+data.check_sum_counter;
+    
 
   })
     .fail(function (error) {

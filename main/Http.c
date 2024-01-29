@@ -1237,8 +1237,18 @@ static esp_err_t http_server_get_system_fault_handler(httpd_req_t *req)
     info = control_system_alarm();
 
     root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "check_sum_satus", cJSON_CreateString((info->cell_checksum_monitor.counter > CHECKSUM_ERROR_COUNTER_LIMIT) ? ACTIVE : INACTIVE));
-    cJSON_AddItemToObject(root, "check_sum_counter", cJSON_CreateNumber(info->cell_checksum_monitor.counter));
+    cJSON_AddItemToObject(root, "checksum_satus", cJSON_CreateString((info->checksum_monitor.checksum_error_result_detected) ? ACTIVE : INACTIVE));
+    cJSON_AddItemToObject(root, "checksum_percent", cJSON_CreateNumber(get_checksum_percentage()));
+    cJSON_AddItemToObject(root, "checksum_counter_limit", cJSON_CreateNumber(get_checksum_counter_error_limit()));
+    cJSON_AddItemToObject(root, "checksum_counter_limit", cJSON_CreateNumber(get_checksum_counter_limit()));
+    cJSON_AddItemToObject(root, "checksum_couter", cJSON_CreateNumber(info->checksum_monitor.counter));
+
+    if(info->checksum_monitor.checksum_error_result_detected) {
+        cJSON_AddItemToObject(root, "checksum_error", cJSON_CreateNumber(info->checksum_monitor.counter_error_saved));
+    } else {
+        cJSON_AddItemToObject(root, "checksum_error", cJSON_CreateNumber(info->checksum_monitor.counter_error));
+    }
+
 
     out = cJSON_PrintUnformatted(root);
 //    ESP_LOGW(HTTP_TAG,"%s",out);

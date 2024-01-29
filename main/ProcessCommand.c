@@ -121,6 +121,7 @@ static void CommandNull(char *str);
 static void CommandFlashWrite(void);
 static void CommandFlashRead(void);
 static void CommandListPeers(void);
+static void CommandCheckSumError(void);
 static void CommandAdcGetCurrentBaseline(void);
 
 extern uint8_t g_external_pairing_signal_status;
@@ -595,6 +596,7 @@ static const TCommand commandTable[] = {
     { "flr",    CommandFlashRead, "" },
     { "rsm",    CommandResetRadio, "" },
     { "lsd",    CommandListPeers, "" },
+    { "chk",    CommandCheckSumError, "" },
 	{ 0,      CommandNull,  ""  } // Must be last
 };
 
@@ -938,6 +940,18 @@ static void CommandListPeers(void)
     outString = asprintf(&xbuffer,"lsd" );
     UartTransmitMessage((uint8_t *)xbuffer, outString,  UART_NUM_RADIO);
     free(xbuffer);
+}
+
+static void CommandCheckSumError(void)
+{
+    control_system_alarm_t *info;
+    info = control_system_alarm();
+
+    info->checksum_monitor.counter_error++;
+
+    ESP_LOGW(PROCESS_COMMAND_TAG,"Checksum error from controller to cell modules. Checksum error counter: %d. Checksum counter: %d",
+            info->checksum_monitor.counter_error,
+            info->checksum_monitor.counter);
 }
 
 /*
@@ -3284,7 +3298,7 @@ void ProcessCommandConfigure(){
 void external_device_command_time_out_callback(void *arg)
 {
     // Ensure that shunting will be off when no xus command is received from the external device.
-    ESP_LOGW(PROCESS_COMMAND_TAG,"No updates for control shunt for some time now. Forced shunting to be off for all cell modules");
+    ESP_LOGD(PROCESS_COMMAND_TAG,"No updates for control shunt for some time now. Forced shunting to be off for all cell modules");
 
     cell_data_t *cell_data;
     for (int id = 1; id <= CtrlMngrGetNumberCellsPaired(); id++){

@@ -8,8 +8,6 @@
 #ifndef MAIN_UARTPERIPHERALS_H_
 #define MAIN_UARTPERIPHERALS_H_
 
-#define CHECKSUM_ERROR_COUNTER_LIMIT  100
-
 typedef enum{
     UART_NUM_RADIO = UART_NUM_0,
     UART_NUM_CELL = UART_NUM_1,
@@ -27,16 +25,15 @@ typedef enum{
     PROCESSTYPE_INVALID
 }ProcessNumType_t;
 
-typedef enum {
-  CHECKSUM_GENERATOR    = 0x00,
-  CHECKSUM_CHECKER      = 0x01
-}e_checksum;
+//typedef enum {
+//  CHECKSUM_GENERATOR    = 0x00,
+//  CHECKSUM_CHECKER      = 0x01
+//}e_checksum;
 
 typedef enum {
   CHECKSUM_ERROR    = 0x00,
   CHECKSUM_OK       = 0x01
 }e_checksum_result;
-
 
 void uart_device_init();
 
@@ -52,5 +49,9 @@ bool UartTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum);
 bool UartPartialTransmitMessage(uint8_t *msg, int size, Uart_NumType_t uartNum);
 bool uart_transmit_message(char *cmd, uint16_t *param, uint8_t size, Uart_NumType_t uartNum);
 uint16_t checksum_receive(int *data, uint8_t size);
+double get_checksum_counter_error_limit();
+double get_checksum_counter_limit();
+double get_checksum_percentage();
+void check_for_checksum_error();
 
 #endif /* MAIN_UARTPERIPHERALS_H_ */

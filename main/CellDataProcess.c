@@ -154,6 +154,8 @@ static bool get_celldata_update(uint8_t cellId)
         ESP_LOGE(CELLDATA_TAG, "Failed to send command to cell id %d", cellId);
     }
 
+    check_for_checksum_error();
+
     return true;
 }
 
@@ -241,6 +243,7 @@ static void celldata_app_task()
                     // Check cell data
                     cell_data_analysis();
                     g_celldata_id_Cntr = 1; // reset back to cell id 1
+
 
                     vTaskDelay(200/portTICK_PERIOD_MS);
                     cell_data_app_send_message(GETCELLDATA_UPD);
