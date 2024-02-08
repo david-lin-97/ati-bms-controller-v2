@@ -87,11 +87,15 @@ typedef struct{
 }ControllerDeviceInfo_t;
 
 typedef struct{
+        uint16_t counter_error;
+        uint16_t counter_error_saved;
         uint16_t counter;
+        bool checksum_error_result_detected;
 }checksum_error_t;
 
 typedef struct{
-        checksum_error_t cell_checksum_monitor;
+        checksum_error_t checksum_monitor; // checksum check from cells to controller modules.
+//        checksum_error_t controller_checksum_monitor; // checksum check from controller to cell modules.
 }control_system_alarm_t;
 
 typedef struct{

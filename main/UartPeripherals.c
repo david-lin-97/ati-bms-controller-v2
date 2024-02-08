@@ -37,6 +37,7 @@
 #define BAUDRATE_115200    (115200)
 #define BAUDRATE_57600     (57600)
 #define BAUDRATE_9600      (9600)
+#define BAUDRATE_4800      (4800)
 #define LINE_TERMINATOR    "\r\n"
 
 // Timeout threshold for UART = number of symbols (~10 tics) with unchanged state on receive pin
@@ -53,6 +54,8 @@ static QueueHandle_t m_UartRadioQueue;
 static const char *UART_TAG = "UART_TAG";
 extern uint8_t g_alarm_led;
 
+static const double CHECKSUM_COUNTER_LIMIT = 1000;
+static const double CHECKSUM_FAIL_COUNTER_PERCENTAGE = 5.0; //in percentage(%).
 
 
 static uint16_t checksum_send(uint16_t *data, uint8_t size)
@@ -89,20 +92,58 @@ uint16_t checksum_receive(int *data, uint8_t size)
     }
 
     if (checksum_value == *data){
+//        info->checksum_monitor.counter_pass++;
         return CHECKSUM_OK;
     }else{
-        info->cell_checksum_monitor.counter++;
-        ESP_LOGE(UART_TAG,"Checksum error. check_sum_value : %d and receieved checksum: %d. Checksum counter: %d", checksum_value, *data, info->cell_checksum_monitor.counter);
-        if (info->cell_checksum_monitor.counter > CHECKSUM_ERROR_COUNTER_LIMIT){
-            ESP_LOGE(UART_TAG,"checksum error counter exceeding the limit.");
-            g_alarm_led |= ALARM_LED_CHECKSUMERROR;
-        }
+
+        info->checksum_monitor.counter_error++;
+
+        ESP_LOGW(UART_TAG,"Checksum error. check_sum_value : %d and received checksum: %d. Checksum error counter: %d. Checksum pass counter: %d",
+                checksum_value,
+                *data,
+                info->checksum_monitor.counter_error,
+                info->checksum_monitor.counter);
+
         return CHECKSUM_ERROR;
     }
 }
 
+void check_for_checksum_error()
+{
+    control_system_alarm_t *info;
+    info = control_system_alarm();
 
+    info->checksum_monitor.counter++;
 
+    if ( info->checksum_monitor.counter >= get_checksum_counter_limit() + 1 ) {
+
+        if ( info->checksum_monitor.counter_error >= (uint16_t)get_checksum_counter_error_limit() &&
+             info->checksum_monitor.checksum_error_result_detected == false ) {
+
+            ESP_LOGE(UART_TAG,"checksum error counter exceeding the limit.");
+            g_alarm_led |= ALARM_LED_CHECKSUMERROR;
+            info->checksum_monitor.checksum_error_result_detected = true;
+            info->checksum_monitor.counter_error_saved = info->checksum_monitor.counter_error;
+        }
+
+        info->checksum_monitor.counter = 0;
+        info->checksum_monitor.counter_error = 0;
+        ESP_LOGD(UART_TAG,"counters exceeds the counter limit of %d. Resetting counters.",(int)get_checksum_counter_limit());
+        ESP_LOGD(UART_TAG,"counter: %d, counter_error: %d", info->checksum_monitor.counter, info->checksum_monitor.counter_error);
+    }
+}
+
+double get_checksum_counter_error_limit(){
+    return (CHECKSUM_COUNTER_LIMIT * (double)(CHECKSUM_FAIL_COUNTER_PERCENTAGE / 100));
+}
+
+double get_checksum_counter_limit(){
+    return CHECKSUM_COUNTER_LIMIT;
+}
+
+double get_checksum_percentage() {
+    return CHECKSUM_FAIL_COUNTER_PERCENTAGE;
+}
 
 void uart_device_init(void) {
 
@@ -122,7 +163,7 @@ void uart_device_init(void) {
     };
 
     const uart_config_t uart_cell_config = {
-        .baud_rate = BAUDRATE_9600,
+        .baud_rate = BAUDRATE_4800,
         .data_bits = UART_DATA_8_BITS,
         .parity = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
@@ -482,6 +523,11 @@ void uart_cell_event_task(){
     uint8_t* dtmp = (uint8_t*) malloc(RX_BUF_SIZE);
     uint8_t *ptr;
     int rxBytes;
+
+    control_system_alarm()->checksum_monitor.checksum_error_result_detected = false;
+    control_system_alarm()->checksum_monitor.counter_error = 0;
+    control_system_alarm()->checksum_monitor.counter = 0;
+    control_system_alarm()->checksum_monitor.counter_error_saved = 0;
 
     while (1)
     {
