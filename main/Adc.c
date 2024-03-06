@@ -243,8 +243,8 @@ void adc_init(void)
     ESP_ERROR_CHECK(adc2_config_channel_atten(ADC2_CHANNEL_HIGH, ADC_ATTENUATION));
 
     //By default, set these baseline for current sensor type of 200Amp.
-    ESP_LOGW(ADC_TAG, "csb(L): %d", CtrlMngrControlInfo()->current_baseline_low);
-    ESP_LOGW(ADC_TAG, "csb(H): %d",CtrlMngrControlInfo()->current_baseline_high);
+    ESP_LOGI(ADC_TAG, "csb(L): %d", CtrlMngrControlInfo()->current_baseline_low);
+    ESP_LOGI(ADC_TAG, "csb(H): %d",CtrlMngrControlInfo()->current_baseline_high);
 }
 
 /*

@@ -195,7 +195,7 @@ void uart_device_init(void) {
 //            .source_clk = UART_SCLK_APB,
             };
 
-        ESP_LOGW(UART_TAG,"Device configured for RS-485 and baudrate set to: %d", uart_bpu_config.baud_rate);
+        ESP_LOGI(UART_TAG,"Device configured for RS-485 and baudrate set to: %d", uart_bpu_config.baud_rate);
 
         // Configure UART parameters
         ESP_ERROR_CHECK( uart_driver_install(UART_NUM_EXTERNAL, RX_BUF_SIZE * 2, TX_BUF_SIZE_BPU * 2, sizeof(QueueHandle_t), &m_UartExternalQueue, 0) );
@@ -517,7 +517,8 @@ void uart_radio_event_task(){
  */
 void uart_cell_event_task(){
 
-    ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_EXTERNAL);
+    ESP_LOGI(UART_TAG, "UartEventTask. UART Port#: %d", UART_NUM_CELL);
+
 
     uart_event_t event;
     uint8_t* dtmp = (uint8_t*) malloc(RX_BUF_SIZE);

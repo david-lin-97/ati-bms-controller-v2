@@ -204,7 +204,7 @@ void GpioInit()
 }
 
 void InstallIsrService(){
-    ESP_LOGW(GPIO_TAG,"InstallIsrService");
+    ESP_LOGI(GPIO_TAG,"InstallIsrService");
     //install gpio isr service
     gpio_install_isr_service(ESP_INTR_FLAG_DEFAULT);
     //hook isr handler for specific gpio pin

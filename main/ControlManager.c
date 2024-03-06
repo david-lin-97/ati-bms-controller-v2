@@ -345,10 +345,9 @@ void CtrlMngrInit(){
     char *radioVer = "ver";
     UartTransmitMessage((uint8_t*)radioVer, strlen(radioVer),  UART_NUM_RADIO);
 
-
-//    char cellVer[CELLBUFFERTRANSMITSIZE];
-//    snprintf(cellVer, CELLBUFFERTRANSMITSIZE,"ver 1");
-//    UartTransmitMessage((uint8_t *)&cellVer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL_MODULES);
+    char cellVer[CELLBUFFERTRANSMITSIZE];
+    snprintf(cellVer, CELLBUFFERTRANSMITSIZE,"ver 1");
+    UartTransmitMessage((uint8_t *)&cellVer, CELLBUFFERTRANSMITSIZE, UART_NUM_CELL);
 
     cell_data_init();
     pairing_init();

@@ -108,7 +108,7 @@ static void set_static_ip(esp_netif_t *netif)
         ESP_LOGE(TAG, "Failed to set ip info");
         return;
     }
-    ESP_LOGW(TAG, "Success to set static ip: %s, netmask: %s, gw: %s", staticIpSettings->m_staticIp, staticIpSettings->m_staticNetMask, staticIpSettings->m_staticGateway);
+    ESP_LOGI(TAG, "Success to set static ip: %s, netmask: %s, gw: %s", staticIpSettings->m_staticIp, staticIpSettings->m_staticNetMask, staticIpSettings->m_staticGateway);
     ESP_ERROR_CHECK(set_dns_server(netif, ipaddr_addr(staticMainDnsServer), ESP_NETIF_DNS_MAIN));
     ESP_ERROR_CHECK(set_dns_server(netif, ipaddr_addr(staticBackupDnsServer), ESP_NETIF_DNS_BACKUP));
 
@@ -123,7 +123,7 @@ static void set_static_ip(esp_netif_t *netif)
  */
 void SetReceivedStaticIp(char *staticIp, char *staticNetMask, char *staticGateway)
 {
-    ESP_LOGW(TAG,"SetReceivedStaticIp");
+    ESP_LOGI(TAG,"SetReceivedStaticIp");
 
     wifi_static_ip_settings_t *staticIpSettings = wifi_app_get_wifi_static_ip();
 
@@ -131,7 +131,7 @@ void SetReceivedStaticIp(char *staticIp, char *staticNetMask, char *staticGatewa
     memcpy(staticIpSettings->m_staticNetMask,staticNetMask,strlen(staticNetMask));
     memcpy(staticIpSettings->m_staticGateway,staticGateway,strlen(staticGateway));
 
-    ESP_LOGW(TAG,"Received staticIp: %s, staticNetMask: %s, staticGateway: %s",staticIpSettings->m_staticIp,staticIpSettings->m_staticNetMask,staticIpSettings->m_staticGateway);
+    ESP_LOGI(TAG,"Received staticIp: %s, staticNetMask: %s, staticGateway: %s",staticIpSettings->m_staticIp,staticIpSettings->m_staticNetMask,staticIpSettings->m_staticGateway);
 
 }
 
@@ -160,7 +160,7 @@ static void wifi_app_event_handler(void *arg, esp_event_base_t event_base, int32
         switch (event_id)
         {
             case WIFI_EVENT_AP_START:
-                ESP_LOGW(TAG, "WIFI_EVENT_AP_START");
+                ESP_LOGI(TAG, "WIFI_EVENT_AP_START");
                 break;
 
             case WIFI_EVENT_AP_STOP:
@@ -168,7 +168,7 @@ static void wifi_app_event_handler(void *arg, esp_event_base_t event_base, int32
                 break;
 
             case WIFI_EVENT_AP_STACONNECTED:
-                ESP_LOGW(TAG, "WIFI_EVENT_AP_STACONNECTED");
+                ESP_LOGI(TAG, "WIFI_EVENT_AP_STACONNECTED");
 
                 break;
 
@@ -177,11 +177,11 @@ static void wifi_app_event_handler(void *arg, esp_event_base_t event_base, int32
                 break;
 
             case WIFI_EVENT_STA_START:
-                ESP_LOGW(TAG, "WIFI_EVENT_STA_START");
+                ESP_LOGI(TAG, "WIFI_EVENT_STA_START");
                 break;
 
             case WIFI_EVENT_STA_CONNECTED:
-                ESP_LOGW(TAG, "WIFI_EVENT_STA_CONNECTED");
+                ESP_LOGI(TAG, "WIFI_EVENT_STA_CONNECTED");
                 if (m_StaticIpFlag){
                     ESP_LOGW(TAG, "Configure to be a static ip address.");
                     set_static_ip(gEspNetIfSta);
@@ -213,12 +213,12 @@ static void wifi_app_event_handler(void *arg, esp_event_base_t event_base, int32
         switch (event_id)
         {
             case IP_EVENT_STA_GOT_IP:
-                ESP_LOGW(TAG, "IP_EVENT_STA_GOT_IP");
+                ESP_LOGI(TAG, "IP_EVENT_STA_GOT_IP");
                 wifi_app_send_message(WIFI_APP_MSG_STA_CONNECTED_GOT_IP);
                 break;
 
             case IP_EVENT_AP_STAIPASSIGNED:
-                ESP_LOGW(TAG, "IP_EVENT_AP_STAIPASSIGNED");
+                ESP_LOGI(TAG, "IP_EVENT_AP_STAIPASSIGNED");
                 // Receiving the AP STA IP ASSIGNED which is 192.168.0.1
                 g_ip_event_ap_sta_ip_assigned = true;
                 break;
@@ -346,7 +346,7 @@ static void wifi_app_task(void *pvParameters)
             {
 
             case WIFI_APP_MSG_LOAD_SAVED_CREDENTIALS:
-                    ESP_LOGW(TAG, "WIFI_APP_MSG_LOAD_SAVED_CREDENTIALS");
+                    ESP_LOGI(TAG, "WIFI_APP_MSG_LOAD_SAVED_CREDENTIALS");
 
                     if (app_nvs_load_sta_creds())
                     {
@@ -365,13 +365,13 @@ static void wifi_app_task(void *pvParameters)
                     break;
 
                 case WIFI_APP_MSG_START_HTTP_SERVER:
-                    ESP_LOGW(TAG, "WIFI_APP_MSG_START_HTTP_SERVER");
+                    ESP_LOGI(TAG, "WIFI_APP_MSG_START_HTTP_SERVER");
                     http_init();
 
                     break;
 
                 case WIFI_APP_MSG_CONNECTING_FROM_HTTP_SERVER:
-                    ESP_LOGW(TAG, "WIFI_APP_MSG_CONNECTING_FROM_HTTP_SERVER");
+                    ESP_LOGI(TAG, "WIFI_APP_MSG_CONNECTING_FROM_HTTP_SERVER");
 
                     xEventGroupSetBits(mWifiAppEventGroup, WIFI_APP_CONNECTING_FROM_HTTP_SERVER_BIT);
 
@@ -388,7 +388,7 @@ static void wifi_app_task(void *pvParameters)
                     break;
 
                 case WIFI_APP_MSG_STA_CONNECTED_GOT_IP:
-                    ESP_LOGW(TAG, "WIFI_APP_MSG_STA_CONNECTED_GOT_IP");
+                    ESP_LOGI(TAG, "WIFI_APP_MSG_STA_CONNECTED_GOT_IP");
 
                     xEventGroupSetBits(mWifiAppEventGroup, WIFI_APP_STA_CONNECTED_GOT_IP_BIT);
                     http_server_monitor_send_message(HTTP_MSG_WIFI_CONNECT_SUCCESS);
@@ -468,7 +468,7 @@ static void wifi_app_task(void *pvParameters)
                     break;
 
                 case WIFI_APP_MSG_CHECK_WIFI_MODE:
-                    ESP_LOGW(TAG, "WIFI_APP_MSG_CHECK_WIFI_MODE");
+                    ESP_LOGI(TAG, "WIFI_APP_MSG_CHECK_WIFI_MODE");
                     vTaskDelay(2000/portTICK_PERIOD_MS);
 
 
@@ -548,7 +548,7 @@ void enable_net_logging()
 
 void wifi_app_start(void)
 {
-    ESP_LOGW(TAG, "STARTING WIFI APPLICATION");
+    ESP_LOGI(TAG, "STARTING WIFI APPLICATION");
 
     // Disable default WiFi logging messages
     esp_log_level_set("wifi", ESP_LOG_NONE);

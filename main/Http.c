@@ -143,7 +143,7 @@ static void http_server_update_reset_timer(void)
         s_restart_update_status == UPDATE_SUCCESSFUL ||
         s_user_password_status == USER_PASSWORD_SUCCESSFUL)
     {
-        ESP_LOGW(HTTP_TAG, "http_server_update_reset_timer: starting update reset timer");
+        ESP_LOGI(HTTP_TAG, "http_server_update_reset_timer: starting update reset timer");
 
         cell_data_suspend_task();
         // Give the web page a chance to receive an acknowledge back and initialize the timer
@@ -171,19 +171,19 @@ static void http_server_monitor(void *parameter)
             switch (msg.msgID)
             {
                 case HTTP_MSG_WIFI_CONNECT_INIT:
-                    ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_INIT");
+                    ESP_LOGI(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_INIT");
                     s_wifi_connect_status = HTTP_WIFI_STATUS_CONNECTING;
 
                     break;
 
                 case HTTP_MSG_WIFI_CONNECT_SUCCESS:
-                    ESP_LOGW(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_SUCCESS");
+                    ESP_LOGI(HTTP_TAG, "HTTP_MSG_WIFI_CONNECT_SUCCESS");
                     s_wifi_connect_status = HTTP_WIFI_STATUS_CONNECT_SUCCESS;
 
 
                     // if first time connecting, don't disable yet AP.
                     if (g_ip_event_ap_sta_ip_assigned != true){
-                        ESP_LOGW(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");
+                        ESP_LOGI(HTTP_TAG, "Send Message to wifi app to check for the wifi mode.");
                         wifi_app_send_message(WIFI_APP_MSG_CHECK_WIFI_MODE);
                     }else{
                         g_ip_event_ap_sta_ip_assigned = false;
@@ -258,7 +258,7 @@ static esp_err_t checkAuthentication(httpd_req_t *req){
     char*  buf;
     size_t buf_len;
     basic_auth_info_t *basic_auth_info = req->user_ctx;
-    ESP_LOGW(HTTP_TAG, "Check Authorization:");
+    ESP_LOGI(HTTP_TAG, "Check Authorization:");
 
     buf_len = httpd_req_get_hdr_value_len(req, "Authorization") + 1;
     if (buf_len > 1) {
@@ -411,22 +411,22 @@ static esp_err_t get_cell_handler(httpd_req_t *req)
         //memset(response, 0, CELLBUFFERTRANSMITSIZE);
 
         buf_len = httpd_req_get_url_query_len(req) + 1;
-        ESP_LOGW(HTTP_TAG, "Query length => %d", buf_len);
+        ESP_LOGI(HTTP_TAG, "Query length => %d", buf_len);
 
         if (buf_len > 1) {
             querybuf = malloc(buf_len);
             if (httpd_req_get_url_query_str(req, querybuf, buf_len) == ESP_OK)
             {
-                ESP_LOGW(HTTP_TAG, "Found URL query => %s", querybuf);
+                ESP_LOGI(HTTP_TAG, "Found URL query => %s", querybuf);
                 /* Get value of expected key from query string */
                 if (httpd_query_key_value(querybuf, "id", cellId, sizeof(cellId)) == ESP_OK)
                 {
-                    ESP_LOGW(HTTP_TAG, "Found URL query parameter: cellId = %s", cellId);
+                    ESP_LOGI(HTTP_TAG, "Found URL query parameter: cellId = %s", cellId);
                     char *command = "rcd";
                     snprintf(commandLine, CELLBUFFERTRANSMITSIZE, "%s %s\r\n", command, cellId);
-                    ESP_LOGW(HTTP_TAG, "CommandLine = %s", commandLine);
+                    ESP_LOGI(HTTP_TAG, "CommandLine = %s", commandLine);
                     ProcessCommandLine(commandLine);
-                    ESP_LOGW(HTTP_TAG, "Command Result = %s", g_http_command_result);
+                    ESP_LOGI(HTTP_TAG, "Command Result = %s", g_http_command_result);
                     httpd_resp_send(req, g_http_command_result, strlen(g_http_command_result));
                 } else {
                     //ESP_LOGW(HTTP_TAG, "Command Result = %s", m_CommandResult);
@@ -474,9 +474,9 @@ static esp_err_t post_file_handler(httpd_req_t *req)
             remaining -= ret;
 
             /* Log data received */
-            ESP_LOGW(HTTP_TAG, "=========== RECEIVED DATA ==========");
-            ESP_LOGW(HTTP_TAG, "%.*s", ret, buf);
-            ESP_LOGW(HTTP_TAG, "====================================");
+            ESP_LOGI(HTTP_TAG, "=========== RECEIVED DATA ==========");
+            ESP_LOGI(HTTP_TAG, "%.*s", ret, buf);
+            ESP_LOGI(HTTP_TAG, "====================================");
         }
         // End response
         //httpd_resp_send_chunk(req, NULL, 0);
@@ -533,7 +533,7 @@ esp_err_t http_404_error_handler(httpd_req_t *req, httpd_err_code_t err)
  */
 static esp_err_t http_server_jquery_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "Jquery requested");
+    ESP_LOGI(HTTP_TAG, "Jquery requested");
 
     httpd_resp_set_type(req, "application/javascript");
     httpd_resp_send(req, (const char *)jquery_3_3_1_min_js_start, jquery_3_3_1_min_js_end - jquery_3_3_1_min_js_start);
@@ -548,7 +548,7 @@ static esp_err_t http_server_jquery_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_index_html_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "index.html requested");
+    ESP_LOGI(HTTP_TAG, "index.html requested");
 
     httpd_resp_set_type(req, "text/html");
     httpd_resp_send(req, (const char *)index_html_start, index_html_end - index_html_start);
@@ -563,7 +563,7 @@ static esp_err_t http_server_index_html_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_config_html_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "config.html requested");
+    ESP_LOGI(HTTP_TAG, "config.html requested");
 
     if (checkAuthentication(req) == ESP_OK) {
         httpd_resp_set_type(req, "text/html");
@@ -588,7 +588,7 @@ static httpd_uri_t config_html = {
  */
 static esp_err_t http_server_app_css_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "app.css requested");
+    ESP_LOGI(HTTP_TAG, "app.css requested");
 
     httpd_resp_set_type(req, "text/css");
     httpd_resp_send(req, (const char *)app_css_start, app_css_end - app_css_start);
@@ -603,7 +603,7 @@ static esp_err_t http_server_app_css_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_app_js_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "app.js requested");
+    ESP_LOGI(HTTP_TAG, "app.js requested");
 
     httpd_resp_set_type(req, "application/javascript");
     httpd_resp_send(req, (const char *)app_js_start, app_js_end - app_js_start);
@@ -618,7 +618,7 @@ static esp_err_t http_server_app_js_handler(httpd_req_t *req)
  */
 static esp_err_t http_server_config_js_handler(httpd_req_t *req)
 {
-    ESP_LOGW(HTTP_TAG, "config requested");
+    ESP_LOGI(HTTP_TAG, "config requested");
 
     httpd_resp_set_type(req, "application/javascript");
     httpd_resp_send(req, (const char *)config_js_start, config_js_end - config_js_start);
@@ -644,8 +644,8 @@ esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
 
     const esp_partition_t *update_partition = esp_ota_get_next_update_partition(NULL);
 
-    ESP_LOGW(HTTP_TAG, "req->uri is %s", req->uri);
-    ESP_LOGW(HTTP_TAG, "req->content_len is %d", req->content_len);
+    ESP_LOGI(HTTP_TAG, "req->uri is %s", req->uri);
+    ESP_LOGI(HTTP_TAG, "req->content_len is %d", req->content_len);
 //    ESP_LOGW(HTTP_TAG, "req->handle is %s", req->handle);
 //    ESP_LOGW(HTTP_TAG, "req->handle is %s", req->user_ctx);
 
@@ -673,12 +673,12 @@ esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
             is_req_body_started = true;
 
             // Get the location of the .bin file content (remove the web form data)
-            ESP_LOGW(HTTP_TAG, "ota_buff:  %s", ota_buff);
+            ESP_LOGI(HTTP_TAG, "ota_buff:  %s", ota_buff);
             char *body_start_p = strstr(ota_buff, "\r\n\r\n") + 4;  // TODO: define this and take the strlen.
             int body_part_len = recv_len - (body_start_p - ota_buff);
 
             printf("http_server_OTA_update_handler: OTA file size: %d\r\n", content_length);
-            ESP_LOGW(HTTP_TAG, "body_start_p:  %s", body_start_p);
+            ESP_LOGI(HTTP_TAG, "body_start_p:  %s", body_start_p);
 
             esp_err_t err = esp_ota_begin(update_partition, OTA_SIZE_UNKNOWN, &ota_handle);
             if (err != ESP_OK)
@@ -710,7 +710,7 @@ esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
         if (esp_ota_set_boot_partition(update_partition) == ESP_OK)
         {
             const esp_partition_t *boot_partition = esp_ota_get_boot_partition();
-            ESP_LOGW(HTTP_TAG, "http_server_OTA_update_handler: Next boot partition subtype %d at offset 0x%x", boot_partition->subtype, boot_partition->address);
+            ESP_LOGI(HTTP_TAG, "http_server_OTA_update_handler: Next boot partition subtype %d at offset 0x%x", boot_partition->subtype, boot_partition->address);
             flash_successful = true;
         }
         else
@@ -1110,7 +1110,7 @@ esp_err_t http_server_restart_status_handler(httpd_req_t *req)
 
     char restartJSON[1000];
 
-    ESP_LOGW(HTTP_TAG, "restart status updated requested");
+    ESP_LOGI(HTTP_TAG, "restart status updated requested");
 
     sprintf(restartJSON, "{\"restart_update_status\":%d}", s_restart_update_status);
 
@@ -1336,7 +1336,7 @@ esp_err_t http_server_user_password_status_handler(httpd_req_t *req)
 
     char restartJSON[1000];
 
-    ESP_LOGW(HTTP_TAG, "user password status updated requested");
+    ESP_LOGI(HTTP_TAG, "user password status updated requested");
 
     sprintf(restartJSON, "{\"user_password_status\":%d}", s_user_password_status);
 
@@ -1359,13 +1359,13 @@ static void httpd_register_basic_auth(httpd_handle_t server)
     basic_auth_info_t *basic_auth_info = calloc(1, sizeof(basic_auth_info_t));
 
     if (app_nvs_load_basic_auth_info(user_name, user_password)){
-       ESP_LOGW(HTTP_TAG,"Loading basic authentication info from the nvs memory. user_name: %s, user_password: %s",user_name, user_password);
+       ESP_LOGI(HTTP_TAG,"Loading basic authentication info from the nvs memory. user_name: %s, user_password: %s",user_name, user_password);
        if (basic_auth_info) {
           basic_auth_info->username = user_name;
           basic_auth_info->password = user_password;
        }
     } else {
-       ESP_LOGW(HTTP_TAG,"Default setting of basic authentication info.");
+       ESP_LOGI(HTTP_TAG,"Default setting of basic authentication info.");
        if (basic_auth_info) {
            basic_auth_info->username = CONFIG_ESP_BASIC_AUTH_USERNAME;
            basic_auth_info->password = CONFIG_ESP_BASIC_AUTH_PASSWORD;
@@ -1377,7 +1377,7 @@ static void httpd_register_basic_auth(httpd_handle_t server)
     memset(s_user_password, 0, sizeof(s_user_password));
     memcpy(s_user_name, basic_auth_info->username, strlen(basic_auth_info->username));
     memcpy(s_user_password, basic_auth_info->password, strlen(basic_auth_info->password));
-    ESP_LOGW(HTTP_TAG,"s_user_name: %s, s_user_password: %s",s_user_name, s_user_password);
+    ESP_LOGI(HTTP_TAG,"s_user_name: %s, s_user_password: %s",s_user_name, s_user_password);
 
     device.user_ctx = basic_auth_info;
     httpd_register_uri_handler(server, &device);

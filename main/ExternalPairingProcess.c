@@ -105,7 +105,7 @@ void external_pairing_app_task(void *pvParameters){
 
                 case EXTERNAL_PAIRING_DISABLE:
                     g_external_pairing_signal_status &= EXTERNAL_PAIRING_SIGNAL_IDLE;
-                    ESP_LOGW(EXT_PAIRING_TAG,"Suspending s_external_pairing_task_handler. g_external_pairing_signal_status = %d",g_external_pairing_signal_status);
+                    ESP_LOGI(EXT_PAIRING_TAG,"Suspending s_external_pairing_task_handler. g_external_pairing_signal_status = %d",g_external_pairing_signal_status);
                     vTaskSuspend(s_external_pairing_task_handler);
                     break;
 
@@ -227,7 +227,7 @@ BaseType_t external_pairing_app_send_message(external_pairing_app_message_e msgI
  */
 void external_pairing_init(){
     esp_log_level_set(EXT_PAIRING_TAG, ESP_LOG_INFO);
-    ESP_LOGW(EXT_PAIRING_TAG,"ExternalPairingProcessInit");
+    ESP_LOGI(EXT_PAIRING_TAG,"ExternalPairingProcessInit");
     s_external_pairing_state = EXTERNAL_PAIRING_DISABLE;
     s_external_pairing_app_queue_handler = xQueueCreate(5,sizeof(external_pairing_app_queue_message_t));
     xTaskCreatePinnedToCore(&external_pairing_app_task, "ext_pair_app_task", 4096, NULL, 2, &s_external_pairing_task_handler, 0);

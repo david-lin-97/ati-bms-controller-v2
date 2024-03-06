@@ -391,7 +391,7 @@ static ProcessNumType_t requestingProcess(){
     char *taskName;
     taskName = pcTaskGetName(NULL);
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"TaskName: %s", taskName);
+    ESP_LOGI(PROCESS_COMMAND_TAG,"TaskName: %s", taskName);
 
     if (strcmp(taskName,"uart_radio") ==0){
         return PROCESSTYPE_RADIO;
@@ -1135,7 +1135,7 @@ static void CommandVersionInfoResp(void){
 
         device_info = CtrlMngrControlInfo();
         snprintf(device_info->radio_fw_version,sizeof(device_info->radio_fw_version), "%s, Build date: %s %d, %d",verInfo, month, day, year);
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Radio fw: %s",device_info->radio_fw_version);
+        ESP_LOGI(PROCESS_COMMAND_TAG,"Radio fw: %s",device_info->radio_fw_version);
 
     }else{
         ESP_LOGE(PROCESS_COMMAND_TAG,"Process type invalid!");
