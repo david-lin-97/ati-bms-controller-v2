@@ -90,7 +90,6 @@ typedef struct{
         uint16_t counter_error;
         uint16_t counter_error_saved;
         uint16_t counter;
-        bool checksum_error_result_detected;
 }checksum_error_t;
 
 typedef struct{
@@ -114,6 +113,24 @@ typedef struct{
         bool is_shunt_ntc_update;
         bool is_sleep_voltage_threshold_update;
 }updateStatusConfig_t;
+
+typedef enum {
+    SYSTEMFAULT_CHECKSUMERROR = 0,
+    SYSTEMFAULT_BPU_COMMUNICATION_STATUS,
+    SYSTEM_FAULT_MAX_INDEX
+}system_fault_index_e;
+
+static char* m_controller_system_fault_title[] = {
+        "Checksum error",
+        "BPU communication"
+};
+
+typedef struct{
+        int   id;
+        char* title;
+        int   status;
+        char* description;
+}system_fault_t;
 
 
 
@@ -154,6 +171,8 @@ void CtrlMngrRestartController();
 updateStatusConfig_t *get_config_status_update();
 
 control_system_alarm_t *control_system_alarm();
+
+system_fault_t *get_controller_system_fault(int system_fault_id);
 
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

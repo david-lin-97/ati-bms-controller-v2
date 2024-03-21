@@ -56,8 +56,7 @@ function getConnectInfo()
 		
 		$("#rssi_label").html("RSSI: ");
 		$("#rssi").text(data["rssi"]);						
-					
-		document.getElementById('disconnect_wifi').style.display = 'block';
+							
 	});
 	
 	
@@ -71,6 +70,8 @@ function getHardwareSettingsInfo()
 {
 	$.getJSON('/hardwareSettingsInfo', function(data)
 	{
+		
+		
 		$("#total_cells_id_label").html("Total cells: ");
 		$("#total_cells_id").text(data["tc"]);
 		totalCells = data["tc"];
@@ -96,8 +97,17 @@ function getHardwareSettingsInfo()
 		
 		$("#auto_terminator_label").html("Auto Terminator status: ");
 		$("#auto_terminator_id").text(data["ats"]);		
-					
 		
+		const bpu_comm_status = document.getElementById('bpu_comm_status_id');
+		$("#bpu_comm_status_id_label").html("Bpu communication status: ");
+		$("#bpu_comm_status_id").text(data["bcs"]);		
+		if (bpu_comm_status.textContent !== "Connected") {
+	  	    bpu_comm_status.style.color = '#FF0000';			
+	    } else {
+		    bpu_comm_status.style.color = '#0272B7';			
+	    }			
+
+		//bpu_comm_status.style.color = bpu_comm_status.textContent !== "Connected" ? '#FF0000': '#0272B7';  						
 	});
 		
 }
@@ -191,6 +201,10 @@ function startCellDataReadingInterval()
 {
 	getCellData();		
 	setInterval(getCellData, 30000);	
+}
+
+function getBpuCommStatus(){
+	
 }
 
 function getCellData() {
@@ -372,46 +386,52 @@ function getSystemFault() {
     //console.log(data);
     // Get a reference to the table body element
 	const tableBody = document.getElementById('systemFaultTable');	
+	//tableBody.style.textAlign = "left";	
 	
-    
+	// Loop through the data and create a row for each item
+    data.forEach(item => {    
     // Create a new table row element
-    const row = document.getElementById('checksumError');
-	var faultDesc = 'Set to ACTIVE when checksum error is '+ data.checksum_percent + '% of '+ data.checksum_counter_limit + " samples. " + 
-	                                      "Checksum error: " + data.checksum_error + ", sample counter:" + data.checksum_couter;
-
-	if (row) {		
-		const colSystemFaultStatus = row.cells[1];
-		const colSystemFaultDesc = row.cells[2];
+	    const row = document.getElementById(item.system_fault_id);	
+	
+		if (row) {		
+			const colSystemFaultStatus = row.cells[1];
+			const colSystemFaultDesc = row.cells[2];
+			
+			colSystemFaultStatus.textContent = item.system_fault_status;
+			if (colSystemFaultStatus.textContent !== "Pass"){
+				colSystemFaultStatus.style.color = '#FF0000';
+			}else{
+				colSystemFaultStatus.style.color = '#0272B7';
+			}
+					
+			colSystemFaultDesc.textContent = item.system_fault_description;
+		     
+			
+		} else {
+			const newRow = tableBody.insertRow();
+		    newRow.id = item.system_fault_id;
 		
-		colSystemFaultStatus.textContent = data.checksum_satus;
-		if (colSystemFaultStatus.textContent !== "INACTIVE"){
-			colSystemFaultStatus.style.color = '#FF0000';
-		}else{
-			colSystemFaultStatus.style.color = '#0272B7';
-		}
-				
-		colSystemFaultDesc.textContent = faultDesc;
-	     
+			const colSystemFaultTitle = newRow.insertCell();
+		    colSystemFaultTitle.textContent = item.system_fault_title;
+			colSystemFaultTitle.style.textAlign ="left";
 		
-	} else {
-		const newRow = tableBody.insertRow();
-	    newRow.id = 'checksumError';
-	
-		const colSystemFaultId = newRow.insertCell();
-	    colSystemFaultId.textContent = "Checksum error";
-	
-		const colSystemFaultStatus = newRow.insertCell();
-	    colSystemFaultStatus.textContent = data.checksum_satus;
-	
-		if (colSystemFaultStatus.textContent !== "INACTIVE"){
-			colSystemFaultStatus.style.color = '#FF0000';
-		}else{
-			colSystemFaultStatus.style.color = '#0272B7';
+			const colSystemFaultStatus = newRow.insertCell();
+		    colSystemFaultStatus.textContent = item.system_fault_status;
+			colSystemFaultStatus.style.textAlign ="left";
+		
+			if (colSystemFaultStatus.textContent !== "Pass"){
+				colSystemFaultStatus.style.color = '#FF0000';
+			}else{
+				colSystemFaultStatus.style.color = '#0272B7';
+			}
+		
+			const colSystemFaultDesc = newRow.insertCell();
+		    colSystemFaultDesc.textContent = item.system_fault_description;		
+			colSystemFaultDesc.style.textAlign ="left";			
 		}
 	
-		const colSystemFaultDesc = newRow.insertCell();
-	    colSystemFaultDesc.textContent = faultDesc;			
-	}
+	
+	});
     
 
   })

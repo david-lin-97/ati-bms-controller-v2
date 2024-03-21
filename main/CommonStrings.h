@@ -8,8 +8,8 @@
 #ifndef MAIN_COMMONSTRINGS_H_
 #define MAIN_COMMONSTRINGS_H_
 
-#define OK                                       "ok"
-#define ERR                                      "err"
+#define OK_STRING                                "ok"
+#define ERR_STRING                               "err"
 #define INVALID_PARAMETER                        "Invalid Parameter"
 #define MISSING_PARAMETER                        "Missing Parameter"
 #define MISSING_CONTROLLER_ID                    "Missing Controller ID"
@@ -21,6 +21,7 @@
 #define ACTIVE                                   "ACTIVE"
 #define ALARM_DETECTED                           "ALARM DETECTED"
 #define NO_ALARM                                 "NO ALARM"
-
+#define PASS_STRING                              "Pass"
+#define FAIL_STRING                              "Fail"
 
 #endif /* MAIN_COMMONSTRINGS_H_ */
