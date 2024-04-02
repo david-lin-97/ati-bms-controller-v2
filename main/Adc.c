@@ -21,7 +21,7 @@
 #define MOVING_AVG_SIZE           4
 #define SAMPLING_SIZE             16
 
-#define LOW_CURRENT_CRITERIA      50  // Tested with David to come up with the low current criteria.
+#define LOW_CURRENT_FACTOR        14  // Tested with David to come up with the low current criteria.
 #define UNCALIBRATED_VOLTAGE      50
 
 
@@ -46,6 +46,11 @@ static MovingAvedef_t s_current_high;
 //static int16_t s_voltage_factor = 388;
 static int16_t s_voltage_factor = 336;
 
+
+
+static int get_low_current_criteria(){
+    return (CtrlMngrControlInfo()->currentSensorType * LOW_CURRENT_FACTOR) / 100;
+}
 
 /*
  * Function     :scale_current
@@ -206,10 +211,12 @@ int16_t adc_get_current(void)
     ESP_LOGD(ADC_TAG, "s_Adc_raw:  %d", s_Adc_raw);
     ESP_LOGD(ADC_TAG, "s_adc_voltage: %d", s_adc_voltage);
 
-    movingAve = abs(s_current_moving_ave_data_low) < LOW_CURRENT_CRITERIA ? s_current_moving_ave_data_low : s_current_moving_ave_data_high;
+    movingAve = abs(s_current_moving_ave_data_low) < get_low_current_criteria() ? s_current_moving_ave_data_low : s_current_moving_ave_data_high;
 
     ESP_LOGD(ADC_TAG, "s_current_moving_ave_data_low: %d", s_current_moving_ave_data_low);
     ESP_LOGD(ADC_TAG, "s_current_moving_ave_data_high: %d", s_current_moving_ave_data_high);
+    ESP_LOGD(ADC_TAG, "moving average current: %d", movingAve);
+    ESP_LOGD(ADC_TAG, "low current criteria: %d", get_low_current_criteria());
 
     return (movingAve * deviceInfo->csMultiplier);
 }
@@ -280,7 +287,7 @@ bool adc_calibrate_baseline(uint16_t *baseline, uint16_t *adcVoltage, uint8_t hi
 
     // This is to check that we are in the range of 2500 mV when we are setting for the baseline.
     // 2500 voltage is the value that means no current is flowing in the current transformer.
-    if ( adc_raw_average > 1400 && adc_raw_average < 1600 ){
+    if ( adc_raw_average > 1000 && adc_raw_average < 1700 ){
         if (high_low == ADC2_CHANNEL_LOW) {
             CtrlMngrControlInfo()->current_baseline_low = adc_raw_average;
             FlashWrite( m_NVM_KeyString[NVM_ADC_BASELINE_LOW], adc_raw_average );
