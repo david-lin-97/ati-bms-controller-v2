@@ -17,6 +17,9 @@
 #define CURRENT_TYPE_100_AMP                100
 #define CURRENT_TYPE_200_AMP                200
 #define CURRENT_TYPE_400_AMP                400
+#define CURRENT_TYPE_600_AMP                600
+#define CURRENT_TYPE_800_AMP                800
+#define CURRENT_TYPE_1000_AMP                1000
 #define MAX_CURRENT_SENSOR_MULTIPLIER       10
 #define MIN_CURRENT_SENSOR_MULTIPLIER       1
 

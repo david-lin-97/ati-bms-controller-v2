@@ -669,8 +669,11 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
         if ( value[0] == CURRENT_TYPE_200_AMP ||
              value[0] == CURRENT_TYPE_400_AMP ||
              value[0] == CURRENT_TYPE_100_AMP ||
-             value[0] == CURRENT_TYPE_50_AMP ||
-             value[0] == CURRENT_TYPE_25_AMP ){
+             value[0] == CURRENT_TYPE_50_AMP  ||
+             value[0] == CURRENT_TYPE_25_AMP  ||
+             value[0] == CURRENT_TYPE_600_AMP  ||
+             value[0] == CURRENT_TYPE_800_AMP  ||
+             value[0] == CURRENT_TYPE_1000_AMP  ){
 
             if (m_device.currentSensorType != value[0]){
                 m_device.currentSensorType = value[0];
