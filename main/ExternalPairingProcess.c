@@ -58,7 +58,7 @@ static void external_paring_req(){
    esp_ip4addr_ntoa(&ip_info.ip, ip, IP4ADDR_STRLEN_MAX);
 
    root = cJSON_CreateObject();
-   cJSON_AddItemToObject(root, "status", cJSON_CreateString(OK));
+   cJSON_AddItemToObject(root, "status", cJSON_CreateString(OK_STRING));
    cJSON_AddItemToObject(root, "msg", cJSON_CreateString(PAIR_REQUEST));
    cJSON_AddItemToObject(root, "controller_id", cJSON_CreateString(controlId));
    cJSON_AddItemToObject(root, "number_of_cells", cJSON_CreateNumber(CtrlMngrGetNumberCellsPaired()));

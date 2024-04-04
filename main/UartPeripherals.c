@@ -118,11 +118,11 @@ void check_for_checksum_error()
     if ( info->checksum_monitor.counter >= get_checksum_counter_limit() + 1 ) {
 
         if ( info->checksum_monitor.counter_error >= (uint16_t)get_checksum_counter_error_limit() &&
-             info->checksum_monitor.checksum_error_result_detected == false ) {
+                get_controller_system_fault(SYSTEMFAULT_CHECKSUMERROR)->status == OK ) {
 
             ESP_LOGE(UART_TAG,"checksum error counter exceeding the limit.");
             g_alarm_led |= ALARM_LED_CHECKSUMERROR;
-            info->checksum_monitor.checksum_error_result_detected = true;
+            get_controller_system_fault(SYSTEMFAULT_CHECKSUMERROR)->status = FAIL;
             info->checksum_monitor.counter_error_saved = info->checksum_monitor.counter_error;
         }
 
@@ -525,7 +525,6 @@ void uart_cell_event_task(){
     uint8_t *ptr;
     int rxBytes;
 
-    control_system_alarm()->checksum_monitor.checksum_error_result_detected = false;
     control_system_alarm()->checksum_monitor.counter_error = 0;
     control_system_alarm()->checksum_monitor.counter = 0;
     control_system_alarm()->checksum_monitor.counter_error_saved = 0;

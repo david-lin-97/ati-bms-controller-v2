@@ -35,7 +35,7 @@
 #define COMMAND_LENGTH                           80
 #define RSP_DELAY                                500
 #define CAL_DELAY                                500
-#define EXTERNAL_CMD_TIMEOUT                     (300*MICROSECOND)
+#define EXTERNAL_CMD_TIMEOUT                     (90*MICROSECOND)
 
 //static QueueHandle_t uart0_queue;
 static const char *PROCESS_COMMAND_TAG = "PROC CMD";
@@ -57,9 +57,6 @@ extern uint16_t g_alarm_led_idt_cntr;
 extern uint8_t g_alarm_led;
 char *g_http_command_result;
 char *g_radio_firmware;
-
-
-
 
 /**
  * ESP32 timer configuration passed to esp_timer_create.
@@ -327,7 +324,7 @@ static char* convert_to_json_format(bool status, char *msg) {
     }
 
     root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "status", cJSON_CreateString((status) ? OK : ERR));
+    cJSON_AddItemToObject(root, "status", cJSON_CreateString((status) ? OK_STRING : ERR_STRING));
     cJSON_AddItemToObject(root, "msg", cJSON_CreateString(msg));
 
     if (s_command_result_buffer != NULL){
@@ -351,7 +348,7 @@ static char* convert_to_json_format_config_type(bool status, int config_type) {
     cJSON *root;
 
     root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "status", cJSON_CreateString((status) ? OK : ERR));
+    cJSON_AddItemToObject(root, "status", cJSON_CreateString((status) ? OK_STRING : ERR_STRING));
     cJSON_AddItemToObject(root, "controller_id", cJSON_CreateString(CtrlMngrGetDeviceSrn()));
     cJSON_AddItemToObject(root, "msg", cJSON_CreateNumber(config_type));
 
@@ -415,7 +412,7 @@ static char* displayOffSetValues()
     cJSON *root,*data, *cell;
 
     root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "status", cJSON_CreateString(OK));
+    cJSON_AddItemToObject(root, "status", cJSON_CreateString(OK_STRING));
     cJSON_AddItemToObject(root, "results", data = cJSON_CreateArray());
 
     for (int x = 1; x <= CtrlMngrGetNumberCellsPaired(); x++){
@@ -493,6 +490,7 @@ static bool convert_firmware_version(const char *string_ver, int *maj, int *min,
  */
 static void reset_timer_control_shunt()
 {
+    get_controller_system_fault(SYSTEMFAULT_BPU_COMMUNICATION_STATUS)->status = OK;
     if (esp_timer_is_active(s_external_device_command_time_out_hanlder)){
         ESP_ERROR_CHECK(esp_timer_stop(s_external_device_command_time_out_hanlder));
         ESP_ERROR_CHECK(esp_timer_start_once(s_external_device_command_time_out_hanlder, EXTERNAL_CMD_TIMEOUT));
@@ -2204,7 +2202,7 @@ static void CommandExternalDevReqData(void)
         cJSON_AddItemToArray(data, cell = cJSON_CreateObject());
 
         cJSON_AddItemToObject(cell, "cell_id", cJSON_CreateNumber(cellData->cellid));
-        cJSON_AddItemToObject(cell, "status", cJSON_CreateString((cellData->status) ? OK : ERR));
+        cJSON_AddItemToObject(cell, "status", cJSON_CreateString((cellData->status) ? OK_STRING : ERR_STRING));
         cJSON_AddItemToObject(cell, "cell", cJSON_CreateNumber(cellData->volt));
         cJSON_AddItemToObject(cell, "resistance", cJSON_CreateNumber(cellData->resistance));
         cJSON_AddItemToObject(cell, "current", cJSON_CreateNumber(cellData->current));
@@ -2333,7 +2331,7 @@ static void CommandExternalDevPairAck(void){
     }
 
     root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "status", cJSON_CreateString(OK));
+    cJSON_AddItemToObject(root, "status", cJSON_CreateString(OK_STRING));
     cJSON_AddItemToObject(root, "msg", cJSON_CreateString(PAIR_SUCCESS));
     cJSON_AddItemToObject(root, "controller_id", cJSON_CreateString(reqControllerId));
 
@@ -2923,9 +2921,9 @@ static void CommandAcknowledge(void)
     }
 
     if (param[1]){
-        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAcknowledge. command: %s, Cell id: %d, status: %s",command, param[0], OK );
+        ESP_LOGW(PROCESS_COMMAND_TAG, "CommandAcknowledge. command: %s, Cell id: %d, status: %s",command, param[0], OK_STRING );
     }else{
-        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandAcknowledge. command: %s, Cell id: %d, status: %s",command, param[0], ERR );
+        ESP_LOGE(PROCESS_COMMAND_TAG, "CommandAcknowledge. command: %s, Cell id: %d, status: %s",command, param[0], ERR_STRING );
     }
 }
 
@@ -3307,5 +3305,6 @@ void external_device_command_time_out_callback(void *arg)
     }
 
     ESP_ERROR_CHECK(esp_timer_start_once(s_external_device_command_time_out_hanlder, EXTERNAL_CMD_TIMEOUT));
+    get_controller_system_fault(SYSTEMFAULT_BPU_COMMUNICATION_STATUS)->status = FAIL;
 
 }

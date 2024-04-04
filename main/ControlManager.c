@@ -15,6 +15,7 @@
 
 #include "ControlManager.h"
 #include "Http.h"
+#include "CommonStrings.h"
 
 #include <Wifi.h>
 #include "esp_ota_ops.h"
@@ -32,10 +33,8 @@ static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
 
 static updateStatusConfig_t m_config_status;
 static control_system_alarm_t m_control_system_alarm;
-
-
-
 uint8_t g_GreenLedStatus;
+system_fault_t m_controller_system_fault[SYSTEM_FAULT_MAX_INDEX];
 
 extern bool g_HwConfigChangeFromPrevious;
 
@@ -282,6 +281,20 @@ static void updateSettings(){
     }
 }
 
+static void controller_system_fault_init(){
+
+    for (int x=SYSTEMFAULT_CHECKSUMERROR; x < SYSTEM_FAULT_MAX_INDEX; x++){
+        m_controller_system_fault[x].id = x;
+        m_controller_system_fault[x].title = m_controller_system_fault_title[x];
+    }
+
+    m_controller_system_fault[SYSTEMFAULT_CHECKSUMERROR].status = OK; // Initial state the controller module shall not have any checksum error thus Pass or OK.
+    m_controller_system_fault[SYSTEMFAULT_CHECKSUMERROR].description = "";
+
+    m_controller_system_fault[SYSTEMFAULT_BPU_COMMUNICATION_STATUS].status = FAIL; // Initial state the controller shall have no communication with bpu thus failed.
+    m_controller_system_fault[SYSTEMFAULT_BPU_COMMUNICATION_STATUS].description = "Set to fail if no BPU is requesting data to this controller module for a certain time.";
+}
+
 static void flashingStatusLed(uint8_t cntr, uint16_t delay)
 {
     for ( int x = 0; x < cntr; x++)
@@ -353,6 +366,7 @@ void CtrlMngrInit(){
     pairing_init();
     external_pairing_init();
     BpuPairingProcessInit();
+    controller_system_fault_init();
 
 }
 /*
@@ -425,7 +439,6 @@ cell_data_t CtrlMngrGetCellData(uint8_t cellid){
 cell_data_t *CtrlMngrGetCellData2(uint8_t cellid){
     return &m_CellData[cellid];
 }
-
 
 /*
  * Function     : CtrlMngrSetCellid
@@ -797,6 +810,13 @@ void CtrlMngrRestartController()
 
 updateStatusConfig_t *get_config_status_update(){
     return &m_config_status;
+}
+
+system_fault_t *get_controller_system_fault(int system_fault_id){
+    if (system_fault_id >= SYSTEM_FAULT_MAX_INDEX){
+        ESP_LOGE(CONTROL_MANAGER_TAG,"Invalid system fault index: %d",system_fault_id);
+    }
+    return &m_controller_system_fault[system_fault_id];
 }
 
 

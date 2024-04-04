@@ -69,7 +69,6 @@ static int s_restart_update_status = UPDATE_PENDING;
 static QueueHandle_t s_http_server_monitor_queue_handle;
 // HTTP server monitor task handle
 static TaskHandle_t s_task_http_server_monitor = NULL;
-
 extern bool g_ip_event_ap_sta_ip_assigned;
 /**
  * ESP32 timer configuration passed to esp_timer_create.
@@ -1130,6 +1129,7 @@ static esp_err_t http_server_get_current_readings_handler(httpd_req_t *req)
     char *out;
 
 
+
     root = cJSON_CreateObject();
     cJSON_AddItemToObject(root, "current_reading", cJSON_CreateNumber(adc_get_current()));
     cJSON_AddItemToObject(root, "baseline_low", cJSON_CreateNumber(CtrlMngrControlInfo()->current_baseline_low));
@@ -1230,34 +1230,38 @@ static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
 
 static esp_err_t http_server_get_system_fault_handler(httpd_req_t *req)
 {
-    ESP_LOGI(HTTP_TAG,"/getSystemFault");
-    cJSON *root;
-    char *out;
+    ESP_LOGD(HTTP_TAG,"/getSystemFault");
+    cJSON *root, *systemFault;
+    char *out, *xbuffer;
     control_system_alarm_t *info;
     info = control_system_alarm();
 
-    root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "checksum_satus", cJSON_CreateString((info->checksum_monitor.checksum_error_result_detected) ? ACTIVE : INACTIVE));
-    cJSON_AddItemToObject(root, "checksum_percent", cJSON_CreateNumber(get_checksum_percentage()));
-    cJSON_AddItemToObject(root, "checksum_counter_limit", cJSON_CreateNumber(get_checksum_counter_error_limit()));
-    cJSON_AddItemToObject(root, "checksum_counter_limit", cJSON_CreateNumber(get_checksum_counter_limit()));
-    cJSON_AddItemToObject(root, "checksum_couter", cJSON_CreateNumber(info->checksum_monitor.counter));
+    asprintf(&xbuffer,"Set to fail if detected a checksum error greater than %d%% of %d samples. Detected errors: %d Sample counter: %d.",
+                (int)get_checksum_percentage(),
+                (int)get_checksum_counter_limit(),
+                (int)info->checksum_monitor.counter_error,
+                info->checksum_monitor.counter);
+    get_controller_system_fault(SYSTEMFAULT_CHECKSUMERROR)->description = xbuffer;
 
-    if(info->checksum_monitor.checksum_error_result_detected) {
-        cJSON_AddItemToObject(root, "checksum_error", cJSON_CreateNumber(info->checksum_monitor.counter_error_saved));
-    } else {
-        cJSON_AddItemToObject(root, "checksum_error", cJSON_CreateNumber(info->checksum_monitor.counter_error));
+
+    root = cJSON_CreateArray();
+    for (int x=SYSTEMFAULT_CHECKSUMERROR; x < SYSTEM_FAULT_MAX_INDEX; x++){
+        cJSON_AddItemToArray(root, systemFault = cJSON_CreateObject());
+        cJSON_AddItemToObject(systemFault, "system_fault_id", cJSON_CreateNumber(get_controller_system_fault(x)->id));
+        cJSON_AddItemToObject(systemFault, "system_fault_title", cJSON_CreateString(get_controller_system_fault(x)->title));
+        cJSON_AddItemToObject(systemFault, "system_fault_status", cJSON_CreateString((get_controller_system_fault(x)->status == OK) ? PASS_STRING : FAIL_STRING));
+        cJSON_AddItemToObject(systemFault, "system_fault_description", cJSON_CreateString(get_controller_system_fault(x)->description));
     }
 
-
     out = cJSON_PrintUnformatted(root);
-//    ESP_LOGW(HTTP_TAG,"%s",out);
+//    ESP_LOGI(HTTP_TAG,"%s",out);
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, out, strlen(out));
 
     cJSON_free(out);
-    cJSON_Delete(root);
+    cJSON_Delete(root); // this will delete memory alloted for systemFault.
+    free(xbuffer);
 
     return ESP_OK;
 }
