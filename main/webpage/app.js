@@ -32,6 +32,14 @@ function getUpdateStatus()
         var response = JSON.parse(xhr.responseText);						
 	 	document.getElementById("latest_firmware").innerHTML = response.firware_ver + " Build date:" + response.compile_date + " - "+response.compile_time;
 		document.getElementById("latest_radio_firmware").innerHTML = response.radio_firmware_ver;
+		
+		if (response.dummy_data == 1){
+			document.getElementById("index_title").innerHTML = "Socius Technology - Dummy data!!!";
+			document.getElementById("index_title").style.color = '#FF0000';
+		} else {
+			document.getElementById("index_title").innerHTML = "Socius Technology";
+		}
+		
     }
 }
 

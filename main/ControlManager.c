@@ -38,6 +38,11 @@ system_fault_t m_controller_system_fault[SYSTEM_FAULT_MAX_INDEX];
 
 extern bool g_HwConfigChangeFromPrevious;
 
+#ifdef DUMMY_CELL_DATA_TEST
+static uint8_t s_dummy_volt_counter = 0;
+static uint16_t s_dummy_volt = 3200;
+#endif
+
 /*
  * Function     : sendControlModToSleep
  * Description  : Puts the control module to deep sleep
@@ -304,6 +309,58 @@ static void flashingStatusLed(uint8_t cntr, uint16_t delay)
     }
 }
 
+#ifdef DUMMY_CELL_DATA_TEST
+void dummy_populating_cells(uint8_t start){
+
+    char *fw_ptr;
+    char *dummy = "dummy";
+
+    m_totalCellsPaired = 40;
+
+    if (s_dummy_volt_counter <= 5){
+        s_dummy_volt += 3;
+        s_dummy_volt_counter++;
+    }else{
+        s_dummy_volt_counter = 0;
+        s_dummy_volt = 3200;
+    }
+
+    for (int x = 1; x <= m_totalCellsPaired; x++){
+        m_CellData[x].status = true;
+        m_CellData[x].volt = s_dummy_volt+x;
+        m_CellData[x].resistance = 500;
+        m_CellData[x].ntc_res = 8457;
+        m_CellData[x].ntc_res_external = 10000;
+        m_CellData[x].cell_alarm_status = false;
+        m_CellData[x].cell_shunt_status = false;
+        m_CellData[x].cell_sleep_request = false;
+        m_CellData[x].cell_sleep_status = false;
+
+        m_CellData[x].voltage_offset = 0;
+        m_CellData[x].temperature_offSet = 0;
+        m_CellData[x].resistance_offSet = 0;
+        m_CellData[x].post_resistance = 500;
+        m_CellData[x].initial_resistance = 500;
+
+        fw_ptr = m_CellData[x].fwVer;
+        snprintf(fw_ptr,12 ,"%s_%d",dummy,x);
+
+        if (x == 1){
+            m_CellData[x].current = 0;
+        }else{
+            m_CellData[x].current = -999;
+        }
+    }
+
+    if (start == 1){
+        FlashWrite(m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], m_totalCellsPaired);
+        cell_data_suspend_task();
+        ESP_LOGW(CONTROL_MANAGER_TAG,"DUMMY CELL DATA ACTIVATED WITH NUMBER OF CELLS SET TO: %d", m_totalCellsPaired);
+    }
+
+}
+#endif
+
 /*
  * Function     :CtrlMngrInit
  * Description  :Initialise the control manager file
@@ -368,6 +425,11 @@ void CtrlMngrInit(){
     BpuPairingProcessInit();
     controller_system_fault_init();
 
+
+#ifdef DUMMY_CELL_DATA_TEST
+    dummy_populating_cells(1);
+#endif
+
 }
 /*
  * Function     : CtrlMngrGetDeviceSrn
@@ -413,11 +475,6 @@ void CtrlMngrUpdateCellObjects(){
         for (int x = 0; x < m_totalCellsPaired; x++){
             CtrlMngrSetCellid(x+1);                                //Assigning the cell id sequentially, starting from 1
         }
-
-#ifdef FOR_TESTING
-        MAC_TEST_DUMMY_CELL_DATA();
-#endif
-
     }else{
        // do nothing and wait until the device will go to pairing mode.
     }

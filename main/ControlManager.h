@@ -33,6 +33,8 @@
 
 #define REGRISTERED_CELLS_MAX                              64
 #define REGISTERED_DEFAULT_CELLS                           4
+// Activate this define when you want to run a dummy cell data.
+//#define DUMMY_CELL_DATA_TEST                               1
 
 
 
@@ -173,6 +175,10 @@ updateStatusConfig_t *get_config_status_update();
 control_system_alarm_t *control_system_alarm();
 
 system_fault_t *get_controller_system_fault(int system_fault_id);
+
+#ifdef DUMMY_CELL_DATA_TEST
+void dummy_populating_cells(uint8_t start);
+#endif
 
 
 #endif /* MAIN_CONTROLMANAGER_H_ */

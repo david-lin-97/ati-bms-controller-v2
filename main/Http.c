@@ -752,6 +752,12 @@ esp_err_t http_server_OTA_status_handler(httpd_req_t *req)
     cJSON_AddItemToObject(root, "compile_time", cJSON_CreateString(ver->time));
     cJSON_AddItemToObject(root, "radio_firmware_ver", cJSON_CreateString(CtrlMngrControlInfo()->radio_fw_version));
 
+#ifdef DUMMY_CELL_DATA_TEST
+    cJSON_AddItemToObject(root, "dummy_data", cJSON_CreateNumber(1));
+#else
+    cJSON_AddItemToObject(root, "dummy_data", cJSON_CreateNumber(0));
+#endif
+
     out = cJSON_PrintUnformatted(root);
 
     ESP_LOGD(HTTP_TAG, "%s",out);
@@ -971,26 +977,25 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
     char hwInfoJSON[200];
     memset(hwInfoJSON, 0, sizeof(hwInfoJSON));
 
-    ESP_LOGI(HTTP_TAG, "g_wifi_connect_status: %d ",s_wifi_connect_status);
+    ESP_LOGI(HTTP_TAG, "s_wifi_connect_status: %d ",s_wifi_connect_status);
 
-    if (s_wifi_connect_status == HTTP_WIFI_STATUS_CONNECT_SUCCESS)
-    {
-        root = cJSON_CreateObject();
-        cJSON_AddItemToObject(root, "tc", cJSON_CreateNumber(CtrlMngrGetNumberCellsPaired()));
-        cJSON_AddItemToObject(root, "ci", cJSON_CreateString(CtrlMngrGetDeviceSrn()));
-        cJSON_AddItemToObject(root, "est", cJSON_CreateString(get_serial_type()));
-        cJSON_AddItemToObject(root, "pst", cJSON_CreateString(get_power_supply_type()));
-        cJSON_AddItemToObject(root, "cst", cJSON_CreateNumber(CtrlMngrControlInfo()->currentSensorType));
-        cJSON_AddItemToObject(root, "csm", cJSON_CreateNumber(CtrlMngrControlInfo()->csMultiplier));
-        cJSON_AddItemToObject(root, "dps", cJSON_CreateString(IS_DOWN_PORT_DETECTED()?ENABLE:DISABLE));
-        cJSON_AddItemToObject(root, "ats", cJSON_CreateString(IS_AUTO_TERN_ENABLE()?DISABLE:ENABLE));
 
-        out = cJSON_PrintUnformatted(root);
-        strcpy(hwInfoJSON, out);
+    root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, "tc", cJSON_CreateNumber(CtrlMngrGetNumberCellsPaired()));
+    cJSON_AddItemToObject(root, "ci", cJSON_CreateString(CtrlMngrGetDeviceSrn()));
+    cJSON_AddItemToObject(root, "est", cJSON_CreateString(get_serial_type()));
+    cJSON_AddItemToObject(root, "pst", cJSON_CreateString(get_power_supply_type()));
+    cJSON_AddItemToObject(root, "cst", cJSON_CreateNumber(CtrlMngrControlInfo()->currentSensorType));
+    cJSON_AddItemToObject(root, "csm", cJSON_CreateNumber(CtrlMngrControlInfo()->csMultiplier));
+    cJSON_AddItemToObject(root, "dps", cJSON_CreateString(IS_DOWN_PORT_DETECTED()?ENABLE:DISABLE));
+    cJSON_AddItemToObject(root, "ats", cJSON_CreateString(IS_AUTO_TERN_ENABLE()?DISABLE:ENABLE));
+
+    out = cJSON_PrintUnformatted(root);
+    strcpy(hwInfoJSON, out);
 //        ESP_LOGI(HTTP_TAG, "%s",out);
-        cJSON_free(out);
-        cJSON_Delete(root);
-    }
+    cJSON_free(out);
+    cJSON_Delete(root);
+
 
 //    memcpy(ipInfoJSON,out,sizeof(ipInfoJSON));
 

@@ -35,7 +35,7 @@
 #define COMMAND_LENGTH                           80
 #define RSP_DELAY                                500
 #define CAL_DELAY                                500
-#define EXTERNAL_CMD_TIMEOUT                     (90*MICROSECOND)
+#define EXTERNAL_CMD_TIMEOUT                     (300*MICROSECOND)
 
 //static QueueHandle_t uart0_queue;
 static const char *PROCESS_COMMAND_TAG = "PROC CMD";
@@ -375,7 +375,7 @@ static bool checkControllerId(char* reqId){
 
     if(strcmp(reqId, controllerId) != 0)
     {
-        ESP_LOGW(PROCESS_COMMAND_TAG, "Failed incorrect Serial number. Expected is: %s. Received is %s", controllerId, reqId);
+        ESP_LOGI(PROCESS_COMMAND_TAG, "Failed incorrect Serial number. Expected is: %s. Received is %s", controllerId, reqId);
         asprintf(&xbuffer,"Failed incorrect Serial numbers. Expected is: %s. Received is %s", controllerId, reqId);
         g_http_command_result = convert_to_json_format(false, xbuffer);
         free(xbuffer);
@@ -1350,6 +1350,9 @@ static void CommandIdentifyFlash(void)
         g_alarm_led_idt_cntr = param[1];
         g_alarm_led |= ALARM_LED_IDT;
         g_http_command_result = convert_to_json_format(true,msg);
+        if (process_type == PROCESSTYPE_EXTERNAL){
+            UartTransmitMessage((uint8_t*)g_http_command_result, strlen(g_http_command_result),  UART_NUM_EXTERNAL);
+        }
     }
 }
 
@@ -2164,6 +2167,10 @@ static void CommandExternalDevReqData(void)
         return;
     }
 
+#ifdef DUMMY_CELL_DATA_TEST
+    dummy_populating_cells(0);
+#endif
+
     if ( !GetIntArg(&(bpuStatus))){
         ESP_LOGW(PROCESS_COMMAND_TAG, "Invalid parameter. No Bpu Status");
     }
@@ -2221,7 +2228,7 @@ static void CommandExternalDevReqData(void)
 
     s_command_result_buffer= cJSON_PrintUnformatted(root);
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"s_command_result_buffer strlen: %d",strlen(s_command_result_buffer));
+    ESP_LOGI(PROCESS_COMMAND_TAG,"s_command_result_buffer strlen: %d",strlen(s_command_result_buffer));
 
     if (strlen(s_command_result_buffer) == -1) {
         ESP_LOGE(PROCESS_COMMAND_TAG,"Invalid data. Not allowed to be sent out in the UART TX.");
@@ -2229,9 +2236,9 @@ static void CommandExternalDevReqData(void)
     } else {
 
         if (requestingProcess() == PROCESSTYPE_EXTERNAL){
-            ESP_LOGW(PROCESS_COMMAND_TAG,"Transmitting cell data back to external device");
+            ESP_LOGD(PROCESS_COMMAND_TAG,"Transmitting cell data back to external device");
             UartTransmitMessage((uint8_t *)s_command_result_buffer, strlen(s_command_result_buffer), UART_NUM_EXTERNAL);
-            ESP_LOGW(PROCESS_COMMAND_TAG,"Transmission complete.");
+            ESP_LOGI(PROCESS_COMMAND_TAG,"Transmission complete.");
 
         }else if (requestingProcess() == PROCESSTYPE_HTTPD){
             g_http_command_result = s_command_result_buffer;
@@ -2270,7 +2277,7 @@ static void CommandExternalDevUpdateShunt(void){
         return;
     }
 
-    ESP_LOGW(PROCESS_COMMAND_TAG,"CommandExternalDevUpdateShunt");
+    ESP_LOGI(PROCESS_COMMAND_TAG,"CommandExternalDevUpdateShunt");
     reset_timer_control_shunt();
 
     for (int cellId = 1; cellId <= CtrlMngrGetNumberCellsPaired(); cellId++){

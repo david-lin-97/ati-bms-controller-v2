@@ -747,6 +747,13 @@ function getUpdateStatus()
 		{
             document.getElementById("ota_update_status").innerHTML = "!!! Upload Error !!!";
         }
+
+		if (response.dummy_data == 1){
+			document.getElementById("index_title").innerHTML = "Socius Technology - Dummy data!!!";
+			document.getElementById("index_title").style.color = '#FF0000';
+		} else {
+			document.getElementById("index_title").innerHTML = "Socius Technology";
+		}
     }
 }
 

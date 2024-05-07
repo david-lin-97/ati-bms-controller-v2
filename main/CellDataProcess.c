@@ -311,14 +311,16 @@ BaseType_t cell_data_app_send_message(cellData_app_message_e msgID)
 }
 
 void cell_data_resume_task(){
-
+#ifndef DUMMY_CELL_DATA_TEST
     if (eTaskGetState(m_celldata_task_handler) == eSuspended ){
         vTaskResume(m_celldata_task_handler);
         ESP_LOGW(CELLDATA_TAG, "Resume get cell data.");
         g_celldata_id_Cntr = 1;
         cell_data_app_send_message(GETCELLDATA_UPD);
     }
+#endif
 }
+
 
 void cell_data_suspend_task(){
 
