@@ -95,6 +95,18 @@ static void setRadioConfigAddress()
     free(xbuffer);
 }
 
+static void setRadioChannel()
+{
+    int channel = 1;
+    int outstring;
+    char *xbuffer;
+
+    // Setting radio channel
+    outstring = asprintf(&xbuffer, "chn %d 1",channel);
+    UartTransmitMessage((uint8_t*)xbuffer, outstring, UART_NUM_RADIO);
+    free(xbuffer);
+}
+
 
 /*
  * Function     : SetCellModulesToSleep
@@ -403,6 +415,8 @@ void CtrlMngrInit(){
         CommandRadioSetRfidAdr();
         vTaskDelay(400/portTICK_PERIOD_MS);
         setRadioConfigAddress();
+        vTaskDelay(400/portTICK_PERIOD_MS);
+        setRadioChannel();
     }
 
     const esp_app_desc_t *controllerVer;
