@@ -31,7 +31,6 @@ static uint8_t m_deviceSerialNumFlag;
 static uint32_t m_totalCellsPaired;              // The total number or paired cells in the bms control module
 static const char *CONTROL_MANAGER_TAG = "CONTROL_MANAGER";
 
-static updateStatusConfig_t m_config_status;
 static control_system_alarm_t m_control_system_alarm;
 uint8_t g_GreenLedStatus;
 system_fault_t m_controller_system_fault[SYSTEM_FAULT_MAX_INDEX];
@@ -562,15 +561,12 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 
             m_configParam.max_shunting_cell_voltage = value[0];
             m_configParam.min_shunting_cell_voltage = value[1];
-            m_config_status.is_cell_voltage_update = true;
 
             if (FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.max_shunting_cell_voltage)){
                 ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.min_shunting_cell_voltage);
             } else {
                 ret = false;
             }
-        }else{
-            m_config_status.is_cell_voltage_update = false;
         }
 
         break;
@@ -581,15 +577,12 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 
             m_configParam.max_critical_cell_balance_threshold = value[0];
             m_configParam.min_critical_cell_balance_threshold = value[1];
-            m_config_status.is_cell_balance_threshold_update = true;
 
             if (FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.max_critical_cell_balance_threshold)){
                 ret =FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.min_critical_cell_balance_threshold);
             } else {
                 ret = false;
             }
-        }else{
-            m_config_status.is_cell_balance_threshold_update = false;
         }
         break;
     }
@@ -599,17 +592,13 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 
             m_configParam.max_ntc_res = value[0];
             m_configParam.min_ntc_res = value[1];
-            m_config_status.is_ntc_resistance_update = true;
 
             if (FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.max_ntc_res)){
                 ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.min_ntc_res);
             } else {
                 ret = false;
             }
-        }else{
-            m_config_status.is_ntc_resistance_update = false;
         }
-
         break;
     }
     case BMS_CELL_CFG_SHNT_RTC:
@@ -618,15 +607,12 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
 
             m_configParam.max_shunt_ntc = value[0];
             m_configParam.min_shunt_ntc = value[1];
-            m_config_status.is_shunt_ntc_update = true;
 
             if (FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX],m_configParam.max_shunt_ntc)){
                 ret = FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MIN],m_configParam.min_shunt_ntc);
             } else {
                 ret = false;
             }
-        }else{
-            m_config_status.is_shunt_ntc_update = false;
         }
 
         break;
@@ -635,23 +621,15 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     {
         if (m_configParam.max_cell_res != value[0]){
             m_configParam.max_cell_res = value[0];
-            m_config_status.is_cell_resistance_update = true;
-
             ret = FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.max_cell_res);
-        }else{
-            m_config_status.is_cell_resistance_update = false;
         }
         break;
     }
     case BMS_CELL_CFG_VOLT_HYST:
     {
         if (m_configParam.cell_volt_hyst != value[0]){
-
             m_configParam.cell_volt_hyst = value[0];
-            m_config_status.is_cell_voltage_hysteresis_update = true;
             ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST],m_configParam.cell_volt_hyst);
-        }else{
-            m_config_status.is_cell_voltage_hysteresis_update = false;
         }
         break;
     }
@@ -659,11 +637,7 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     {
         if (m_configParam.ntc_res_hyst != value[0]){
             m_configParam.ntc_res_hyst = value[0];
-            m_config_status.is_ntc_resistance_hysteresis_update = true;
-
             ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.ntc_res_hyst) ? true : false;
-        }else{
-            m_config_status.is_ntc_resistance_hysteresis_update = false;
         }
         break;
     }
@@ -672,12 +646,8 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
         if (m_configParam.sleep_voltage_threshold != value[0]){
 
             m_configParam.sleep_voltage_threshold = value[0];
-            m_config_status.is_sleep_voltage_threshold_update = true;
             ret = FlashWrite(m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH],m_configParam.sleep_voltage_threshold) ? true : false;
-            ESP_LOGW(CONTROL_MANAGER_TAG, "is_sleep_voltage_threshold_update, %d ", m_config_status.is_sleep_voltage_threshold_update);
-        }else{
-            m_config_status.is_sleep_voltage_threshold_update = false;
-            ESP_LOGW(CONTROL_MANAGER_TAG, "is_sleep_voltage_threshold_update, %d ", m_config_status.is_sleep_voltage_threshold_update);
+
         }
         break;
     }
@@ -877,10 +847,6 @@ void CtrlMngrRestartController()
         vTaskDelay(1000/portTICK_PERIOD_MS);
     }
     esp_restart();
-}
-
-updateStatusConfig_t *get_config_status_update(){
-    return &m_config_status;
 }
 
 system_fault_t *get_controller_system_fault(int system_fault_id){
