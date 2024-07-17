@@ -12,7 +12,7 @@
 
 // WiFi application settings
 #define WIFI_AP_SSID                "SociusAP"         // AP name
-#define WIFI_AP_PASSWORD            "password"              // AP password
+#define WIFI_AP_PASSWORD            "admin"              // AP password
 #define WIFI_AP_CHANNEL             1                   // AP channel
 #define WIFI_AP_SSID_HIDDEN         0                   // AP visibility
 #define WIFI_AP_MAX_CONNECTIONS     5                   // AP max clients
