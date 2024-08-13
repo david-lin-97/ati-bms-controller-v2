@@ -235,20 +235,20 @@ static void loadFlashMemory()
         ESP_LOGI(CONTROL_MANAGER_TAG,"%s : %d",m_NVM_KeyString[i], temp[i]);
     }
 
-    m_totalCellsPaired                    = temp[NVM_TOTAL_CELLSPAIRED];
-    m_deviceSerialNumFlag                 = temp[NVM_DEVICE_SERIAL_NUMBER_FLAG];
+    m_totalCellsPaired                                = temp[NVM_TOTAL_CELLSPAIRED];
+    m_deviceSerialNumFlag                             = temp[NVM_DEVICE_SERIAL_NUMBER_FLAG];
 
-    m_configParam.max_shunting_cell_voltage           = temp[NVM_CELL_VOLT_MAX];
-    m_configParam.min_shunting_cell_voltage           = temp[NVM_CELL_VOLT_MIN];
-    m_configParam.max_critical_cell_balance_threshold = temp[NVM_CELL_BALANCE_THRESHOLD_MAX];
-    m_configParam.min_critical_cell_balance_threshold = temp[NVM_CELL_BALANCE_THRESHOLD_MIN];
-    m_configParam.max_ntc_res                         = temp[NVM_CELL_NTC_RES_MAX];
-    m_configParam.min_ntc_res                         = temp[NVM_CELL_NTC_RES_MIN];
+    m_configParam.max_shunting_cell_voltage           = temp[NVM_SHUNTING_CELL_VOLT_MAX];
+    m_configParam.min_shunting_cell_voltage           = temp[NVM_SHUNTING_CELL_VOLT_MIN];
+    m_configParam.max_critical_cell_voltage_threshold = temp[NVM_CRITICAL_CELL_THRESHOLD_MAX];
+    m_configParam.min_critical_cell_voltage_threshold = temp[NVM_CRITICAL_CELL_THRESHOLD_MIN];
+    m_configParam.max_ntc_resistance                  = temp[NVM_CELL_NTC_RES_MAX];
+    m_configParam.min_ntc_resistance                  = temp[NVM_CELL_NTC_RES_MIN];
     m_configParam.max_shunt_ntc                       = temp[NVM_SHUNT_NTC_MAX];
     m_configParam.min_shunt_ntc                       = temp[NVM_SHUNT_NTC_MIN];
-    m_configParam.max_cell_res                        = temp[NVM_CELL_HIGH_RESISTANCE];
+    m_configParam.max_cell_resistance                 = temp[NVM_CELL_HIGH_RESISTANCE];
     m_configParam.cell_volt_hyst                      = temp[NVM_CELL_VOLT_HYST];
-    m_configParam.ntc_res_hyst                        = temp[NVM_CELL_NTC_RES_HYST];
+    m_configParam.ntc_resistance_hyst                 = temp[NVM_CELL_NTC_RES_HYST];
     m_configParam.sleep_voltage_threshold             = temp[NVM_CELL_SLEEP_VOLTAGE_THRESH];
 
     m_device.current_baseline_low                     = temp[NVM_ADC_BASELINE_LOW];
@@ -295,6 +295,55 @@ static void updateSettings(){
     if (m_device.current_baseline_high == 0xff){
         m_device.current_baseline_high = CURRENT_SENSOR_BASE_LINE;
     }
+
+    if (m_configParam.max_shunting_cell_voltage == 0xff){
+        m_configParam.max_shunting_cell_voltage = 3500;
+    }
+
+    if (m_configParam.min_shunting_cell_voltage == 0xff){
+       m_configParam.min_shunting_cell_voltage = 3300;
+    }
+
+    if (m_configParam.sleep_voltage_threshold == 0xff){
+       m_configParam.sleep_voltage_threshold = 2900;
+    }
+
+    if (m_configParam.max_critical_cell_voltage_threshold == 0xff){
+        m_configParam.max_critical_cell_voltage_threshold = 3600;
+    }
+
+    if (m_configParam.min_critical_cell_voltage_threshold == 0xff){
+        m_configParam.min_critical_cell_voltage_threshold = 3100;
+    }
+
+    if (m_configParam.max_cell_resistance == 0xff){
+        m_configParam.max_cell_resistance = 2000;
+    }
+
+    if (m_configParam.max_ntc_resistance == 0xff){
+        m_configParam.max_ntc_resistance = 4160;
+    }
+
+    if (m_configParam.min_ntc_resistance == 0xff){
+        m_configParam.min_ntc_resistance = 28223;
+    }
+
+    if (m_configParam.max_shunt_ntc == 0xff){
+        m_configParam.max_shunt_ntc = 1710;
+    }
+
+    if (m_configParam.min_shunt_ntc == 0xff){
+        m_configParam.min_shunt_ntc = 28223;
+    }
+
+    if (m_configParam.ntc_resistance_hyst == 0xff){
+        m_configParam.ntc_resistance_hyst = 743;
+    }
+
+    if (m_configParam.cell_volt_hyst == 0xff){
+        m_configParam.cell_volt_hyst = 30;
+    }
+
 }
 
 static void controller_system_fault_init(){
@@ -562,8 +611,8 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
             m_configParam.max_shunting_cell_voltage = value[0];
             m_configParam.min_shunting_cell_voltage = value[1];
 
-            if (FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MAX],m_configParam.max_shunting_cell_voltage)){
-                ret = FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_MIN],m_configParam.min_shunting_cell_voltage);
+            if (FlashWrite(m_NVM_KeyString[NVM_SHUNTING_CELL_VOLT_MAX],m_configParam.max_shunting_cell_voltage)){
+                ret = FlashWrite(m_NVM_KeyString[NVM_SHUNTING_CELL_VOLT_MIN],m_configParam.min_shunting_cell_voltage);
             } else {
                 ret = false;
             }
@@ -573,13 +622,13 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_CRITICAL_VOLT:
     {
-        if (m_configParam.max_critical_cell_balance_threshold != value[0] || m_configParam.min_critical_cell_balance_threshold != value[1]){
+        if (m_configParam.max_critical_cell_voltage_threshold != value[0] || m_configParam.min_critical_cell_voltage_threshold != value[1]){
 
-            m_configParam.max_critical_cell_balance_threshold = value[0];
-            m_configParam.min_critical_cell_balance_threshold = value[1];
+            m_configParam.max_critical_cell_voltage_threshold = value[0];
+            m_configParam.min_critical_cell_voltage_threshold = value[1];
 
-            if (FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MAX],m_configParam.max_critical_cell_balance_threshold)){
-                ret =FlashWrite(m_NVM_KeyString[NVM_CELL_BALANCE_THRESHOLD_MIN],m_configParam.min_critical_cell_balance_threshold);
+            if (FlashWrite(m_NVM_KeyString[NVM_CRITICAL_CELL_THRESHOLD_MAX],m_configParam.max_critical_cell_voltage_threshold)){
+                ret =FlashWrite(m_NVM_KeyString[NVM_CRITICAL_CELL_THRESHOLD_MIN],m_configParam.min_critical_cell_voltage_threshold);
             } else {
                 ret = false;
             }
@@ -588,13 +637,13 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_NTC_RES:
     {
-        if (m_configParam.max_ntc_res != value[0] || m_configParam.min_ntc_res != value[1]){
+        if (m_configParam.max_ntc_resistance != value[0] || m_configParam.min_ntc_resistance != value[1]){
 
-            m_configParam.max_ntc_res = value[0];
-            m_configParam.min_ntc_res = value[1];
+            m_configParam.max_ntc_resistance = value[0];
+            m_configParam.min_ntc_resistance = value[1];
 
-            if (FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.max_ntc_res)){
-                ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.min_ntc_res);
+            if (FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX],m_configParam.max_ntc_resistance)){
+                ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN],m_configParam.min_ntc_resistance);
             } else {
                 ret = false;
             }
@@ -619,9 +668,9 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_CELL_RES:
     {
-        if (m_configParam.max_cell_res != value[0]){
-            m_configParam.max_cell_res = value[0];
-            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.max_cell_res);
+        if (m_configParam.max_cell_resistance != value[0]){
+            m_configParam.max_cell_resistance = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE],m_configParam.max_cell_resistance);
         }
         break;
     }
@@ -635,9 +684,9 @@ bool CtrlMngrUpdateConfigParam (int type, int *value)
     }
     case BMS_CELL_CFG_NTC_HYST:
     {
-        if (m_configParam.ntc_res_hyst != value[0]){
-            m_configParam.ntc_res_hyst = value[0];
-            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.ntc_res_hyst) ? true : false;
+        if (m_configParam.ntc_resistance_hyst != value[0]){
+            m_configParam.ntc_resistance_hyst = value[0];
+            ret = FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST],m_configParam.ntc_resistance_hyst) ? true : false;
         }
         break;
     }

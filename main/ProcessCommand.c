@@ -46,7 +46,7 @@ static char mCommandLineCell[COMMAND_LENGTH+1];
 static unsigned mCommandLineCellIndex;
 static int mCommandLineArguments;
 static char *mParsePointer;
-static uint8_t mConfigurationFlag;
+uint8_t g_ConfigurationFlag;
 static char* s_command_result_buffer;
 
 bool g_HwConfigChangeFromPrevious;
@@ -129,14 +129,6 @@ typedef struct {
 	TCommandHandler    handler;
 	char              *help;
 } TCommand;
-
-typedef enum {
-  CONFIG_NO_UPDATES    = 0x00,
-  CONFIG_HW_UPDATES    = 0x01,
-  CONFIG_CELL_UPDATES  = 0x02,
-  CONFIG_BOTH_UPDATES  = 0x03,
-  CONFIG_COMPLETE      = 0x04
-}eConfigurationFlag;
 
 /*
  * Function     : GetArg
@@ -1751,11 +1743,11 @@ static void CommandRequestParameter(void)
    // Set the flag for Hardware configuration settings. If set to true, the controller module needs to reset after configurating cell modules.
    if (configtype >= BMS_CONTROL_CFG_POWERSUPPLY && configtype <= BMS_CONTROL_CFG_OUTPUT2_CONFIGTYPE){
        ESP_LOGW(PROCESS_COMMAND_TAG,"Received HW config updates");
-       mConfigurationFlag |= CONFIG_HW_UPDATES;
+       g_ConfigurationFlag |= CONFIG_HW_UPDATES;
 
    } else if (configtype >= BMS_CELL_CFG_SHUNTING_VOLT && configtype <= BMS_CELL_CFG_LINK_IDLE){
        ESP_LOGW(PROCESS_COMMAND_TAG,"Received cell config updates");
-       mConfigurationFlag |= CONFIG_CELL_UPDATES;
+       g_ConfigurationFlag |= CONFIG_CELL_UPDATES;
    }
 
    // Update the configuration parameter
@@ -1784,7 +1776,7 @@ static void CommandRequestParameter(void)
    if (configtype == BMS_CONFIG_END){ // Bpu to send the BMS_CONFIG_END to notify controller module to start configuring the cell modules.
        // Start sending rsp command to the cell modules. Sending of rsp command to cell modules will be handled by different task.
        ESP_LOGW(PROCESS_COMMAND_TAG,"Received config end.");
-       mConfigurationFlag |= CONFIG_COMPLETE;
+       g_ConfigurationFlag |= CONFIG_COMPLETE;
 
    // Cell calibration process.
    } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
@@ -1846,7 +1838,7 @@ static void CommandRequestParameterResp(void)
     }
 
     if (param[1] == 1){
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Configuration of cell id: %d successful.",param[0]);
+        ESP_LOGI(PROCESS_COMMAND_TAG,"Configuration of cell id: %d successful.",param[0]);
     }else{
         ESP_LOGE(PROCESS_COMMAND_TAG,"Configuration of cell id: %d not successful.",param[0]);
     }
@@ -1894,11 +1886,11 @@ static void CommandUpdateConfig(void)
     // Set the flag for Hardware configuration settings. If set to true, the controller module needs to reset after configurating cell modules.
     if (configtype >= BMS_CONTROL_CFG_POWERSUPPLY && configtype <= BMS_CONTROL_CFG_OUTPUT2_CONFIGTYPE){
         ESP_LOGW(PROCESS_COMMAND_TAG,"Received HW config updates");
-        mConfigurationFlag |= CONFIG_HW_UPDATES;
+        g_ConfigurationFlag |= CONFIG_HW_UPDATES;
 
     } else if (configtype >= BMS_CELL_CFG_SHUNTING_VOLT && configtype <= BMS_CELL_CFG_LINK_IDLE){
         ESP_LOGW(PROCESS_COMMAND_TAG,"Received cell config updates");
-        mConfigurationFlag |= CONFIG_CELL_UPDATES;
+        g_ConfigurationFlag |= CONFIG_CELL_UPDATES;
     }
 
     // Update the configuration parameter
@@ -1924,7 +1916,7 @@ static void CommandUpdateConfig(void)
     if (configtype == BMS_CONFIG_END){ // Bpu to send the BMS_CONFIG_END to notify controller module to start configuring the cell modules.
         // Start sending rsp command to the cell modules. Sending of rsp command to cell modules will be handled by different task.
         ESP_LOGW(PROCESS_COMMAND_TAG,"Received config end.");
-        mConfigurationFlag |= CONFIG_COMPLETE;
+        g_ConfigurationFlag |= CONFIG_COMPLETE;
 
     // Cell calibration process.
     } else if (configtype == BMS_CELL_CFG_CALIB_CELL_VOLT || configtype == BMS_CELL_CFG_CALIB_CELL_TEMP ||
@@ -3145,7 +3137,7 @@ void ProcessCommandInit(){
 //	mCommandTableIndex =0;
 	mCommandLineIndex = 0;
 	mParsePointer = NULL;
-	mConfigurationFlag = CONFIG_NO_UPDATES;
+	g_ConfigurationFlag = CONFIG_NO_UPDATES;
 	g_HwConfigChangeFromPrevious = false;
 
 	ESP_ERROR_CHECK(esp_timer_create(&external_device_command_time_out_args, &s_external_device_command_time_out_hanlder));
@@ -3161,14 +3153,14 @@ void ProcessCommandConfigure(){
     cell_configuration_parameter_t *configParam;
     uint16_t data_value[4];
 
-    if (mConfigurationFlag == CONFIG_NO_UPDATES){
+    if (g_ConfigurationFlag == CONFIG_NO_UPDATES){
         return;
     }
 
-    if ((mConfigurationFlag & CONFIG_COMPLETE) == CONFIG_COMPLETE){
-        ESP_LOGW(PROCESS_COMMAND_TAG,"Configuration complete. mConfigurationFlag: %d",mConfigurationFlag);
+    if ((g_ConfigurationFlag & CONFIG_COMPLETE) == CONFIG_COMPLETE){
+        ESP_LOGW(PROCESS_COMMAND_TAG,"Configuration complete. mConfigurationFlag: %d",g_ConfigurationFlag);
 
-        if ((mConfigurationFlag & CONFIG_CELL_UPDATES) == CONFIG_CELL_UPDATES){
+        if ((g_ConfigurationFlag & CONFIG_CELL_UPDATES) == CONFIG_CELL_UPDATES){
             ESP_LOGW(PROCESS_COMMAND_TAG,"Start configuring cell modules.");
             cell_data_suspend_task();
             configParam = CtrlMngrGetConfigParam();
@@ -3190,20 +3182,20 @@ void ProcessCommandConfigure(){
                 vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
                 data_value[1] = BMS_CELL_CFG_CRITICAL_VOLT;
-                data_value[2] = configParam->max_critical_cell_balance_threshold;
-                data_value[3] = configParam->min_critical_cell_balance_threshold;
+                data_value[2] = configParam->max_critical_cell_voltage_threshold;
+                data_value[3] = configParam->min_critical_cell_voltage_threshold;
                 uart_transmit_message("rsp", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL);
 
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_CRITICAL_VOLT, configParam->max_critical_cell_balance_threshold, configParam->min_critical_cell_balance_threshold );
+                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_CRITICAL_VOLT, configParam->max_critical_cell_voltage_threshold, configParam->min_critical_cell_voltage_threshold );
                 ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
                 vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
                 data_value[1] = BMS_CELL_CFG_NTC_RES;
-                data_value[2] = configParam->max_ntc_res;
-                data_value[3] = configParam->min_ntc_res;
+                data_value[2] = configParam->max_ntc_resistance;
+                data_value[3] = configParam->min_ntc_resistance;
                 uart_transmit_message("rsp", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL);
 
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_NTC_RES, configParam->max_ntc_res, configParam->min_ntc_res);
+                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_NTC_RES, configParam->max_ntc_resistance, configParam->min_ntc_resistance);
                 ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
                 vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
@@ -3217,11 +3209,11 @@ void ProcessCommandConfigure(){
                 vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
                 data_value[1] = BMS_CELL_CFG_CELL_RES;
-                data_value[2] = configParam->max_cell_res;
+                data_value[2] = configParam->max_cell_resistance;
                 data_value[3] = 0;
                 uart_transmit_message("rsp", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL);
 
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_CELL_RES, configParam->max_cell_res, 0);
+                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_CELL_RES, configParam->max_cell_resistance, 0);
                 ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
                 vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
@@ -3235,11 +3227,11 @@ void ProcessCommandConfigure(){
                 vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
                 data_value[1] = BMS_CELL_CFG_NTC_HYST;
-                data_value[2] = configParam->ntc_res_hyst;
-                data_value[3] = configParam->ntc_res_hyst;
+                data_value[2] = configParam->ntc_resistance_hyst;
+                data_value[3] = configParam->ntc_resistance_hyst;
                 uart_transmit_message("rsp", data_value, sizeof(data_value)/sizeof(data_value[0]), UART_NUM_CELL);
 
-                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_NTC_HYST, configParam->ntc_res_hyst, configParam->ntc_res_hyst);
+                snprintf(xbuffer, CELLBUFFERTRANSMITSIZE,"rsp %d %d %d %d", y, BMS_CELL_CFG_NTC_HYST, configParam->ntc_resistance_hyst, configParam->ntc_resistance_hyst);
                 ESP_LOGI(PROCESS_COMMAND_TAG, "%s",xbuffer);
                 vTaskDelay(RSP_DELAY/portTICK_PERIOD_MS);
 
@@ -3254,12 +3246,12 @@ void ProcessCommandConfigure(){
 
             }
 
-            ESP_LOGW(PROCESS_COMMAND_TAG,"Configuring cell modules completed.");
+            ESP_LOGI(PROCESS_COMMAND_TAG,"Configuring cell modules completed.");
             vTaskDelay(1000/portTICK_PERIOD_MS);
             cell_data_resume_task();
         }
 
-        if ((mConfigurationFlag & CONFIG_HW_UPDATES) == CONFIG_HW_UPDATES){
+        if ((g_ConfigurationFlag & CONFIG_HW_UPDATES) == CONFIG_HW_UPDATES){
             if (g_HwConfigChangeFromPrevious) {
                 ESP_LOGW(PROCESS_COMMAND_TAG, "Hardware configuration has been updated. Restarting controller module.");
                 CtrlMngrRestartController();
@@ -3267,7 +3259,7 @@ void ProcessCommandConfigure(){
         }
 
         // Resets the flag to no configuration updates.
-        mConfigurationFlag = CONFIG_NO_UPDATES;
+        g_ConfigurationFlag = CONFIG_NO_UPDATES;
 
     }
 }
