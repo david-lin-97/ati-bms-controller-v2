@@ -41,7 +41,7 @@ esp_timer_handle_t mWifiResetHanlder;
 static void checkPowerDownDetection(){
     if (IS_DOWN_PORT_DETECTED()){
         ESP_LOGW(GPIO_TAG,"Down port detected. Enabling EN_PWR_DWN_PORT and Disabling AUTO_TERN");
-        vTaskDelay(1000/portTICK_PERIOD_MS);
+        vTaskDelay(2000/portTICK_PERIOD_MS);
         PWR_DWN_PORT_ENABLE();
         AUTO_TERN_DISABLE();
     } else {
