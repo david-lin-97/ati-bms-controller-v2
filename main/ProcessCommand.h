@@ -18,6 +18,14 @@
 #define MAX_FAILURE_COUNT                        2
 #define MAX_CELLFAILURE_COUNT_RESET              3
 
+typedef enum {
+  CONFIG_NO_UPDATES    = 0x00,
+  CONFIG_HW_UPDATES    = 0x01,
+  CONFIG_CELL_UPDATES  = 0x02,
+  CONFIG_BOTH_UPDATES  = 0x03,
+  CONFIG_COMPLETE      = 0x04
+}eConfigurationFlag;
+
 //void TransmitPairingReq();
 void ProcessCommandLine(char*  commandLine);
 void CommandCharacter(uint8_t c);

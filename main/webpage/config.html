@@ -188,13 +188,69 @@
       </table>      
     </div>        
          
-   <div class="buttons">		
+   	<div class="buttons">		
 			<input type="button" value="Reset cells" onclick="resetCells()" />
 			<p>Click the "Reset cells" button to restart all cells.</p>
-   </div>							
-   	
-    <br>
-    
+   	</div>							
+
+	<hr>
+	<br>    
+    <div id="updateCellConfiguration">
+    <h2>Cell configuration</h2>	
+    <table>
+    	<tr>
+    	<td>Maximum Cell Voltage (mV):</td>
+    	<td><input id="max_cell_voltage_id" type="number" value="" min="1" max="18000" /></td>
+    	</tr>
+    	<tr>
+    	<td>Minimum Cell Voltage (mV):</td>
+    	<td><input id="min_cell_voltage_id" type="number" value="" min="1" max="18000"/></td>
+    	</tr>
+    	<tr>
+    	<td>Sleep Voltage threshold (mV):</td>
+    	<td><input id="sleep_voltage_threshold_id" type="number" value="" min="0" max="18000"/></td>
+    	</tr>
+    	<tr>
+    	<td>Cell Balance threshold (mV):</td>
+    	<td><input id="cell_balance_threshold_id" type="number" value="" min="1" max="18000"/></td>
+    	</tr>
+    	<tr>
+    	<td>High Cell Resistance (uohm):</td>
+    	<td><input id="high_cell_resistance_id" type="number" value="" min="500" max="10000"/></td>
+    	</tr>
+    	<tr>
+    	<td>Maximum Cell Temperature (C):</td>
+    	<td><input id="min_cell_temperature_id" type="number" value="" min="0" max="100"/></td>
+    	</tr>
+    	<tr>
+    	<td>Minimum Cell Temperature (C):</td>
+    	<td><input id="max_cell_temperature_id" type="number" value="" min="0" max="100"/></td>
+    	</tr>
+    	<tr>
+    	<td>Shunt Temperature High Threshold (C):</td>
+    	<td><input id="shunt_temperature_threshold_id" type="number" value="" min="0" max="20"/></td>
+    	</tr>
+    	<tr>
+    	<td>Temp Hysteresis (ntc resistance):</td>
+    	<td><input id="temperature_hysteresis_id" type="number" value="" /></td>
+    	</tr>
+    	<tr>
+    	<td>Voltage Hysteresis (mV):</td>
+    	<td><input id="voltage_hysteresis_id" type="number" value="" min="0" max="2000"/></td>
+    	</tr>
+    </table>
+    </div> 	
+     <br>
+    <div id="updateCellConfig">
+		<h2>Update Cells</h2>										
+		<div class="buttons">			
+			<input id="update_cell_config_button_id" type="button" value="Update" onclick="updateConfigCells()" />
+		</div>
+		<h4 id="cell_configuration_status"></h4>				
+	</div>                  	   
+    <br>    
+    <hr>   	  
+    <br>    
     <div id="updateResistance">
 		<h2>Update Resistance</h2>		
 		<section>

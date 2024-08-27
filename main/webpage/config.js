@@ -5,6 +5,7 @@ var controllerId = null;
 var totalCells = null;
 var isDataRetrieved = false;
 var wifiConnectInterval = null;
+var cellConfigurationStatusInterval = null;
 
 
 /**
@@ -18,6 +19,7 @@ $(document).ready(function(){
 	startCurrentReadingInterval();
 	getHardwareSettingsInfo();	
 	startCellDataReadingInterval();
+	getCellConfigurationData();
 	
 	getUpdateStatus();	
 	hideStaticIpLabelDefault();	
@@ -335,6 +337,7 @@ function getCellData() {
         const colCellTarget = newRow.insertCell();
 		var inputVct = document.createElement('input');
 		inputVct.size = 10;
+		inputVct.type = "number";
 		colCellTarget.appendChild(inputVct);
 
 		const colCellOffset = newRow.insertCell();
@@ -379,6 +382,7 @@ function getCellData() {
 		const colResistanceTarget = newRow.insertCell();
 		var inputRct = document.createElement('input');
 		inputRct.size = 10;
+		inputRct.type = "number";
 		colResistanceTarget.appendChild(inputRct);	
 
         const colResistanceOffset = newRow.insertCell();
@@ -422,6 +426,7 @@ function getCellData() {
 		const colTemperatureTarget = newRow.insertCell();
 		var inputTct = document.createElement('input');
 		inputTct.size = 10;
+		inputTct.type = "number";
 		colTemperatureTarget.appendChild(inputTct);	
 
         const colTemperatureOffset = newRow.insertCell();
@@ -1118,4 +1123,85 @@ function userPasswprdrestartTimer()
         restartTimerVar = setTimeout(userPasswprdrestartTimer, 1000);
     }
 }
+
+function getCellConfigurationData()
+{
+	$.getJSON('/getCellConfigurationData', function(data)
+	{		
+		
+		document.getElementById("max_cell_voltage_id").value=data["max_cell_voltage"];
+		document.getElementById("min_cell_voltage_id").value=data["min_cell_voltage"];
+		document.getElementById("sleep_voltage_threshold_id").value=data["sleep_voltage_threshold"];
+		document.getElementById("cell_balance_threshold_id").value=data["cell_balance_threshold"];
+		document.getElementById("high_cell_resistance_id").value=data["high_cell_resistance"];
+		document.getElementById("max_cell_temperature_id").value=data["max_cell_temperature"];
+		document.getElementById("min_cell_temperature_id").value=data["min_cell_temperature"];
+		document.getElementById("shunt_temperature_threshold_id").value=data["shunt_temperature_threshold"];
+		document.getElementById("temperature_hysteresis_id").value=data["temperature_hysteresis"];
+		document.getElementById("voltage_hysteresis_id").value=data["voltage_hysteresis"]; 							
+	});	
+}
+
+function updateConfigCells()
+{
+	if(!confirm('This will update configurations of all cells. Proceed?')){
+		e.preventDefault();
+	}
+	
+	var button = document.getElementById("update_cell_config_button_id");
+	button.disabled = true;
+	
+	//var max_cell_voltage_value = document.getElementById("max_cell_voltage_id").value;
+	//console.log("max_cell_voltage_value: "+max_cell_voltage_value);	
+	
+	$.ajax({
+		url: '/updateCellConfiguration',
+		dataType: 'json',
+		method: 'POST',
+		cache: false,		
+		headers: {'max_cell_voltage': document.getElementById("max_cell_voltage_id").value,
+		          'min_cell_voltage': document.getElementById("min_cell_voltage_id").value,
+				  'sleep_voltage_threshold': document.getElementById("sleep_voltage_threshold_id").value,
+				  'cell_balance_threshold': document.getElementById("cell_balance_threshold_id").value,
+		          'high_cell_resistance': document.getElementById("high_cell_resistance_id").value,
+                  'max_cell_temperature': document.getElementById("max_cell_temperature_id").value,
+                  'min_cell_temperature': document.getElementById("min_cell_temperature_id").value,
+                  'shunt_temperature_threshold': document.getElementById("shunt_temperature_threshold_id").value,
+                  'temperature_hysteresis': document.getElementById("temperature_hysteresis_id").value,
+                  'voltage_hysteresis': document.getElementById("voltage_hysteresis_id").value,
+		          },
+		data: {'timestamp': Date.now()}
+	});	
+			
+	startCellConfigurationStatusInterval();
+	
+}
+
+function startCellConfigurationStatusInterval()
+{
+	cellConfigurationStatusInterval = setInterval(getCellConfigurationStatus, 1000);
+}
+
+function getCellConfigurationStatus()
+{
+	var xhr = new XMLHttpRequest();
+	var requestURL = "/cellConfigurationStatus";
+	xhr.open('POST', requestURL, false);
+	xhr.send('cell_configuration_status');
+	
+	if (xhr.readyState == 4 && xhr.status == 200)
+	{
+		var response = JSON.parse(xhr.responseText);		
+		document.getElementById("cell_configuration_status").innerHTML = "Configuring all cells. Please wait.";						
+		if (response.cell_configuration_status == 0)
+		{
+			document.getElementById("cell_configuration_status").innerHTML = "<h4 class='gr'>Configuration complete!</h4>";
+			clearInterval(cellConfigurationStatusInterval);
+			cellConfigurationStatusInterval = null;
+			var button = document.getElementById("update_cell_config_button_id");
+			button.disabled = false;
+		}
+	}
+}
+
 

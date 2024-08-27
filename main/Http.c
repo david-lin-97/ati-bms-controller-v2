@@ -54,6 +54,9 @@
 
 #define ENABLE             "Enable"
 #define DISABLE            "Disable"
+#define ZERO_C_IN_K        273.15
+#define ONE_OVER_T0        (1/298.15)
+#define ONE_OVER_B         (1/3380.0)
 
 char m_DeviceInfo[55] = "Socius Technology BCM V4 - Serial number: ";
 
@@ -70,6 +73,7 @@ static QueueHandle_t s_http_server_monitor_queue_handle;
 // HTTP server monitor task handle
 static TaskHandle_t s_task_http_server_monitor = NULL;
 extern bool g_ip_event_ap_sta_ip_assigned;
+extern uint8_t g_ConfigurationFlag;
 /**
  * ESP32 timer configuration passed to esp_timer_create.
  */
@@ -104,10 +108,16 @@ extern const uint8_t config_js_end[]                   asm("_binary_config_js_en
 
 extern char *g_http_command_result;
 
-static double calcTemp(double temp){
+static double convert_to_temperature(double temp){
     double log_res = log(temp/10000);
-    double one_over_t = (log_res * (1/3380.0)) + (1/298.15);
-    return ((1 / one_over_t)- 273.15);
+    double one_over_t = (log_res * (ONE_OVER_B)) + (ONE_OVER_T0);
+    return ((1 / one_over_t)- ZERO_C_IN_K);
+}
+
+static double convert_to_ntc_resistance(double temp){
+    double one_over_t = 1/(temp + ZERO_C_IN_K);
+    double log_res = (one_over_t - ONE_OVER_T0) / ONE_OVER_B;
+    return (exp(log_res) * 10000);
 }
 
 static char *get_serial_type(){
@@ -1006,6 +1016,260 @@ static esp_err_t http_server_get_hardware_settings_info_json_handler(httpd_req_t
 }
 
 /**
+ * getCellConfigurationData.json handler updates the web page with cell configuration data.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_get_cell_configuration_data_json_handler(httpd_req_t *req)
+{
+    cJSON *root;
+    char *out;
+    ESP_LOGI(HTTP_TAG, "/getCellConfigurationData");
+
+    char info_data[300];
+    memset(info_data, 0, sizeof(info_data));
+
+    root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, "max_cell_voltage", cJSON_CreateNumber(CtrlMngrGetConfigParam()->max_critical_cell_voltage_threshold));
+    cJSON_AddItemToObject(root, "min_cell_voltage", cJSON_CreateNumber(CtrlMngrGetConfigParam()->min_critical_cell_voltage_threshold));
+    cJSON_AddItemToObject(root, "sleep_voltage_threshold", cJSON_CreateNumber(CtrlMngrGetConfigParam()->sleep_voltage_threshold));
+    cJSON_AddItemToObject(root, "cell_balance_threshold", cJSON_CreateNumber(CtrlMngrGetConfigParam()->max_shunting_cell_voltage));
+    cJSON_AddItemToObject(root, "high_cell_resistance", cJSON_CreateNumber(CtrlMngrGetConfigParam()->max_cell_resistance));
+    cJSON_AddItemToObject(root, "max_cell_temperature", cJSON_CreateNumber(round(convert_to_temperature(CtrlMngrGetConfigParam()->max_ntc_resistance))));
+    cJSON_AddItemToObject(root, "min_cell_temperature", cJSON_CreateNumber(round(convert_to_temperature(CtrlMngrGetConfigParam()->min_ntc_resistance))));
+    cJSON_AddItemToObject(root, "shunt_temperature_threshold", cJSON_CreateNumber(round(convert_to_temperature(CtrlMngrGetConfigParam()->min_shunt_ntc))));
+    cJSON_AddItemToObject(root, "temperature_hysteresis", cJSON_CreateNumber(round(convert_to_temperature(CtrlMngrGetConfigParam()->ntc_resistance_hyst))));
+    cJSON_AddItemToObject(root, "voltage_hysteresis", cJSON_CreateNumber(CtrlMngrGetConfigParam()->cell_volt_hyst));
+
+    out = cJSON_PrintUnformatted(root);
+    strcpy(info_data, out);
+//    ESP_LOGI(HTTP_TAG, "%s",out);
+    cJSON_free(out);
+    cJSON_Delete(root);
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, info_data, strlen(info_data));
+
+    return ESP_OK;
+}
+
+static esp_err_t http_server_update_cells_configuration_handler(httpd_req_t *req)
+{
+    ESP_LOGI(HTTP_TAG,"/updateCellConfiguration");
+
+    size_t received_len;
+    char *received_str = NULL;
+    uint16_t received_value, ntc_resistance_value;
+
+    received_len = httpd_req_get_hdr_value_len(req, "max_cell_voltage") + 1;
+    if (received_len > 1)
+    {
+        received_str = malloc(received_len);
+        if (httpd_req_get_hdr_value_str(req,"max_cell_voltage", received_str, received_len) == ESP_OK)
+        {
+            received_value = atoi(received_str);
+            ESP_LOGI(HTTP_TAG,"max cell voltage: %d",received_value);
+
+            if (CtrlMngrGetConfigParam()->max_critical_cell_voltage_threshold != received_value){
+                CtrlMngrGetConfigParam()->max_critical_cell_voltage_threshold = received_value;
+                    FlashWrite(m_NVM_KeyString[NVM_CRITICAL_CELL_THRESHOLD_MAX], CtrlMngrGetConfigParam()->max_critical_cell_voltage_threshold);
+            } else {
+                ESP_LOGW(HTTP_TAG,"max_cell_voltage not updated");
+            }
+        }
+    }
+
+    received_len = httpd_req_get_hdr_value_len(req, "min_cell_voltage") + 1;
+    if (received_len > 1)
+    {
+        received_str = malloc(received_len);
+        if (httpd_req_get_hdr_value_str(req,"min_cell_voltage", received_str, received_len) == ESP_OK)
+        {
+            received_value = atoi(received_str);
+            ESP_LOGI(HTTP_TAG,"min_cell_voltage: %d",received_value);
+
+            if (CtrlMngrGetConfigParam()->min_critical_cell_voltage_threshold != received_value){
+                CtrlMngrGetConfigParam()->min_critical_cell_voltage_threshold = received_value;
+                    FlashWrite(m_NVM_KeyString[NVM_CRITICAL_CELL_THRESHOLD_MIN], CtrlMngrGetConfigParam()->min_critical_cell_voltage_threshold);
+            } else {
+                ESP_LOGW(HTTP_TAG,"min_cell_voltage not updated");
+            }
+        }
+    }
+
+    received_len = httpd_req_get_hdr_value_len(req, "sleep_voltage_threshold") + 1;
+    if (received_len > 1)
+    {
+        received_str = malloc(received_len);
+        if (httpd_req_get_hdr_value_str(req,"sleep_voltage_threshold", received_str, received_len) == ESP_OK)
+        {
+            received_value = atoi(received_str);
+            ESP_LOGI(HTTP_TAG,"sleep_voltage_threshold: %d",received_value);
+
+            if (CtrlMngrGetConfigParam()->sleep_voltage_threshold != received_value){
+                CtrlMngrGetConfigParam()->sleep_voltage_threshold = received_value;
+                    FlashWrite(m_NVM_KeyString[NVM_CELL_SLEEP_VOLTAGE_THRESH], CtrlMngrGetConfigParam()->sleep_voltage_threshold);
+            } else {
+                ESP_LOGW(HTTP_TAG,"sleep_voltage_threshold not updated");
+            }
+        }
+    }
+
+    received_len = httpd_req_get_hdr_value_len(req, "cell_balance_threshold") + 1;
+    if (received_len > 1)
+    {
+        received_str = malloc(received_len);
+        if (httpd_req_get_hdr_value_str(req,"cell_balance_threshold", received_str, received_len) == ESP_OK)
+        {
+            received_value = atoi(received_str);
+            ESP_LOGI(HTTP_TAG,"cell_balance_threshold: %d",received_value);
+
+            if (CtrlMngrGetConfigParam()->max_shunting_cell_voltage != received_value){
+                CtrlMngrGetConfigParam()->max_shunting_cell_voltage = received_value;
+                    FlashWrite(m_NVM_KeyString[NVM_SHUNTING_CELL_VOLT_MAX], CtrlMngrGetConfigParam()->max_shunting_cell_voltage);
+            } else {
+                ESP_LOGW(HTTP_TAG,"cell_balance_threshold not updated");
+            }
+        }
+    }
+
+
+    received_len = httpd_req_get_hdr_value_len(req, "high_cell_resistance") + 1;
+    if (received_len > 1)
+    {
+        received_str = malloc(received_len);
+        if (httpd_req_get_hdr_value_str(req,"high_cell_resistance", received_str, received_len) == ESP_OK)
+        {
+            received_value = atoi(received_str);
+            ESP_LOGI(HTTP_TAG,"high_cell_resistance: %d",received_value);
+
+            if (CtrlMngrGetConfigParam()->max_cell_resistance != received_value){
+                CtrlMngrGetConfigParam()->max_cell_resistance = received_value;
+                    FlashWrite(m_NVM_KeyString[NVM_CELL_HIGH_RESISTANCE], CtrlMngrGetConfigParam()->max_cell_resistance);
+            } else {
+                ESP_LOGW(HTTP_TAG,"high_cell_resistance not updated");
+            }
+        }
+    }
+
+    received_len = httpd_req_get_hdr_value_len(req, "max_cell_temperature") + 1;
+    if (received_len > 1)
+    {
+        received_str = malloc(received_len);
+        if (httpd_req_get_hdr_value_str(req,"max_cell_temperature", received_str, received_len) == ESP_OK)
+        {
+            received_value = atoi(received_str);
+            ntc_resistance_value = round(convert_to_ntc_resistance(received_value));
+            ESP_LOGI(HTTP_TAG,"max_cell_temperature in celcius: %d",received_value);
+            ESP_LOGI(HTTP_TAG,"max_cell_temperature in ntc resistance: %d",ntc_resistance_value);
+
+            if (CtrlMngrGetConfigParam()->max_ntc_resistance != ntc_resistance_value){
+                CtrlMngrGetConfigParam()->max_ntc_resistance = ntc_resistance_value;
+                FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MAX], CtrlMngrGetConfigParam()->max_ntc_resistance);
+            } else {
+                ESP_LOGW(HTTP_TAG,"max_cell_temperature not updated");
+            }
+        }
+    }
+
+    received_len = httpd_req_get_hdr_value_len(req, "min_cell_temperature") + 1;
+    if (received_len > 1)
+    {
+        received_str = malloc(received_len);
+        if (httpd_req_get_hdr_value_str(req,"min_cell_temperature", received_str, received_len) == ESP_OK)
+        {
+            received_value = atoi(received_str);
+            ntc_resistance_value = round(convert_to_ntc_resistance(received_value));
+            ESP_LOGI(HTTP_TAG,"min_cell_temperature in celcius:: %d",received_value);
+            ESP_LOGI(HTTP_TAG,"min_cell_temperature in ntc resistance: %d",ntc_resistance_value);
+
+            if (CtrlMngrGetConfigParam()->min_ntc_resistance != ntc_resistance_value){
+                CtrlMngrGetConfigParam()->min_ntc_resistance = ntc_resistance_value;
+                    FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_MIN], CtrlMngrGetConfigParam()->min_ntc_resistance);
+            } else {
+                ESP_LOGW(HTTP_TAG,"min_cell_temperature not updated");
+            }
+        }
+    }
+
+    received_len = httpd_req_get_hdr_value_len(req, "shunt_temperature_threshold") + 1;
+    if (received_len > 1)
+    {
+        received_str = malloc(received_len);
+        if (httpd_req_get_hdr_value_str(req,"shunt_temperature_threshold", received_str, received_len) == ESP_OK)
+        {
+            received_value = atoi(received_str);
+            ntc_resistance_value = round(convert_to_ntc_resistance(received_value));
+            ESP_LOGI(HTTP_TAG,"shunt_temperature_threshold in celcius: %d",received_value);
+            ESP_LOGI(HTTP_TAG,"shunt_temperature_threshold in ntc resistance: %d",ntc_resistance_value);
+
+            if (CtrlMngrGetConfigParam()->min_shunt_ntc != ntc_resistance_value){
+                CtrlMngrGetConfigParam()->min_shunt_ntc = ntc_resistance_value;
+                    FlashWrite(m_NVM_KeyString[NVM_SHUNT_NTC_MAX], CtrlMngrGetConfigParam()->min_shunt_ntc);
+            } else {
+                ESP_LOGW(HTTP_TAG,"shunt_temperature_threshold not updated");
+            }
+        }
+    }
+
+    received_len = httpd_req_get_hdr_value_len(req, "temperature_hysteresis") + 1;
+    if (received_len > 1)
+    {
+        received_str = malloc(received_len);
+        if (httpd_req_get_hdr_value_str(req,"temperature_hysteresis", received_str, received_len) == ESP_OK)
+        {
+            received_value = atoi(received_str);
+            ESP_LOGI(HTTP_TAG,"temperature_hysteresis: %d",received_value);
+
+            if (CtrlMngrGetConfigParam()->ntc_resistance_hyst != received_value){
+                CtrlMngrGetConfigParam()->ntc_resistance_hyst = received_value;
+                    FlashWrite(m_NVM_KeyString[NVM_CELL_NTC_RES_HYST], CtrlMngrGetConfigParam()->ntc_resistance_hyst);
+            } else {
+                ESP_LOGW(HTTP_TAG,"temperature_hysteresis not updated");
+            }
+        }
+    }
+
+    received_len = httpd_req_get_hdr_value_len(req, "voltage_hysteresis") + 1;
+    if (received_len > 1)
+    {
+        received_str = malloc(received_len);
+        if (httpd_req_get_hdr_value_str(req,"voltage_hysteresis", received_str, received_len) == ESP_OK)
+        {
+            received_value = atoi(received_str);
+            ESP_LOGI(HTTP_TAG,"voltage_hysteresis: %d",received_value);
+
+            if (CtrlMngrGetConfigParam()->cell_volt_hyst != received_value){
+                CtrlMngrGetConfigParam()->cell_volt_hyst = received_value;
+                    FlashWrite(m_NVM_KeyString[NVM_CELL_VOLT_HYST], CtrlMngrGetConfigParam()->cell_volt_hyst);
+            } else {
+                ESP_LOGW(HTTP_TAG,"voltage_hysteresis not updated");
+            }
+        }
+    }
+
+    g_ConfigurationFlag |= CONFIG_COMPLETE;
+    g_ConfigurationFlag |= CONFIG_CELL_UPDATES;
+    char statusJSON[50];
+    sprintf(statusJSON, "{\"result\":%d}", 1);
+    ESP_LOGI(HTTP_TAG,"%s",statusJSON);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, statusJSON, strlen(statusJSON));
+    return ESP_OK;
+}
+
+static esp_err_t http_server_update_cells_configuration_status_handler(httpd_req_t *req)
+{
+    ESP_LOGI(HTTP_TAG,"/cellConfigurationStatus");
+    char statusJSON[100];
+    sprintf(statusJSON, "{\"cell_configuration_status\":%d}", g_ConfigurationFlag);
+    ESP_LOGI(HTTP_TAG,"%s",statusJSON);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, statusJSON, strlen(statusJSON));
+    return ESP_OK;
+}
+
+/**
  * restartController.json handler request for a controller reboot
  * @param req HTTP request for which the uri needs to be handled.
  * @return ESP_OK
@@ -1210,8 +1474,8 @@ static esp_err_t http_server_update_cell_data_handler(httpd_req_t *req)
         cJSON_AddItemToObject(cell, "cell_offset", cJSON_CreateNumber(cell_data->voltage_offset));
         cJSON_AddItemToObject(cell, "resistance", cJSON_CreateNumber(cell_data->resistance));
         cJSON_AddItemToObject(cell, "resistance_offset", cJSON_CreateNumber(cell_data->resistance_offSet));
-        cJSON_AddItemToObject(cell, "temperature", cJSON_CreateNumber(round(calcTemp(cell_data->ntc_res_external))));
-        cJSON_AddItemToObject(cell, "temperature_offset", cJSON_CreateNumber(round(calcTemp(cell_data->temperature_offSet))));
+        cJSON_AddItemToObject(cell, "temperature", cJSON_CreateNumber(round(convert_to_temperature(cell_data->ntc_res_external))));
+        cJSON_AddItemToObject(cell, "temperature_offset", cJSON_CreateNumber(round(convert_to_temperature(cell_data->temperature_offSet))));
         cJSON_AddItemToObject(cell, "shunt_status", cJSON_CreateString(cell_data->cell_shunt_status ? ACTIVE : INACTIVE));
         cJSON_AddItemToObject(cell, "cell_loop", cJSON_CreateString(cell_data->cell_alarm_status ? ACTIVE : INACTIVE));
         cJSON_AddItemToObject(cell, "fw_ver", cJSON_CreateString(cell_data->fwVer));
@@ -1566,6 +1830,31 @@ static httpd_handle_t start_webserver(void)
                 .user_ctx = NULL
         };
         httpd_register_uri_handler(http_server_handle, &hardware_settings_info_json);
+
+
+        httpd_uri_t cell_configuration_data_json = {
+                .uri = "/getCellConfigurationData",
+                .method = HTTP_GET,
+                .handler = http_server_get_cell_configuration_data_json_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &cell_configuration_data_json);
+
+        httpd_uri_t update_cell_configuration_json = {
+                .uri = "/updateCellConfiguration",
+                .method = HTTP_POST,
+                .handler = http_server_update_cells_configuration_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &update_cell_configuration_json);
+
+        httpd_uri_t update_cell_configuration_status_json = {
+                        .uri = "/cellConfigurationStatus",
+                        .method = HTTP_POST,
+                        .handler = http_server_update_cells_configuration_status_handler,
+                        .user_ctx = NULL
+                };
+        httpd_register_uri_handler(http_server_handle, &update_cell_configuration_status_json);
 
         // register wifiConnect.json handler
         httpd_uri_t restart_controller_json = {
