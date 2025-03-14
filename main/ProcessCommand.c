@@ -27,6 +27,8 @@
 #include "Flash.h"
 #include "ExternalPairingProcess.h"
 #include "LedStatusUpdate.h"
+#include "esp_timer.h"
+#include "inttypes.h"
 
 #define NTC_B_CONSTANT                           3380
 #define CELLID_ZERO                              0
@@ -114,7 +116,7 @@ static void CommandGetCalibrateDataResp(void);
 static void CommandResetOffset(void);
 static void CommandAcknowledge(void);
 static void CommandUnknown(void);
-static void CommandNull(char *str);
+static void CommandNull(void);//char *str);
 static void CommandFlashWrite(void);
 static void CommandFlashRead(void);
 static void CommandListPeers(void);
@@ -2933,9 +2935,10 @@ static void CommandUnknown(void)
     return;
 }
 
-static void CommandNull(char *str)
+static void CommandNull(void)//char *str)
 {
-    ESP_LOGW(PROCESS_COMMAND_TAG, "Received invalid command  -> %s", str);
+    //ESP_LOGW(PROCESS_COMMAND_TAG, "Received invalid command  -> %s", str);
+    ESP_LOGW(PROCESS_COMMAND_TAG, "Received invalid command");
     return;
 }
 
@@ -3049,7 +3052,7 @@ void ProcessCommandLine(char* commandLine)
       return;
     }
   }
-  CommandNull(commandLine);
+  CommandNull();//commandLine);
 }
 
 /*

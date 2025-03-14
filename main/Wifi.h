@@ -9,6 +9,8 @@
 #define MAIN_WIFI_H_
 
 #include "esp_netif.h"
+#include "esp_wifi.h"
+#include "freertos/idf_additions.h"
 
 // WiFi application settings
 #define WIFI_AP_SSID                "SociusAP"         // AP name
@@ -29,6 +31,8 @@
 // netif object for the Station and Access Point
 extern esp_netif_t* gEspNetIfSta;
 extern esp_netif_t* mEspNetIfAp;
+//extern const int WIFI_APP_MSG_STA_CONNECTED_GOT_IP;
+//extern const int WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT;
 
 /**
  * Message IDs for the WiFi application task
@@ -88,5 +92,6 @@ void SetStaticIpFlag(bool set);
 bool GetStaticIpFlag();
 void enable_net_logging();
 
+EventGroupHandle_t wifi_app_get_event_group(void);
 
 #endif /* MAIN_WIFI_H_ */

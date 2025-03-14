@@ -15,6 +15,7 @@
 #include "Adc.h"
 #include "Flash.h"
 #include "ControlManager.h"
+#include "inttypes.h"
 
 #define ADC_ATTENUATION           ADC_ATTEN_DB_11
 #define ADC_CALI_SCHEME           ESP_ADC_CAL_VAL_EFUSE_TP_FIT
@@ -120,7 +121,7 @@ static void read_adc_channel(uint8_t adc2_channel, uint16_t *adc_raw, uint16_t *
 
     if (s_calibration_enable) {
         s_adc_voltage = esp_adc_cal_raw_to_voltage(s_Adc_raw, &m_adc2_chars);
-        ESP_LOGD(ADC_TAG, "received data from esp_adc_cal_raw_to_voltage(): %d mV", s_adc_voltage);
+        ESP_LOGD(ADC_TAG, "received data from esp_adc_cal_raw_to_voltage(): %"PRIu32, s_adc_voltage);
     }
     *adc_raw = s_Adc_raw;
     *adc_voltage = s_adc_voltage;
@@ -209,7 +210,7 @@ int16_t adc_get_current(void)
     deviceInfo = CtrlMngrControlInfo();
 
     ESP_LOGD(ADC_TAG, "s_Adc_raw:  %d", s_Adc_raw);
-    ESP_LOGD(ADC_TAG, "s_adc_voltage: %d", s_adc_voltage);
+    ESP_LOGD(ADC_TAG, "s_adc_voltage: %"PRIu32, s_adc_voltage);
 
     movingAve = abs(s_current_moving_ave_data_low) < get_low_current_criteria() ? s_current_moving_ave_data_low : s_current_moving_ave_data_high;
 

@@ -5,13 +5,16 @@
  *      Author: Marc.Lozarita
  */
 
+#include <stdint.h>
 #include <stdio.h>
 #include "CellDataProcess.h"
 #include "LedStatusUpdate.h"
+#include "esp_timer.h"
 
 #define CELL_DATA_WAITING_TIMEOUT                2000000   // microseconds
 #define CHECK_CELL_DATA_CMD_TIMEOUT              (600*MICROSECOND)
 
+uint32_t packVolt = 0;
 cellData_app_message_e m_celldata_status;
 uint8_t g_celldata_id_Cntr;
 static bool m_one_cell_module_put_to_sleep;
@@ -66,10 +69,11 @@ static void cell_data_analysis(){
         uint16_t cell_alarm_ctr=0;
         cell_data_t *cell_data;
 
-
+		packVolt = 0;
         for ( int x =1; x <= CtrlMngrGetNumberCellsPaired(); x++ )
         {
             cell_data = CtrlMngrGetCellData2(x);
+            packVolt += cell_data->volt;
             // Check if cell is still in sleeping mode by counting the failure response from the upd command.
             if ( cell_data->cell_active_failure_cntr > 0 ){
                 cell_fail_ctr++;

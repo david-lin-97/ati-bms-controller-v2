@@ -23,5 +23,7 @@
 #define NO_ALARM                                 "NO ALARM"
 #define PASS_STRING                              "Pass"
 #define FAIL_STRING                              "Fail"
+#define OK											1
+#define FAIL										0
 
 #endif /* MAIN_COMMONSTRINGS_H_ */

@@ -19,6 +19,7 @@
 
 #include <Wifi.h>
 #include "esp_ota_ops.h"
+#include "esp_mac.h"
 
 #define WAKEUPTIMERINSEC            10
 #define WAKEUPTIMER                 WAKEUPTIMERINSEC*1000000 //microseconds
@@ -442,11 +443,13 @@ void CtrlMngrInit(){
 
 
     if ( m_totalCellsPaired == 0xff || m_totalCellsPaired > REGRISTERED_CELLS_MAX){
-        ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid total number of paired cells. m_totalCellsPaired: %d", m_totalCellsPaired);
+        //ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid total number of paired cells. m_totalCellsPaired: %d", m_totalCellsPaired);
+        ESP_LOGE(CONTROL_MANAGER_TAG, "Invalid total number of paired cells. m_totalCellsPaired: %"PRIu32, m_totalCellsPaired);
         ESP_LOGW(CONTROL_MANAGER_TAG, "Setting m_totalCellsPaired to 1");
         m_totalCellsPaired = 1;
     }
-    ESP_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
+    //ESP_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %d", m_totalCellsPaired);
+    ESP_LOGI(CONTROL_MANAGER_TAG,"Total cells paired to this control is: %"PRIu32, m_totalCellsPaired);
 
     CtrlMngrUpdateCellObjects();
 

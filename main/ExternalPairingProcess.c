@@ -13,6 +13,7 @@
 #include "ControlManager.h"
 #include "ExternalPairingProcess.h"
 #include "Http.h"
+#include "esp_timer.h"
 
 
 #define EXTDEVICE_PAIRING_REQ_TIMEOUT                      5000000 // microseconds

@@ -14,6 +14,7 @@
 #include "Flash.h"
 #include "ControlManager.h"
 #include "app_nvs.h"
+#include <inttypes.h>
 
 #define ESP_INTR_FLAG_DEFAULT                0
 #define BUTTON_PRESSED_TIMER_RESET           3000000 //(microsec)
@@ -21,7 +22,7 @@
 #define BUTTON_PRESSED_RESET_WIFI_AP         3
 
 uint32_t m_IO_Num;
-static xQueueHandle m_gpio_evt_queue = NULL;
+static QueueHandle_t m_gpio_evt_queue = NULL;
 static const char *GPIO_TAG = "PERIPHERAL_IO";
 extern uint8_t g_external_pairing_signal_status;
 uint8_t mButtonPressedCntr;
@@ -95,7 +96,8 @@ void CheckForGpioInterrupts(){
                 break;
 
             default:
-                ESP_LOGE(GPIO_TAG,"Invalid gpio port. %d",m_IO_Num);
+                //ESP_LOGE(GPIO_TAG,"Invalid gpio port. %d",m_IO_Num);
+                ESP_LOGE(GPIO_TAG,"Invalid gpio port. %"PRId32,m_IO_Num);
                 break;
         }
     }
@@ -223,8 +225,8 @@ void InstallIsrService(){
     gpio_isr_handler_add(GPIO_DWN_PORT_DET, gpio_isr_handler, (void*) GPIO_DWN_PORT_DET);
     gpio_isr_handler_add(GPIO_PAIRING_HARD_RST_BTN, gpio_isr_handler, (void*) GPIO_PAIRING_HARD_RST_BTN);
 
-    printf("Minimum free heap size: %d bytes\n", esp_get_minimum_free_heap_size());
-    ESP_LOGI(GPIO_TAG,"Minimum free heap size: %d bytes\n", esp_get_minimum_free_heap_size());
+    //printf("Minimum free heap size: % bytes\n" PRIu32, esp_get_minimum_free_heap_size());
+    //ESP_LOGI(GPIO_TAG,"Minimum free heap size: % bytes\n"PRIu32, esp_get_minimum_free_heap_size());
 }
 
 void button_pressed_time_out_callback(void *arg)

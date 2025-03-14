@@ -18,6 +18,7 @@
 #include "ProcessCommand.h"
 #include "ControlManager.h"
 #include "LedStatusUpdate.h"
+#include <CommonStrings.h>
 
 #define CELL_TXD_PIN       (GPIO_NUM_43)
 #define CELL_RXD_PIN       (GPIO_NUM_44)

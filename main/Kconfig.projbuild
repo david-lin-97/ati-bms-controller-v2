@@ -450,17 +450,23 @@ menu "NET Logging"
 		help
 			Port to send log output to
 
+	config ENABLE_MQTT_LOG
+	    bool "Enable MQTT Logging"
+	    default n
+	    help
+	        Enable or disable MQTT logging.
+        
 	config LOG_MQTT_SERVER_URL
 		depends on ENABLE_MQTT_LOG
 		string "URL of the mqtt server to connect to"
-		default "mqtt://broker.emqx.io:1883"
+		default "mqtt://mqtt.eclipseprojects.io:1883"
 		help
 			URL of the mqtt server to connect to
 
 	config LOG_MQTT_PUB_TOPIC
 		depends on ENABLE_MQTT_LOG
 		string "Publish Topic"
-		default "/esp32/logging"
+		default "/topic/qos118"
 		help
 			Topic of publish
 

@@ -223,7 +223,8 @@ static void wifi_app_event_handler(void *arg, esp_event_base_t event_base, int32
                 g_ip_event_ap_sta_ip_assigned = true;
                 break;
             default:
-                ESP_LOGW(TAG, "Event ID: %d", event_id);
+                //ESP_LOGW(TAG, "Event ID: %d", event_id);
+                ESP_LOGW(TAG, "Event ID: %"PRIu32, event_id);
         }
     }
 }

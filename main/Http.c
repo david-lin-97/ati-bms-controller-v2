@@ -29,7 +29,8 @@
 #include "UartPeripherals.h"
 #include <Math.h>
 #include "app_nvs.h"
-
+#include "esp_timer.h"
+#include "inttypes.h"
 
 
 /* A simple example that demonstrates how to create GET and POST
@@ -697,7 +698,7 @@ esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
             }
             else
             {
-                printf("http_server_OTA_update_handler: Writing to partition subtype %d at offset 0x%x\r\n", update_partition->subtype, update_partition->address);
+                //printf("http_server_OTA_update_handler: Writing to partition subtype %d at offset 0x%x\r\n", update_partition->subtype, update_partition->address);
             }
 
             // Write this first part of the data
@@ -719,7 +720,8 @@ esp_err_t http_server_OTA_update_handler(httpd_req_t *req)
         if (esp_ota_set_boot_partition(update_partition) == ESP_OK)
         {
             const esp_partition_t *boot_partition = esp_ota_get_boot_partition();
-            ESP_LOGI(HTTP_TAG, "http_server_OTA_update_handler: Next boot partition subtype %d at offset 0x%x", boot_partition->subtype, boot_partition->address);
+            //ESP_LOGI(HTTP_TAG, "http_server_OTA_update_handler: Next boot partition subtype %d at offset 0x%x", boot_partition->subtype, boot_partition->address);
+            ESP_LOGI(HTTP_TAG, "http_server_OTA_update_handler: Next boot partition subtype %d at offset 0x%"PRIu32, boot_partition->subtype, boot_partition->address);
             flash_successful = true;
         }
         else

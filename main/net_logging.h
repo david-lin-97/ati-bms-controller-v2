@@ -24,5 +24,5 @@ esp_err_t udp_logging_init(char *ipaddr, unsigned long port, int16_t enableStdou
 esp_err_t tcp_logging_init(char *ipaddr, unsigned long port, int16_t enableStdout);
 esp_err_t mqtt_logging_init(char *url, char *topic, int16_t enableStdout);
 esp_err_t http_logging_init(char *url, int16_t enableStdout);
-
+void mqtt_pub(void *pvParameters);
 #endif /* NET_LOGGING_H_ */

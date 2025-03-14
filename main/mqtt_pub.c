@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
+#include "cJSON.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/event_groups.h"
@@ -20,13 +21,23 @@
 #include "esp_event.h"
 #include "esp_mac.h" // esp_base_mac_addr_get
 #include "mqtt_client.h"
-
+#include "wifi.h"
 #include "net_logging.h"
-
+#include "cJSON.h"
+static const char *TAG = "mqtt";
+char *json_p = "{ \"cell_id\": 1, \"status\": \"ok\", \"cell\": 0, \"resistance\": 0, \"current\": 0, \"ntc_res\": 8073, \"ntc_res_ext\": 65050, \"shunt\": \"Disabled\", \"cell_loop\": \"Disabled\", \"rssi\": 0 }";
 EventGroupHandle_t mqtt_status_event_group;
 #define MQTT_CONNECTED_BIT BIT2
 
 extern MessageBufferHandle_t xMessageBufferTrans;
+
+extern uint32_t packVolt;
+/*
+cJSON *root = cJSON_CreateObject();
+cJSON_AddNumberToObject(root, "packVolt", packVolt);
+// Generate JSON string
+char *json_str = cJSON_PrintUnformatted(root);
+*/
 
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
 static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data)
@@ -39,30 +50,30 @@ static esp_err_t mqtt_event_handler(esp_mqtt_event_handle_t event)
 #endif
 	switch (event->event_id) {
 		case MQTT_EVENT_CONNECTED:
-			//ESP_LOGI(TAG, "MQTT_EVENT_CONNECTED");
+			ESP_LOGI(TAG, "MQTT_EVENT_CONNECTED");
 			xEventGroupSetBits(mqtt_status_event_group, MQTT_CONNECTED_BIT);
 			break;
 		case MQTT_EVENT_DISCONNECTED:
-			//ESP_LOGI(TAG, "MQTT_EVENT_DISCONNECTED");
+			ESP_LOGI(TAG, "MQTT_EVENT_DISCONNECTED");
 			xEventGroupClearBits(mqtt_status_event_group, MQTT_CONNECTED_BIT);
 			break;
 		case MQTT_EVENT_SUBSCRIBED:
-			//ESP_LOGI(TAG, "MQTT_EVENT_SUBSCRIBED, msg_id=%d", event->msg_id);
+			ESP_LOGI(TAG, "MQTT_EVENT_SUBSCRIBED, msg_id=%d", event->msg_id);
 			break;
 		case MQTT_EVENT_UNSUBSCRIBED:
-			//ESP_LOGI(TAG, "MQTT_EVENT_UNSUBSCRIBED, msg_id=%d", event->msg_id);
+			ESP_LOGI(TAG, "MQTT_EVENT_UNSUBSCRIBED, msg_id=%d", event->msg_id);
 			break;
 		case MQTT_EVENT_PUBLISHED:
-			//ESP_LOGI(TAG, "MQTT_EVENT_PUBLISHED, msg_id=%d", event->msg_id);
+			ESP_LOGI(TAG, "MQTT_EVENT_PUBLISHED, msg_id=%d", event->msg_id);
 			break;
 		case MQTT_EVENT_DATA:
-			//ESP_LOGI(TAG, "MQTT_EVENT_DATA");
+			ESP_LOGI(TAG, "MQTT_EVENT_DATA");
 			break;
 		case MQTT_EVENT_ERROR:
-			//ESP_LOGI(TAG, "MQTT_EVENT_ERROR");
+			ESP_LOGI(TAG, "MQTT_EVENT_ERROR");
 			break;
 		default:
-			//ESP_LOGI(TAG, "Other event id:%d", event->event_id);
+			ESP_LOGI(TAG, "Other event id:%d", event->event_id);
 			break;
 	}
 #if ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(5, 0, 0)
@@ -75,7 +86,11 @@ void mqtt_pub(void *pvParameters)
 	PARAMETER_t *task_parameter = pvParameters;
 	PARAMETER_t param;
 	memcpy((char *)&param, task_parameter, sizeof(PARAMETER_t));
-	//printf("Start:param.url=[%s] param.topic=[%s]\n", param.url, param.topic);
+	printf("Start:param.url=[%s] param.topic=[%s]\n", param.url, param.topic);
+
+    // Wait until WiFi is connected and has an IP
+    //EventGroupHandle_t wifiEventGroup = wifi_app_get_event_group();
+    //xEventGroupWaitBits(wifiEventGroup, WIFI_APP_MSG_STA_CONNECTED_GOT_IP, pdFALSE, pdTRUE, portMAX_DELAY);
 
 	// Create Event Group
 	mqtt_status_event_group = xEventGroupCreate();
@@ -86,7 +101,7 @@ void mqtt_pub(void *pvParameters)
 	ESP_ERROR_CHECK(esp_base_mac_addr_get(mac));
 	char client_id[64];
 	sprintf(client_id, "pub-%02x%02x%02x%02x%02x%02x", mac[0],mac[1],mac[2],mac[3],mac[4],mac[5]);
-	//printf("client_id=[%s]\n", client_id);
+	printf("client_id=[%s]\n", client_id);
 
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
 	esp_mqtt_client_config_t mqtt_cfg = {
@@ -113,25 +128,42 @@ void mqtt_pub(void *pvParameters)
 
 	// Wait for connection
 	xEventGroupWaitBits(mqtt_status_event_group, MQTT_CONNECTED_BIT, false, true, portMAX_DELAY);
-	//printf("Connected to MQTT Broker\n");
+	printf("Connected to MQTT Broker\n");
 
 	// Send ready to receive notify
 	char buffer[xItemSize];
 	xTaskNotifyGive(param.taskHandle);
 
 	while (1) {
+		vTaskDelay(pdMS_TO_TICKS(7000));
 		size_t received = xMessageBufferReceive(xMessageBufferTrans, buffer, sizeof(buffer), portMAX_DELAY);
-		//printf("xMessageBufferReceive received=%d\n", received);
+		printf("xMessageBufferReceive received=%d\n", received);
 		if (received > 0) {
 			//printf("xMessageBufferReceive buffer=[%.*s]\n",received, buffer);
 			EventBits_t EventBits = xEventGroupGetBits(mqtt_status_event_group);
-			//printf("EventBits=%x\n", EventBits);
+			printf("EventBits=%x\n", (unsigned int)EventBits);
 			if (EventBits & MQTT_CONNECTED_BIT) {
 				// Remove trailing LF
 				if (buffer[received-1] == 0x0a) received = received - 1;
 				if (received) {
-					esp_mqtt_client_publish(mqtt_client, param.topic, buffer, received, 1, 0);
-					//printf("sent publish successful\n");
+					//esp_mqtt_client_publish(mqtt_client, param.topic, buffer, received, 1, 0);
+					//esp_mqtt_client_publish(mqtt_client, param.topic, json_p, strlen(json_p), 1, 0);
+					cJSON *root = cJSON_CreateObject();
+					cJSON_AddNumberToObject(root, "packVolt", packVolt);
+					// Generate JSON string
+					char *json_str = cJSON_PrintUnformatted(root);
+					esp_mqtt_client_publish(
+					  mqtt_client, 
+					  param.topic, 
+					  json_str, 
+					  strlen(json_str), 
+					  1, // QoS
+					  0  // Retain flag
+					);
+					printf("sent publish successful\n");
+					// Cleanup
+					cJSON_Delete(root);
+					free(json_str); // cJSON_Print uses malloc internally
 				}
 			} else {
 				printf("Disconnect to MQTT Broker. Skip to send\n");
