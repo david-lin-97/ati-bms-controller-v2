@@ -39,6 +39,7 @@
 #define CAL_DELAY                                500
 #define EXTERNAL_CMD_TIMEOUT                     (300*MICROSECOND)
 
+
 //static QueueHandle_t uart0_queue;
 static const char *PROCESS_COMMAND_TAG = "PROC CMD";
 
@@ -59,6 +60,12 @@ extern uint16_t g_alarm_led_idt_cntr;
 extern uint8_t g_alarm_led;
 char *g_http_command_result;
 char *g_radio_firmware;
+
+////////////////////////////////////
+static unsigned int LowCellVoltcount;
+static unsigned int HiCellVoltcount;
+extern uint8_t g_cell_timeout_Cntr;
+///////////////////////////////////
 
 /**
  * ESP32 timer configuration passed to esp_timer_create.
@@ -1664,6 +1671,66 @@ static void CommandUpdResponse(void){
 
     // Control module will store the measured current only in cell id 1.
     cellData->current = param[0] == 1 ? adc_get_current() : -999;
+
+#ifdef EXTERNAL_SWITCH
+    //////////////////////////////
+    //if(param[0] == 1)
+    {
+        if(cellData->volt < 3000)
+        {
+            LowCellVoltcount++;
+            //gpio_set_level(GPIO_IO_OUTPUT1, HIGH);
+            //gpio_set_level(GPIO_IO_OUTPUT2, HIGH);
+        }
+        else if(cellData->volt > 3501)
+        {
+            HiCellVoltcount++;
+        }
+        else
+        {
+            //gpio_set_level(GPIO_IO_OUTPUT1, LOW);
+            //gpio_set_level(GPIO_IO_OUTPUT2, LOW);
+        }
+    }
+    if(g_cell_timeout_Cntr > 0)//if there is any cell no response then shut off the switch
+    {
+        gpio_set_level(GPIO_IO_OUTPUT2, HIGH);
+        gpio_set_level(GPIO_IO_OUTPUT1, HIGH);
+    }
+    if(LowCellVoltcount > 0)//any cell over discharged
+    {
+        gpio_set_level(GPIO_IO_OUTPUT2, HIGH);
+        if(HiCellVoltcount > 0)//any cell over discharged
+            gpio_set_level(GPIO_IO_OUTPUT1, HIGH);
+    }
+    else if(HiCellVoltcount > 0)// any cell over discharged
+    {
+        gpio_set_level(GPIO_IO_OUTPUT1, HIGH);
+    }
+    /*
+    if(cellData->cell_active_failure_cntr > 0)
+    {
+        g_cell_timeout_Cntr++;
+    }
+    */
+    if(g_cell_timeout_Cntr > 0)//if there is any cell no response then shut off the switch
+    {
+        gpio_set_level(GPIO_IO_OUTPUT2, HIGH);
+        gpio_set_level(GPIO_IO_OUTPUT1, HIGH);
+    }
+    if(param[0] == (CtrlMngrGetNumberCellsPaired()-1))
+    {
+        if(LowCellVoltcount == 0 && HiCellVoltcount == 0 && g_cell_timeout_Cntr == 0)//cellData->cell_active_failure_cntr == 0)
+        {
+            gpio_set_level(GPIO_IO_OUTPUT1, LOW);
+            gpio_set_level(GPIO_IO_OUTPUT2, LOW);
+        }
+        LowCellVoltcount = 0;
+        HiCellVoltcount = 0;
+        g_cell_timeout_Cntr = 0;
+    }
+    /////////////////////////////
+#endif
 
     if ( cellData->cell_sleep_request == true )
     {

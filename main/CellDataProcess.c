@@ -18,6 +18,9 @@ uint32_t packVolt = 0;
 cellData_app_message_e m_celldata_status;
 uint8_t g_celldata_id_Cntr;
 static bool m_one_cell_module_put_to_sleep;
+///////////////////////////////
+uint8_t g_cell_timeout_Cntr;
+//////////////////////////////
 
 // Queue handle used to manipulate the main queue of events
 static QueueHandle_t m_celldata_app_queue_handle;
@@ -77,6 +80,9 @@ static void cell_data_analysis(){
             // Check if cell is still in sleeping mode by counting the failure response from the upd command.
             if ( cell_data->cell_active_failure_cntr > 0 ){
                 cell_fail_ctr++;
+                ///////////////////
+                g_cell_timeout_Cntr++;
+                ///////////////////
             }
 
             if ( cell_data->cell_alarm_status == true ){

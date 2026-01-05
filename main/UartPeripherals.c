@@ -164,7 +164,11 @@ void uart_device_init(void) {
     };
 
     const uart_config_t uart_cell_config = {
+		#ifdef EXTERNAL_SWITCH
+		.baud_rate = BAUDRATE_9600,
+		#else
         .baud_rate = BAUDRATE_4800,
+        #endif
         .data_bits = UART_DATA_8_BITS,
         .parity = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,

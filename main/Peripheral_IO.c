@@ -192,8 +192,8 @@ void GpioInit()
     gpio_reset_pin(GPIO_AUTO_TERN);
 
     gpio_reset_pin(GPIO_IO_INPUT1);
-    gpio_reset_pin(GPIO_IO_OUTPUT1);
-    gpio_reset_pin(GPIO_IO_OUTPUT2);
+    //gpio_reset_pin(GPIO_IO_OUTPUT1);
+    //gpio_reset_pin(GPIO_IO_OUTPUT2);
     gpio_reset_pin(GPIO_POLL_OUT);
 
     gpio_reset_pin(GPIO_DWN_PORT_DET);

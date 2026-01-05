@@ -18,6 +18,8 @@
 #define MAX_FAILURE_COUNT                        2
 #define MAX_CELLFAILURE_COUNT_RESET              3
 
+#define EXTERNAL_SWITCH
+
 typedef enum {
   CONFIG_NO_UPDATES    = 0x00,
   CONFIG_HW_UPDATES    = 0x01,
