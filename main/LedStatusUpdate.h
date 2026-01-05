@@ -10,6 +10,7 @@
 
 #define STATUS_LED_ON                    0x00
 #define STATUS_LED_WIFI                  0x01
+#define STATUS_LED_PAIRING               0x02
 
 #define ALARM_LED_OFF                    0x00
 #define ALARM_LED_ON                     0x01
@@ -24,6 +25,7 @@
 void status_led_update();
 void alarm_led_update();
 
-
+// Add extern declaration for g_status_led
+extern uint8_t g_status_led;
 
 #endif /* MAIN_LEDSTATUSUPDATE_H_ */

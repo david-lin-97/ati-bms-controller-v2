@@ -148,6 +148,7 @@ void mqtt_pub(void *pvParameters)
 				if (received) {
 					//esp_mqtt_client_publish(mqtt_client, param.topic, buffer, received, 1, 0);
 					//esp_mqtt_client_publish(mqtt_client, param.topic, json_p, strlen(json_p), 1, 0);
+					/*
 					cJSON *root = cJSON_CreateObject();
 					cJSON_AddNumberToObject(root, "packVolt", packVolt);
 					// Generate JSON string
@@ -164,6 +165,7 @@ void mqtt_pub(void *pvParameters)
 					// Cleanup
 					cJSON_Delete(root);
 					free(json_str); // cJSON_Print uses malloc internally
+					*/
 				}
 			} else {
 				printf("Disconnect to MQTT Broker. Skip to send\n");

@@ -44,8 +44,11 @@ static bool s_calibration_enable;
 static MovingAvedef_t s_current_low;
 static MovingAvedef_t s_current_high;
 
-//static int16_t s_voltage_factor = 388;
-static int16_t s_voltage_factor = 336;
+static int16_t s_voltage_factor = 388;
+
+
+
+//static int16_t s_voltage_factor = 336;
 
 
 

@@ -88,7 +88,7 @@ static void CommandUpdResponse(void);
 static void CommandRequestParameter(void);
 static void CommandRequestParameterResp(void);
 static void CommandUpdateConfig(void);
-static void CommandStartPair(void);
+//static void CommandStartPair(void);
 static void CommandRadioRfidAdrResp(void);
 //static void CommandRadioConfigAdr(void);
 static void CommandRadioConfigAdrRsp(void);
@@ -1967,7 +1967,7 @@ static void CommandUpdateConfig(void)
  *                param[0] : Any parameter will start radio, controller and cell module pairing.
  * Returns      : None
  */
-static void CommandStartPair(void)
+void CommandStartPair(void)
 {
     uint16_t outstring = 0;
     char *xbuffer = "";
@@ -2254,6 +2254,7 @@ static void CommandExternalDevUpdateShunt(void){
     int clustter1;
     int clustter2;
     int clustter3;
+    int clustter4;
     cell_data_t *cellData;
     char *message;
 
@@ -2266,7 +2267,7 @@ static void CommandExternalDevUpdateShunt(void){
         return;
     }
 
-    if ( !GetIntArg(&(clustter3)) || !GetIntArg(&(clustter2)) || !GetIntArg(&(clustter1))){
+    if ( !GetIntArg(&(clustter3)) || !GetIntArg(&(clustter2)) || !GetIntArg(&(clustter1)) || !GetIntArg(&(clustter4))){
         ESP_LOGW(PROCESS_COMMAND_TAG, "CommandExternalDevUpdateShunt. Invalid parameter.");
         return;
     }
@@ -2291,7 +2292,13 @@ static void CommandExternalDevUpdateShunt(void){
             shuntStatus = (clustter3 >> (cellId - 33)) & 1;
             cellData->control_shunt = shuntStatus;
             ESP_LOGD(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
-        } else {
+        } 
+          else if (cellId > 48 && cellId <= 64){
+            shuntStatus = (clustter4 >> (cellId - 49)) & 1;
+            cellData->control_shunt = shuntStatus;
+            ESP_LOGD(PROCESS_COMMAND_TAG,"cellId: %d, shunt status: %d",cellId,shuntStatus);
+        } 
+        else {
             ESP_LOGE(PROCESS_COMMAND_TAG,"Invalid cell id: %d", cellId);
             return;
         }

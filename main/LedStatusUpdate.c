@@ -13,6 +13,8 @@
 #define STATUS_LED_FLASHING_WIFI_FREQ          50
 #define ALARM_LED_FLASHING_IDT_FREQ            5
 #define ALARM_LED_FLASHING_CHECKSUMERROR_FREQ  50
+// Add this define for the pairing flash frequency
+#define STATUS_LED_FLASHING_PAIRING_FREQ      10  // Adjust this value to control flash rate
 
 
 uint8_t g_status_led = 0;
@@ -39,7 +41,12 @@ void status_led_update()
                 LED_STATUS_TOGGLE();
             }
             break;
-
+        case STATUS_LED_PAIRING:  
+            // 50% duty cycle flashing
+            if ((s_status_led_flashing_cntr % STATUS_LED_FLASHING_PAIRING_FREQ) == 0) {
+                LED_STATUS_TOGGLE();
+            }
+            break;
         default:
             break;
     }

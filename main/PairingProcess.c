@@ -8,6 +8,7 @@
 #include "esp_log.h"
 #include "PairingProcess.h"
 #include "esp_timer.h"
+#include "LedStatusUpdate.h"
 
 #define PAIRING_REQ_TIMEOUT                      2000000 //microseconds
 
@@ -21,6 +22,8 @@ static uint8_t m_cell_pairing_request_ctr;
 static QueueHandle_t m_pairing_app_queue_handle;
 static TaskHandle_t m_pairing_task_handler = NULL;
 
+void check_pairing_task_state();
+
 /**
  * ESP32 timer configuration passed to esp_timer_create.
  */
@@ -33,7 +36,9 @@ const esp_timer_create_args_t pairing_req_time_out_args = {
 
 esp_timer_handle_t mPairingReqResetHanlder;
 
-
+void check_pairing_task_state() {
+    ESP_LOGI(PAIRING_TAG, "Pairing task state: %d", eTaskGetState(m_pairing_task_handler));
+}
 
 static bool send_pairing_response(uint8_t cellid)
 {
@@ -55,33 +60,40 @@ static void pairing_app_task(void *pvParameters){
 
     cell_data_t *cellDataInfo;
     pairing_app_queue_message_t msg;
+    ESP_LOGI(PAIRING_TAG, "Sending initial PAIRING_DISABLE message");
     pairing_app_send_message(PAIRING_DISABLE);
 
     for (;;){
 
         if (xQueueReceive(m_pairing_app_queue_handle, &msg, portMAX_DELAY)){
-
+			ESP_LOGI(PAIRING_TAG, "Received message: %d", msg.msgID);
             switch ( msg.msgID )
             {
 
             case PAIRING_DISABLE:
                 ESP_LOGW(PAIRING_TAG, "Pairing Disabled.");
+                // Restore LED to normal state (you might want to set this based on your application's state)
+    			g_status_led = STATUS_LED_ON; // or whatever is appropriate
                 //Do nothing....
                 m_cell_pairing_request_ctr = 0;
+                ESP_LOGI(PAIRING_TAG, "Suspending pairing task");
                 vTaskSuspend(m_pairing_task_handler);
                 break;
 
             case PAIRING_STARTED:
             {
-                ESP_LOGW(PAIRING_TAG, "Cell Pairing started.");
-
-                CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
-                // Set the pairing state
-                pairing_app_send_message(PAIRING_WAITING_REQUEST);
-                // Send signal to the cell module
-                PAIR_ACK_SIGNAL();
-
-                break;
+			    ESP_LOGW(PAIRING_TAG, "Cell Pairing started.");
+			    
+			    // Set LED to pairing mode
+			    g_status_led = STATUS_LED_PAIRING;
+			    ESP_LOGI(PAIRING_TAG, "Set status LED to pairing mode");
+			    
+			    CtrlMngrSetNumberCellsPaired(0);  //reset the m_totalCellsPaired to 0.
+			    // Set the pairing state
+			    pairing_app_send_message(PAIRING_WAITING_REQUEST);
+			    // Send signal to the cell module
+			    PAIR_ACK_SIGNAL();
+			    break;
             }
 
             case PAIRING_WAITING_REQUEST:
@@ -117,25 +129,47 @@ static void pairing_app_task(void *pvParameters){
 
                 break;
 
-            case PAIRING_CELLMODULES_COMPLETED:
+			case PAIRING_CELLMODULES_COMPLETED:
+			    ESP_LOGW( PAIRING_TAG, "Pairing completed. Paired cells: %d", m_cell_pairing_request_ctr );
+			
+			    // Save to flash with error handling
+			    esp_err_t flash_err = FlashWrite(m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], m_cell_pairing_request_ctr);
+			    if (flash_err != ESP_OK) {
+			        ESP_LOGE(PAIRING_TAG, "Failed to save number of paired cells to flash: %s", esp_err_to_name(flash_err));
+			        
+			        // Try to initialize flash if it's not working
+			        ESP_LOGI(PAIRING_TAG, "Attempting to initialize flash storage");
+			        FlashInit(); // Make sure you have this function
+			        
+			        // Try again
+			        flash_err = FlashWrite(m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], m_cell_pairing_request_ctr);
+			        if (flash_err != ESP_OK) {
+			            ESP_LOGE(PAIRING_TAG, "Still failed to save after reinit: %s", esp_err_to_name(flash_err));
+			            pairing_app_send_message(PAIRING_DISABLE);
+			            break;
+			        }
+			    }
+			    
+			    ESP_LOGI(PAIRING_TAG, "Successfully saved %d cells to flash", m_cell_pairing_request_ctr);
+			    pairing_app_send_message(PAIRING_COMPLETED);
+			    break;
 
-                ESP_LOGW( PAIRING_TAG, "Pairing completed. Paired cells: %d", m_cell_pairing_request_ctr );
-
-                if (!FlashWrite( m_NVM_KeyString[NVM_TOTAL_CELLSPAIRED], m_cell_pairing_request_ctr )){
-                    pairing_app_send_message(PAIRING_DISABLE);
-                } else {
-                    pairing_app_send_message(PAIRING_COMPLETED);
-                }
-
-                break;
-
-            case PAIRING_COMPLETED:
-
-                ESP_LOGW( PAIRING_TAG, "Disabling pairing and start get cell data" );
-                CtrlMngrSetNumberCellsPaired(m_cell_pairing_request_ctr);
-                pairing_app_send_message(PAIRING_DISABLE);
-                cell_data_resume_task();// Start the process of sending upd commands to each cell modules
-                break;
+			case PAIRING_COMPLETED:
+			    ESP_LOGW( PAIRING_TAG, "Disabling pairing and start get cell data" );
+			    CtrlMngrSetNumberCellsPaired(m_cell_pairing_request_ctr);
+			    
+			    // Add detailed logging
+			    ESP_LOGI(PAIRING_TAG, "Number of cells paired: %d", CtrlMngrGetNumberCellsPaired());
+			    
+			    pairing_app_send_message(PAIRING_DISABLE);
+			    
+			    // Add more explicit cell data task resumption
+			    ESP_LOGI(PAIRING_TAG, "Resuming cell data task");
+			    cell_data_resume_task();
+			    
+			    // Add a small delay to ensure the task is resumed before continuing
+			    vTaskDelay(100 / portTICK_PERIOD_MS);
+			    break;
             default:
                 pairing_app_send_message(PAIRING_DISABLE);
                 break;
@@ -180,7 +214,10 @@ BaseType_t pairing_app_send_message(pairing_app_message_e msgID)
     pairing_app_queue_message_t msg;
     msg.msgID = msgID;
     m_pairing_status = msg.msgID;
-    return xQueueSend(m_pairing_app_queue_handle, &msg, portMAX_DELAY);
+    ESP_LOGI(PAIRING_TAG, "Sending message %d to pairing queue", msgID);
+    BaseType_t result = xQueueSend(m_pairing_app_queue_handle, &msg, portMAX_DELAY);
+    ESP_LOGI(PAIRING_TAG, "Queue send result: %d", result);
+    return result;
 }
 
 void pairing_req_time_out_callback(void *arg)
@@ -191,9 +228,20 @@ void pairing_req_time_out_callback(void *arg)
 }
 
 void resume_pairing_task(){
-    if (eTaskGetState(m_pairing_task_handler) == eSuspended ){
+    ESP_LOGI(PAIRING_TAG, "Attempting to resume pairing task");
+    if (m_pairing_task_handler == NULL) {
+        ESP_LOGE(PAIRING_TAG, "Pairing task handle is NULL!");
+        return;
+    }
+    
+    eTaskState state = eTaskGetState(m_pairing_task_handler);
+    ESP_LOGI(PAIRING_TAG, "Pairing task state: %d", state);
+    
+    if (state == eSuspended ){
         vTaskResume(m_pairing_task_handler);
-        ESP_LOGW(PAIRING_TAG, "Resume mPairingTaskHandler.");
+        ESP_LOGW(PAIRING_TAG, "Resumed pairing task successfully");
+    } else {
+        ESP_LOGI(PAIRING_TAG, "Pairing task not suspended, current state: %d", state);
     }
 }
 

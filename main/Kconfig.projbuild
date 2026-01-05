@@ -449,12 +449,6 @@ menu "NET Logging"
 		default 8080
 		help
 			Port to send log output to
-
-	config ENABLE_MQTT_LOG
-	    bool "Enable MQTT Logging"
-	    default n
-	    help
-	        Enable or disable MQTT logging.
         
 	config LOG_MQTT_SERVER_URL
 		depends on ENABLE_MQTT_LOG

@@ -34,6 +34,8 @@ void ProcessCommandInit();
 bool SendBroadCastPairResp(uint8_t numCells);
 bool SendBroadCastStartPair(void);
 
+void CommandStartPair(void);
+
 //void ProcessCommandSetRfidAddress(char *rfidAddress);
 void CommandRadioSetRfidAdr(void);
 void CommandRadioConfigAdr(void);

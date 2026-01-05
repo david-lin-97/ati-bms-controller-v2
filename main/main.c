@@ -103,5 +103,5 @@ void app_main(void)
         esp_ota_mark_app_valid_cancel_rollback();
     }
 
-
+	
 }

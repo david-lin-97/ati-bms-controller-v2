@@ -8,6 +8,7 @@
 
 #include "Peripheral_IO.h"
 #include "ExternalPairingProcess.h"
+#include "PairingProcess.h"
 #include "esp_intr_alloc.h"
 #include "Wifi.h"
 #include "esp_timer.h"
@@ -16,16 +17,33 @@
 #include "app_nvs.h"
 #include <inttypes.h>
 
+#include "ProcessCommand.h"
+
 #define ESP_INTR_FLAG_DEFAULT                0
 #define BUTTON_PRESSED_TIMER_RESET           3000000 //(microsec)
 #define BUTTON_PRESSED_RESET_ALL             7
 #define BUTTON_PRESSED_RESET_WIFI_AP         3
+#define BUTTON_LONG_PRESS_DURATION           4000000 // 4 seconds in microseconds
+#define BUTTON_DEBOUNCE_TIME 50000 // 50ms in microseconds
+
+#define BUTTON_TASK_STACK_SIZE 4096
+static TaskHandle_t s_button_task_handle = NULL;
+static QueueHandle_t s_button_evt_queue = NULL;
+
+typedef enum {
+    BUTTON_EVT_LONG_PRESS,
+    BUTTON_EVT_SHORT_PRESS
+} button_evt_type_t;
 
 uint32_t m_IO_Num;
 static QueueHandle_t m_gpio_evt_queue = NULL;
 static const char *GPIO_TAG = "PERIPHERAL_IO";
 extern uint8_t g_external_pairing_signal_status;
 uint8_t mButtonPressedCntr;
+
+static bool s_timer_running = false;
+
+static uint64_t s_button_press_time = 0; // Static variable to store button press time
 
 /**
  * ESP32 timer configuration passed to esp_timer_create.
@@ -58,8 +76,33 @@ static void IRAM_ATTR gpio_isr_handler(void* arg)
     xQueueSendFromISR(m_gpio_evt_queue, &gpio_num, NULL);
 }
 
+
+static void button_event_task(void *arg)
+{
+    button_evt_type_t evt_type;
+    
+    for (;;) {
+        if (xQueueReceive(s_button_evt_queue, &evt_type, portMAX_DELAY)) {
+            switch (evt_type) {
+                case BUTTON_EVT_LONG_PRESS:
+                    ESP_LOGI(GPIO_TAG, "Processing long press in button task");
+                    // Directly call the pairing function instead of using ProcessCommandLine
+                    pairing_app_send_message(PAIRING_STARTED);
+                    resume_pairing_task();
+                    break;
+                case BUTTON_EVT_SHORT_PRESS:
+                    // Handle short press if needed
+                    break;
+            }
+        }
+    }
+}
+
+
 void CheckForGpioInterrupts(){
 
+	static uint64_t button_press_time = 0; // Store press time for long press detection
+    
     if(xQueueReceive(m_gpio_evt_queue, &m_IO_Num, portMAX_DELAY)) {
 
 //      printf("GPIO[%d] intr, val: %d\n", m_IO_Num, gpio_get_level(m_IO_Num));
@@ -79,21 +122,52 @@ void CheckForGpioInterrupts(){
                 checkPowerDownDetection();
                 break;
 
-            case GPIO_PAIRING_HARD_RST_BTN:
-
-                if (gpio_get_level(GPIO_PAIRING_HARD_RST_BTN) == LOW){
-                    mButtonPressedCntr++;
-                    ESP_LOGW(GPIO_TAG,"PAIRING BUTTON Pressed. mbuttonPressedCntr : %d",mButtonPressedCntr);
-                    if (mButtonPressedCntr == 1){
-                        ESP_ERROR_CHECK(esp_timer_create(&button_reset_timer_args, &mWifiResetHanlder));
-                        ESP_ERROR_CHECK(esp_timer_start_once(mWifiResetHanlder, BUTTON_PRESSED_TIMER_RESET));
-                    }else{
-                        ESP_ERROR_CHECK(esp_timer_stop(mWifiResetHanlder));
-                        ESP_ERROR_CHECK(esp_timer_start_once(mWifiResetHanlder, BUTTON_PRESSED_TIMER_RESET));
-                    }
-                }
-
-                break;
+			case GPIO_PAIRING_HARD_RST_BTN:
+			    if (gpio_get_level(GPIO_PAIRING_HARD_RST_BTN) == LOW){
+			        // Button pressed - record the start time
+			        s_button_press_time = esp_timer_get_time();
+			        mButtonPressedCntr++;
+			        ESP_LOGW(GPIO_TAG,"PAIRING BUTTON Pressed. mbuttonPressedCntr : %d",mButtonPressedCntr);
+			        if (mButtonPressedCntr == 1){
+			            if (s_timer_running) {
+			                ESP_ERROR_CHECK(esp_timer_stop(mWifiResetHanlder));
+			            }
+			            ESP_ERROR_CHECK(esp_timer_create(&button_reset_timer_args, &mWifiResetHanlder));
+			            ESP_ERROR_CHECK(esp_timer_start_once(mWifiResetHanlder, BUTTON_PRESSED_TIMER_RESET));
+			            s_timer_running = true;
+			        } else {
+			            if (s_timer_running) {
+			                ESP_ERROR_CHECK(esp_timer_stop(mWifiResetHanlder));
+			            }
+			            ESP_ERROR_CHECK(esp_timer_start_once(mWifiResetHanlder, BUTTON_PRESSED_TIMER_RESET));
+			            s_timer_running = true;
+			        }
+			    } else {
+			        // Button released - check if it was a long press
+			        int64_t press_duration = esp_timer_get_time() - s_button_press_time;
+			        ESP_LOGI(GPIO_TAG, "Button released after %lld microseconds", press_duration);
+			        if (press_duration >= BUTTON_LONG_PRESS_DURATION) {
+			            ESP_LOGW(GPIO_TAG, "Long press detected. Triggering pairing.");
+			            button_evt_type_t evt = BUTTON_EVT_LONG_PRESS;
+    					xQueueSend(s_button_evt_queue, &evt, 0);
+			            //CommandStartPair();
+			            // Stop the timer if it's running
+			            if (s_timer_running) {
+			                esp_err_t err = esp_timer_stop(mWifiResetHanlder);
+			                if (err == ESP_OK) {
+			                    s_timer_running = false;
+			                } else if (err != ESP_ERR_INVALID_STATE) {
+			                    ESP_ERROR_CHECK(err);
+			                }
+			            }
+			            // Trigger pairing function
+			            ESP_LOGI(GPIO_TAG, "Calling pairing_app_send_message(PAIRING_STARTED)");
+			            //pairing_app_send_message(PAIRING_STARTED);
+			            // Reset press counter
+			            mButtonPressedCntr = 0;
+			        }
+			    }
+			    break;
 
             default:
                 //ESP_LOGE(GPIO_TAG,"Invalid gpio port. %d",m_IO_Num);
@@ -175,7 +249,7 @@ void GpioInit()
 
 
     gpio_config_t reset_wifi_btn_conf = {};
-    reset_wifi_btn_conf.intr_type = GPIO_INTR_NEGEDGE;
+    reset_wifi_btn_conf.intr_type = GPIO_INTR_ANYEDGE; //GPIO_INTR_NEGEDGE;
     reset_wifi_btn_conf.pin_bit_mask = GPIO_PAIRING_HARD_RST_BTN_SEL;
     reset_wifi_btn_conf.mode = GPIO_MODE_INPUT;
     reset_wifi_btn_conf.pull_up_en = 1;
@@ -184,6 +258,7 @@ void GpioInit()
     //change gpio intrrupt type
     gpio_set_intr_type(GPIO_POLL_IN, GPIO_INTR_NEGEDGE);
     gpio_set_intr_type(GPIO_DWN_PORT_DET, GPIO_INTR_ANYEDGE);
+    gpio_set_intr_type(GPIO_PAIRING_HARD_RST_BTN, GPIO_INTR_ANYEDGE);
 //    gpio_set_intr_type(GPIO_PAIRING_BTN, GPIO_INTR_NEGEDGE);
 
     //create a queue to handle gpio event from isr
@@ -203,6 +278,13 @@ void GpioInit()
     checkPowerDownDetection();
 
     mButtonPressedCntr = 0;
+    s_timer_running = false;
+    
+    // Create button event queue
+	s_button_evt_queue = xQueueCreate(5, sizeof(button_evt_type_t));
+	
+	// Create button task
+	xTaskCreate(button_event_task, "button_task", BUTTON_TASK_STACK_SIZE, NULL, 5, &s_button_task_handle);
 }
 
 void InstallIsrService(){
@@ -231,8 +313,9 @@ void InstallIsrService(){
 
 void button_pressed_time_out_callback(void *arg)
 {
+    s_timer_running = false;
+    
     switch(mButtonPressedCntr){
-
     case BUTTON_PRESSED_RESET_WIFI_AP:
         ESP_LOGW(GPIO_TAG, "Resetting wifi back to Access Point.");
         wifi_app_send_message(WIFI_APP_MSG_USER_REQUESTED_STA_DISCONNECT);
