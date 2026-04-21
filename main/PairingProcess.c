@@ -146,6 +146,7 @@ static void pairing_app_task(void *pvParameters){
 			        if (flash_err != ESP_OK) {
 			            ESP_LOGE(PAIRING_TAG, "Still failed to save after reinit: %s", esp_err_to_name(flash_err));
 			            pairing_app_send_message(PAIRING_DISABLE);
+			            //To avoid pending no polling if there is a saving fail.
 			            CtrlMngrRestartController();
 			            break;
 			        }

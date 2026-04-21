@@ -106,6 +106,9 @@ extern const uint8_t config_html_end[]               asm("_binary_config_html_en
 extern const uint8_t config_js_start[]                 asm("_binary_config_js_start");
 extern const uint8_t config_js_end[]                   asm("_binary_config_js_end");
 
+// Add these lines with other extern declarations
+extern const uint8_t CellPlot_html_start[]             asm("_binary_CellPlot_html_start");
+extern const uint8_t CellPlot_html_end[]               asm("_binary_CellPlot_html_end");
 
 extern char *g_http_command_result;
 
@@ -562,6 +565,22 @@ static esp_err_t http_server_index_html_handler(httpd_req_t *req)
 
     httpd_resp_set_type(req, "text/html");
     httpd_resp_send(req, (const char *)index_html_start, index_html_end - index_html_start);
+
+    return ESP_OK;
+}
+
+
+/**
+ * Sends the CellPlot.html page.
+ * @param req HTTP request for which the uri needs to be handled.
+ * @return ESP_OK
+ */
+static esp_err_t http_server_cellplot_html_handler(httpd_req_t *req)
+{
+    ESP_LOGI(HTTP_TAG, "CellPlot.html requested");
+
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_send(req, (const char *)CellPlot_html_start, CellPlot_html_end - CellPlot_html_start);
 
     return ESP_OK;
 }
@@ -1927,6 +1946,15 @@ static httpd_handle_t start_webserver(void)
                 .user_ctx = NULL
         };
         httpd_register_uri_handler(http_server_handle, &user_password_status);
+
+        // register CellPlot.html handler
+        httpd_uri_t cellplot_html = {
+                .uri = "/CellPlot.html",
+                .method = HTTP_GET,
+                .handler = http_server_cellplot_html_handler,
+                .user_ctx = NULL
+        };
+        httpd_register_uri_handler(http_server_handle, &cellplot_html);
 
         httpd_register_basic_auth(http_server_handle);
 

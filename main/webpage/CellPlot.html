@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cell Data Plot - Socius Technology</title>
+    <!-- Load jQuery first -->
+    <script src='jquery-3.3.1.min.js'></script>
+    <!-- Load Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <!-- Also include date adapter for time axis -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <link rel="stylesheet" href="app.css">
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .control-panel { background: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
+        .chart-container { width: 100%; height: 400px; position: relative; }
+        button { padding: 10px 15px; margin: 5px; font-size: 14px; cursor: pointer; }
+        select, input { padding: 5px; margin: 5px; font-size: 14px; }
+        #status { margin-top: 10px; font-weight: bold; color: #0272B7; }
+        #debug { background: #f0f0f0; padding: 10px; margin: 10px 0; border-radius: 5px; font-family: monospace; font-size: 12px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #0272B7; color: white; }
+    </style>
+</head>
+<body>
+    <h1>Cell Data Plot</h1>
+    
+    <div class="control-panel">
+        <div>
+            <label>Select Cell: 
+                <select id="cellSelect">
+                    <!-- Will be populated -->
+                </select>
+            </label>
+            
+            <label>Parameter: 
+                <select id="parameterSelect">
+                    <option value="voltage">Voltage (mV)</option>
+                    <option value="temperature">Temperature (°C)</option>
+                    <option value="resistance">Resistance (µΩ)</option>
+                </select>
+            </label>
+            
+            <label>Update every: 
+                <input type="number" id="updateInterval" value="5" min="2" max="60" style="width: 60px;"> seconds
+            </label>
+            
+            <br><br>
+            
+            <button id="startBtn">Start Plotting</button>
+            <button id="stopBtn" disabled>Stop</button>
+            <button id="clearBtn">Clear Data</button>
+            <button id="testBtn">Test Connection</button>
+        </div>
+        
+        <div id="status">Ready. Click "Start Plotting" to begin.</div>
+    </div>
+    
+    <div id="debug">
+        <strong>Debug Info:</strong>
+        <div id="debugLog">Waiting for data...</div>
+    </div>
+    
+    <div class="chart-container">
+        <canvas id="myChart"></canvas>
+    </div>
+    
+    <div>
+        <h3>Recent Data Points</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Voltage (mV)</th>
+                    <th>Temperature (°C)</th>
+                    <th>Resistance (µΩ)</th>
+                    <th>Shunt</th>
+                    <th>Alarm</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="6">No data yet</td></tr>
+            </tbody>
+        </table>
+    </div>
+    
+    <div style="margin-top: 20px;">
+        <a href="/">Back to Main Page</a>
+    </div>
+
+    <script>
+        // Debug logging function
+        function debugLog(message) {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString();
+            const logDiv = $('#debugLog');
+            const logEntry = $('<div></div>').text(`${timeStr}: ${message}`);
+            logDiv.prepend(logEntry);
+            
+            // Keep only last 10 messages
+            if (logDiv.children().length > 10) {
+                logDiv.children().last().remove();
+            }
+            
+            console.log(message);
+        }
+        
+        // Global variables
+        let chart = null;
+        let dataPoints = [];
+        let updateInterval = null;
+        let isPlotting = false;
+        
+        // Initialize when page loads
+        $(document).ready(function() {
+            debugLog("Page loaded");
+            debugLog("jQuery version: " + $.fn.jquery);
+            debugLog("Chart.js loaded: " + (typeof Chart !== 'undefined'));
+            
+            // Populate cell dropdown
+            populateCellDropdown();
+            
+            // Initialize chart
+            initializeChart();
+            
+            // Set up event handlers
+            setupEventHandlers();
+            
+            // Test connection on load
+            testConnection();
+        });
+        
+        function populateCellDropdown() {
+            debugLog("Loading hardware settings...");
+            
+            $.ajax({
+                url: '/hardwareSettingsInfo',
+                dataType: 'json',
+                timeout: 5000
+            })
+            .done(function(data) {
+                debugLog("Hardware settings loaded");
+                const select = $('#cellSelect');
+                select.empty();
+                
+                const totalCells = data.tc || 1;
+                for (let i = 1; i <= totalCells; i++) {
+                    select.append(new Option(`Cell ${i}`, i));
+                }
+                
+                debugLog(`Found ${totalCells} cells`);
+            })
+            .fail(function(jqXHR, textStatus, errorThrown) {
+                debugLog("Error loading hardware settings: " + textStatus);
+                // Add default options
+                $('#cellSelect').append(new Option('Cell 1', 1));
+            });
+        }
+        
+        function initializeChart() {
+            debugLog("Initializing chart...");
+            
+            const ctx = document.getElementById('myChart').getContext('2d');
+            
+            // Destroy existing chart
+            if (chart) {
+                chart.destroy();
+            }
+            
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Cell Voltage',
+                        data: [],
+                        borderColor: 'rgb(54, 162, 235)',
+                        backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                unit: 'second',
+                                displayFormats: {
+                                    second: 'HH:mm:ss'
+                                }
+                            },
+                            title: {
+                                display: true,
+                                text: 'Time'
+                            }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Value'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true
+                        }
+                    }
+                }
+            });
+            
+            debugLog("Chart initialized");
+        }
+        
+        function setupEventHandlers() {
+            debugLog("Setting up event handlers...");
+            
+            // Start button
+            $('#startBtn').off('click').on('click', function() {
+                startPlotting();
+            });
+            
+            // Stop button
+            $('#stopBtn').off('click').on('click', function() {
+                stopPlotting();
+            });
+            
+            // Clear button
+            $('#clearBtn').off('click').on('click', function() {
+                clearData();
+            });
+            
+            // Test button
+            $('#testBtn').off('click').on('click', function() {
+                testConnection();
+            });
+            
+            // Cell selection change
+            $('#cellSelect').off('change').on('change', function() {
+                debugLog("Selected cell: " + $(this).val());
+                if (isPlotting) {
+                    // Clear data and restart if plotting
+                    clearData();
+                    fetchCellData();
+                }
+            });
+            
+            debugLog("Event handlers set up");
+        }
+        
+        function startPlotting() {
+            if (isPlotting) {
+                debugLog("Already plotting");
+                return;
+            }
+            
+            debugLog("Starting plotting...");
+            isPlotting = true;
+            
+            // Update UI
+            $('#startBtn').prop('disabled', true);
+            $('#stopBtn').prop('disabled', false);
+            $('#status').text("Plotting...");
+            
+            // Fetch data immediately
+            fetchCellData();
+            
+            // Set up interval
+            const intervalSeconds = parseInt($('#updateInterval').val()) || 5;
+            updateInterval = setInterval(fetchCellData, intervalSeconds * 1000);
+            
+            debugLog(`Update interval set to ${intervalSeconds} seconds`);
+        }
+        
+        function stopPlotting() {
+            if (!isPlotting) return;
+            
+            debugLog("Stopping plotting...");
+            isPlotting = false;
+            
+            // Clear interval
+            if (updateInterval) {
+                clearInterval(updateInterval);
+                updateInterval = null;
+            }
+            
+            // Update UI
+            $('#startBtn').prop('disabled', false);
+            $('#stopBtn').prop('disabled', true);
+            $('#status').text("Stopped");
+            
+            debugLog("Plotting stopped");
+        }
+        
+        function clearData() {
+            debugLog("Clearing data...");
+            
+            dataPoints = [];
+            
+            if (chart) {
+                chart.data.datasets[0].data = [];
+                chart.update();
+            }
+            
+            $('#tableBody').html('<tr><td colspan="6">No data</td></tr>');
+            $('#status').text("Data cleared");
+            
+            debugLog("Data cleared");
+        }
+        
+        function fetchCellData() {
+            const cellId = $('#cellSelect').val();
+            const param = $('#parameterSelect').val();
+            
+            debugLog(`Fetching data for Cell ${cellId}, parameter: ${param}`);
+            
+            $.ajax({
+                url: '/updateCellData',
+                dataType: 'json',
+                timeout: 3000
+            })
+            .done(function(allCellsData) {
+                if (!allCellsData || !Array.isArray(allCellsData)) {
+                    debugLog("Invalid data received");
+                    return;
+                }
+                
+                debugLog(`Received data for ${allCellsData.length} cells`);
+                
+                // Find selected cell
+                const cellData = allCellsData.find(cell => {
+                    return parseInt(cell.cell_id) === parseInt(cellId);
+                });
+                
+                if (cellData) {
+                    processCellData(cellData);
+                } else {
+                    debugLog(`Cell ${cellId} not found in data`);
+                }
+            })
+            .fail(function(jqXHR, textStatus, errorThrown) {
+                debugLog(`Failed to fetch data: ${textStatus}`);
+                if (textStatus === 'timeout') {
+                    debugLog("Request timed out");
+                }
+            });
+        }
+        
+        function processCellData(cellData) {
+            const now = new Date();
+            const timestamp = now.getTime();
+            
+            // Get values
+            const voltage = parseFloat(cellData.cell) || 0;
+            const temperature = parseFloat(cellData.temperature) || 0;
+            const resistance = parseFloat(cellData.resistance) || 0;
+            const shuntStatus = cellData.shunt_status || 'INACTIVE';
+            const alarmStatus = cellData.cell_loop || 'INACTIVE';
+            
+            // Create data point
+            const dataPoint = {
+                x: timestamp,
+                y: voltage, // Default to voltage
+                voltage: voltage,
+                temperature: temperature,
+                resistance: resistance,
+                shuntStatus: shuntStatus,
+                alarmStatus: alarmStatus,
+                time: now
+            };
+            
+            // Add to data points array
+            dataPoints.push(dataPoint);
+            
+            // Keep only last 100 points
+            if (dataPoints.length > 100) {
+                dataPoints.shift();
+            }
+            
+            // Update chart
+            updateChart();
+            
+            // Update table
+            updateTable(dataPoint);
+            
+            // Update status
+            $('#status').html(
+                `Last update: ${now.toLocaleTimeString()} | ` +
+                `Cell ${cellData.cell_id}: ${voltage.toFixed(2)}mV, ` +
+                `${temperature.toFixed(2)}°C, ${resistance.toFixed(2)}µΩ`
+            );
+            
+            debugLog(`Processed data: ${voltage}mV, ${temperature}°C, ${resistance}µΩ`);
+        }
+        
+        function updateChart() {
+            if (!chart || dataPoints.length === 0) return;
+            
+            const param = $('#parameterSelect').val();
+            let label = '';
+            let color = 'rgb(54, 162, 235)';
+            
+            // Prepare data based on selected parameter
+            const chartData = dataPoints.map(point => {
+                let yValue;
+                
+                switch(param) {
+                    case 'voltage':
+                        yValue = point.voltage;
+                        label = 'Voltage (mV)';
+                        color = 'rgb(54, 162, 235)';
+                        break;
+                    case 'temperature':
+                        yValue = point.temperature;
+                        label = 'Temperature (°C)';
+                        color = 'rgb(255, 99, 132)';
+                        break;
+                    case 'resistance':
+                        yValue = point.resistance;
+                        label = 'Resistance (µΩ)';
+                        color = 'rgb(75, 192, 192)';
+                        break;
+                    default:
+                        yValue = point.voltage;
+                        label = 'Voltage (mV)';
+                }
+                
+                return {
+                    x: point.x,
+                    y: yValue
+                };
+            });
+            
+            // Update chart dataset
+            chart.data.datasets[0].data = chartData;
+            chart.data.datasets[0].label = label;
+            chart.data.datasets[0].borderColor = color;
+            chart.data.datasets[0].backgroundColor = color.replace('rgb', 'rgba').replace(')', ', 0.1)');
+            
+            // Update chart
+            chart.update('none');
+        }
+        
+        function updateTable(latestPoint) {
+            const tbody = $('#tableBody');
+            
+            // Create new row
+            const newRow = `
+                <tr>
+                    <td>${latestPoint.time.toLocaleTimeString()}</td>
+                    <td>${latestPoint.voltage.toFixed(2)}</td>
+                    <td>${latestPoint.temperature.toFixed(2)}</td>
+                    <td>${latestPoint.resistance.toFixed(2)}</td>
+                    <td style="color: ${latestPoint.shuntStatus === 'ACTIVE' ? 'red' : 'green'}">
+                        ${latestPoint.shuntStatus}
+                    </td>
+                    <td style="color: ${latestPoint.alarmStatus === 'ACTIVE' ? 'red' : 'green'}">
+                        ${latestPoint.alarmStatus}
+                    </td>
+                </tr>
+            `;
+            
+            // Add new row at top
+            if (tbody.find('tr').length === 1 && tbody.find('td').attr('colspan')) {
+                tbody.empty(); // Remove "No data" row
+            }
+            
+            tbody.prepend(newRow);
+            
+            // Keep only last 10 rows
+            if (tbody.find('tr').length > 10) {
+                tbody.find('tr').last().remove();
+            }
+        }
+        
+        function testConnection() {
+            debugLog("Testing connection to endpoints...");
+            
+            $('#status').text("Testing connection...");
+            
+            // Test hardware settings endpoint
+            $.ajax({
+                url: '/hardwareSettingsInfo',
+                dataType: 'json',
+                timeout: 3000
+            })
+            .done(function(data) {
+                debugLog("✓ Hardware settings OK");
+                debugLog(`Total cells: ${data.tc}`);
+                
+                // Test cell data endpoint
+                $.ajax({
+                    url: '/updateCellData',
+                    dataType: 'json',
+                    timeout: 3000
+                })
+                .done(function(cellData) {
+                    debugLog(`✓ Cell data OK (${cellData.length} cells)`);
+                    if (cellData.length > 0) {
+                        debugLog(`Sample - Cell ${cellData[0].cell_id}: ${cellData[0].cell}mV`);
+                    }
+                    $('#status').text("Connection test passed!");
+                })
+                .fail(function() {
+                    debugLog("✗ Cell data endpoint failed");
+                    $('#status').text("Cell data endpoint failed!");
+                });
+            })
+            .fail(function() {
+                debugLog("✗ Hardware settings endpoint failed");
+                $('#status').text("Hardware settings endpoint failed!");
+            });
+        }
+    </script>
+</body>
+</html>
